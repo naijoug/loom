@@ -1,5 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { FolderTree, LoaderCircle, RotateCcw, ScrollText, Send, Square, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  BookOpen,
+  ChevronRight,
+  FileCode2,
+  FolderTree,
+  Link2,
+  LoaderCircle,
+  RotateCcw,
+  ScrollText,
+  Send,
+  Square,
+  Trash2,
+} from "lucide-react";
 import {
   lastTurn,
   type Research,
@@ -13,6 +25,7 @@ import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { Markdown, type MarkdownLinks } from "../../components/Markdown";
 import { ErrorText } from "../../components/common/ErrorText";
+import { ReadingOutline, useReadingPosition } from "../../components/ReadingFrame";
 import { SourceViewer } from "../../components/SourceViewer";
 
 const RETRYABLE = ["failed", "cancelled", "interrupted"];
@@ -36,15 +49,16 @@ export function ResearchView({
   const [logsOpen, setLogsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [draft, setDraft] = useState("");
+  const [position, selectPosition] = useReadingPosition(`loom-report-turn:${researchId}`);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
-  const turnsRef = useRef<HTMLOListElement>(null);
+
   useEffect(() => {
     setSource(null);
     setSourceOpen(false);
     setLogsOpen(false);
     setConfirmDelete(false);
-    setDraft("");
+    setDrafts({});
     setActionError("");
   }, [researchId]);
   useEffect(() => {
@@ -64,24 +78,6 @@ export function ResearchView({
       disposed = true;
     };
   }, [api, researchId, revision]);
-  // Opening a research or adding a question brings the newest question into view. Reports load after the
-  // list renders, so the scroll repeats as each one lays out until the user scrolls themselves.
-  const scrollPending = useRef(false);
-  const turnCount = research?.researchId === researchId ? research.turns.length : 0;
-  // Only the report column scrolls; scrollIntoView would also shift the overflow-hidden page and hide the header.
-  const scrollToNewest = useCallback(() => {
-    const newest = turnsRef.current?.lastElementChild,
-      scroller = turnsRef.current?.parentElement;
-    if (scrollPending.current && newest && scroller)
-      scroller.scrollTop += newest.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16;
-  }, []);
-  useEffect(() => {
-    scrollPending.current = turnCount > 0;
-    scrollToNewest();
-  }, [researchId, turnCount, scrollToNewest]);
-  const userScrolled = () => {
-    scrollPending.current = false;
-  };
   const openSource = useCallback((target: SourceTarget) => {
     setSource(target);
     setSourceOpen(true);
@@ -108,6 +104,19 @@ export function ResearchView({
       </div>
     );
   const last = lastTurn(research);
+  const active = research.turns.find((turn) => String(turn.index) === position) ?? last;
+  const draft = active ? (drafts[active.index] ?? "") : "";
+  function visit(index: number) {
+    selectPosition(String(index));
+    setSource(null);
+    setSourceOpen(false);
+    setLogsOpen(false);
+    setActionError("");
+  }
+  const context =
+    active && active.index !== last?.index
+      ? `${t("researchTurn", { index: active.index })} · ${active.question.slice(0, 360)}\n\n`
+      : "";
   const running = last?.status === "running";
   const retryable = !!last && RETRYABLE.includes(last.status);
   // Stale state between an action and its event is harmless: the backend rejects a second running question.
@@ -127,8 +136,14 @@ export function ResearchView({
   async function ask(event: FormEvent) {
     event.preventDefault();
     const question = draft.trim();
-    if (!question || running || busy) return;
-    if (await act(async () => setResearch(await api.ask(researchId, question)))) setDraft("");
+    if (!active || !question || running || busy || context.length + question.length > 8000) return;
+    await act(async () => {
+      const next = await api.ask(researchId, context + question);
+      setResearch(next);
+      setDrafts((current) => ({ ...current, [active.index]: "" }));
+      const added = lastTurn(next);
+      if (added) visit(added.index);
+    });
   }
   async function remove() {
     try {
@@ -141,6 +156,25 @@ export function ResearchView({
   }
   return (
     <div className="research-view" data-testid="research-view">
+      <ReadingOutline>
+        <nav className="reader-index" aria-label={t("readerQuestions")}>
+          <h3>
+            {t("readerQuestions")} <small>{research.turns.length}</small>
+          </h3>
+          {research.turns.map((turn) => (
+            <button
+              data-drawer-close
+              type="button"
+              key={turn.index}
+              aria-current={active?.index === turn.index ? "page" : undefined}
+              onClick={() => visit(turn.index)}
+            >
+              <span className="reader-number">{String(turn.index).padStart(2, "0")}</span>
+              <span>{turn.question}</span>
+            </button>
+          ))}
+        </nav>
+      </ReadingOutline>
       <header className="research-head">
         <div className="research-title">
           <h1 title={research.title}>{research.title}</h1>
@@ -215,34 +249,36 @@ export function ResearchView({
         </div>
       )}
       {actionError && <ErrorText text={actionError} alert className="research-error research-action-error" />}
-      {logsOpen && last && <JobLogs api={api} researchId={researchId} jobId={last.jobId} revision={revision} />}
+      {logsOpen && active && (
+        <JobLogs key={active.jobId} api={api} researchId={researchId} jobId={active.jobId} revision={revision} />
+      )}
       <div className="research-body">
-        <div className="research-scroll" onWheel={userScrolled} onTouchMove={userScrolled} onKeyDown={userScrolled}>
-          <ol ref={turnsRef} className="research-turns" aria-live="polite">
-            {research.turns.map((turn) => (
-              <TurnView
-                key={`${turn.index}:${turn.jobId}`}
-                api={api}
-                researchId={researchId}
-                turn={turn}
-                revision={revision}
-                onSource={openSource}
-                onLayout={scrollToNewest}
-              />
-            ))}
-          </ol>
+        <div className="research-paper">
+          {active && (
+            <TurnView
+              key={active.index + ":" + active.jobId}
+              api={api}
+              researchId={researchId}
+              turn={active}
+              onSource={openSource}
+            />
+          )}
           <form className="research-followup" onSubmit={ask}>
-            <label className="research-sr" htmlFor="research-followup-input">
+            <label className="research-compose-label" htmlFor="research-followup-input">
               {t("researchFollowUp")}
+              {active && <span>{t("researchTurn", { index: active.index })}</span>}
             </label>
             <textarea
               id="research-followup-input"
               rows={2}
-              maxLength={8000}
+              maxLength={8000 - context.length}
               value={draft}
               disabled={running}
               placeholder={t("researchFollowUpPlaceholder")}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (active) setDrafts((old) => ({ ...old, [active.index]: value }));
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) void ask(event);
               }}
@@ -271,20 +307,17 @@ function TurnView({
   api,
   researchId,
   turn,
-  revision,
   onSource,
-  onLayout,
 }: {
   api: ResearchApi;
   researchId: string;
   turn: ResearchTurn;
-  revision: number;
   onSource: (target: SourceTarget) => void;
-  onLayout: () => void;
 }) {
   const t = useT();
   const [content, setContent] = useState<ResearchTurnContent | null>(null);
   const [error, setError] = useState("");
+  const [evidence, setEvidence] = useState(false);
   const done = turn.status === "done";
   useEffect(() => {
     if (!done) {
@@ -310,10 +343,7 @@ function TurnView({
     return () => {
       disposed = true;
     };
-  }, [api, researchId, turn.index, turn.jobId, done, revision]);
-  useEffect(() => {
-    if (content) onLayout();
-  }, [content, onLayout]);
+  }, [api, researchId, turn.index, turn.jobId, done]);
   const refStatus = useMemo(() => new Map(content?.refs.map((ref) => [ref.target, ref.status]) ?? []), [content]);
   const links = useMemo<MarkdownLinks>(
     () => ({
@@ -325,7 +355,7 @@ function TurnView({
   );
   const invalid = content ? content.refs.filter((ref) => ref.status !== "valid").length : 0;
   return (
-    <li className="research-turn" data-status={turn.status} data-testid="research-turn">
+    <section className="research-turn" data-status={turn.status} data-testid="research-turn">
       <div className="research-question">
         <span className="research-turn-index">{t("researchTurn", { index: turn.index })}</span>
         <p>{turn.question}</p>
@@ -336,33 +366,78 @@ function TurnView({
           </span>
         )}
       </div>
-      {turn.status === "running" && (
-        <p className="research-running" role="status">
-          <LoaderCircle size={14} className="chat-spin" aria-hidden="true" />
-          {t("researchRunning")}
-        </p>
-      )}
-      {turn.error && <ErrorText text={turn.error} className="research-error" />}
-      {turn.status === "cancelled" && <p className="research-note">{t("researchCancelled")}</p>}
-      {turn.warnings.length > 0 && (
-        <ul className="research-warnings">
-          {turn.warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
-      )}
-      {invalid > 0 && <p className="research-note">{t("researchInvalidRefs", { count: invalid })}</p>}
-      {error && (
-        <p className="research-error" role="alert">
-          {error}
-        </p>
-      )}
       {content && (
-        <article className="research-report">
-          <Markdown text={content.markdown} links={links} />
-        </article>
+        <div className="reader-tabs" role="group" aria-label={t("researchReader")}>
+          <button type="button" aria-pressed={!evidence} onClick={() => setEvidence(false)}>
+            <BookOpen size={15} />
+            {t("readerReport")}
+          </button>
+          <button type="button" aria-pressed={evidence} onClick={() => setEvidence(true)}>
+            <Link2 size={15} />
+            {t("readerSourceRefs")}
+            <small>{content.refs.length}</small>
+          </button>
+        </div>
       )}
-    </li>
+      <div className="research-scroll">
+        {turn.status === "running" && (
+          <p className="research-running" role="status">
+            <LoaderCircle size={14} className="chat-spin" aria-hidden="true" />
+            {t("researchRunning")}
+          </p>
+        )}
+        {turn.error && <ErrorText text={turn.error} className="research-error" />}
+        {turn.status === "cancelled" && <p className="research-note">{t("researchCancelled")}</p>}
+        {turn.warnings.length > 0 && (
+          <ul className="research-warnings">
+            {turn.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        )}
+        {invalid > 0 && <p className="research-note">{t("researchInvalidRefs", { count: invalid })}</p>}
+        {error && (
+          <p className="research-error" role="alert">
+            {error}
+          </p>
+        )}
+        {done && !content && !error && <p role="status">{t("loading")}</p>}
+        {content && evidence && (
+          <div className="research-evidence">
+            <h2>{t("readerSourceRefs")}</h2>
+            {!content.refs.length && <p>{t("researchNoRefs")}</p>}
+            {content.refs.map((ref) => (
+              <button
+                type="button"
+                key={ref.target}
+                disabled={ref.status !== "valid"}
+                onClick={() =>
+                  onSource({ path: ref.path, startLine: ref.startLine || undefined, endLine: ref.endLine || undefined })
+                }
+              >
+                <FileCode2 size={18} />
+                <span>
+                  <strong>{ref.path}</strong>
+                  <small>
+                    {ref.status === "valid"
+                      ? ref.startLine
+                        ? `L${ref.startLine}–${ref.endLine}`
+                        : t("sourceViewer")
+                      : t("researchRefMissing")}
+                  </small>
+                </span>
+                <ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
+        )}
+        {content && (
+          <article hidden={evidence} className="research-report">
+            <Markdown text={content.markdown} links={links} />
+          </article>
+        )}
+      </div>
+    </section>
   );
 }
 

@@ -1,55 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronsUpDown, LoaderCircle, PanelLeftOpen, Plus } from "lucide-react";
+import { type ReactNode } from "react";
+import { ChevronsUpDown, LoaderCircle, Plus } from "lucide-react";
 import type { LearnStudySummary } from "../../api/learn";
+import { ReadingFrame } from "../../components/ReadingFrame";
 import { useT } from "../../i18n";
 import { useMenuKeys, usePopover } from "./usePopover";
 
-/** Two columns: the left column (switcher + outline) and the main column. Below 760px the left column is a drawer. */
 export function LearnLayout({ side, children }: { side: ReactNode; children: ReactNode }) {
-  const t = useT();
-  const [drawer, setDrawer] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!drawer) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      setDrawer(false);
-      toggle.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [drawer]);
   return (
-    <div className="chat-page learn-page" data-testid="learn-page" data-drawer={drawer || undefined}>
-      <aside
-        className="chat-project-tree learn-sidebar"
-        aria-label={t("learnStudies")}
-        onClick={(event) => {
-          // Choosing a page or study closes the narrow-window drawer.
-          if ((event.target as Element).closest("[data-drawer-close]")) setDrawer(false);
-        }}
-      >
-        <header data-tauri-drag-region />
-        {side}
-      </aside>
-      {drawer && <div className="learn-scrim" onClick={() => setDrawer(false)} />}
-      <main className="chat-main learn-main">
-        <div className="chat-window-bar" data-tauri-drag-region>
-          <button
-            type="button"
-            ref={toggle}
-            className="chat-icon-button learn-drawer-toggle"
-            aria-label={t("learnContents")}
-            title={t("learnContents")}
-            aria-expanded={drawer}
-            onClick={() => setDrawer(!drawer)}
-          >
-            <PanelLeftOpen size={16} />
-          </button>
-        </div>
-        {children}
-      </main>
-    </div>
+    <ReadingFrame feature="learn" side={side}>
+      {children}
+    </ReadingFrame>
   );
 }
 
@@ -170,9 +130,7 @@ function StudyList({
             onClick={() => onSelect(study.studyId)}
           >
             <span className="learn-study-status" data-status={study.status} aria-hidden="true" />
-            <span className="chat-tree-title">
-              {study.owner}/{study.repo}
-            </span>
+            <span className="chat-tree-title">{[study.owner, study.repo].filter(Boolean).join("/")}</span>
             {study.status === "running" ? (
               <LoaderCircle size={12} className="chat-spin" role="img" aria-label={t("running")} />
             ) : (

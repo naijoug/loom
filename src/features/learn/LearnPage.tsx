@@ -26,6 +26,8 @@ export function LearnPage() {
       return null;
     }
   });
+  const [originStudyId, setOriginStudyId] = useState<string>();
+  const [initialUrl, setInitialUrl] = useState("");
   const [newStudy, setNewStudy] = useState(false);
   const [revision, setRevision] = useState(0);
   const discover = useDiscoverChat(api);
@@ -76,6 +78,8 @@ export function LearnPage() {
   }, [api, available]);
   const creating = newStudy || selected === null;
   const select = (id: string | null) => {
+    setOriginStudyId(undefined);
+    setInitialUrl("");
     setNewStudy(id === null);
     setSelected(id ?? selected);
   };
@@ -91,6 +95,12 @@ export function LearnPage() {
   if (available && !creating)
     return (
       <StudyView
+        key={selected}
+        onStudyRepo={(url) => {
+          select(null);
+          setInitialUrl(url);
+          setOriginStudyId(selected ?? undefined);
+        }}
         api={api}
         studyId={selected!}
         revision={revision}
@@ -112,6 +122,8 @@ export function LearnPage() {
         </div>
       ) : (
         <NewStudyPage
+          initialUrl={initialUrl}
+          originStudyId={originStudyId}
           api={api}
           agents={state.agents}
           diagnostics={state.agentDiagnostics}

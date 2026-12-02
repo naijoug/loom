@@ -49,7 +49,8 @@ Agent 层与明确的非 Agent 进程例外见 [Agent 层契约](architecture/ag
 
 ## Learn
 
-- 只接受 `https://github.com/<owner>/<repo>` 公开仓库与受校验的分支 / tag / 完整 commit；不支持 SSH、私有仓库或其他主机。仓库内容一律视为不可信输入。
+- Git 导入只接受 `https://github.com/<owner>/<repo>` 公开仓库与受校验的分支 / tag / 完整 commit；不支持 SSH、私有仓库或其他主机。仓库内容一律视为不可信输入。
+- 网站学习只采集用户提交的公开 HTTPS 页面。每个跳转校验协议、主机与公共 IPv4，并将该地址固定用于本次连接；禁用客户端代理与自动跳转，无站点凭据。仅当系统 DNS 全部返回 198.18.0.0/15 虚拟地址时，向固定的 Cloudflare DNS over HTTPS 端点查询域名（不含页面路径、查询串），固定返回的公网 IPv4；其他非公网结果直接拒绝。总超时 30 秒，最多 5 次请求、2 MiB HTML、10 万字符正文；解析静态 HTML 并剔除脚本。候选仓库来自页面链接并由用户选择。
 - 拉取复用 `git_fetch.rs` 加固配置（禁用 hooks、fsmonitor、ext 传输、子模块递归和 LFS/smudge 过滤器，`.git/info/attributes` 关闭过滤属性）；先 `--no-checkout` 浅克隆，`ls-tree` 校验文件数与体积上限后才检出。Git stderr 只以受控分类持久化。
 - 研究数据只写 `<appData>/learn/studies/<studyId>/`；研究 ID 为受限单段标识，研究目录与源码读取路径拒绝 symlink 和逃逸。Loom 不运行被研究项目的任何代码。
 - Agent 只以 `explore`（只读 / plan）权限、cwd = checkout 运行，不接受自定义 CLI；每次运行前后比对 checkout 指纹，变化即判作业失败。这是检测而非 OS 沙箱：实际只读保障取决于各 CLI 的策略实现。

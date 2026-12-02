@@ -131,6 +131,7 @@ pub fn run() {
             learn::commands::learn_get_study,
             learn::commands::learn_read_page,
             learn::commands::learn_generate,
+            learn::commands::learn_ask,
             learn::commands::learn_cancel_job,
             learn::commands::learn_read_job_logs,
             learn::commands::learn_list_tree,

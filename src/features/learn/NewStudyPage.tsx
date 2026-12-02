@@ -17,6 +17,8 @@ export function NewStudyPage({
   diagnostics,
   providers,
   chat,
+  initialUrl = "",
+  originStudyId,
   onCreated,
 }: {
   api: LearnApi;
@@ -24,10 +26,12 @@ export function NewStudyPage({
   diagnostics: AgentDiagnostic[];
   providers: ModelProvider[];
   chat: DiscoverChatState;
+  initialUrl?: string;
+  originStudyId?: string;
   onCreated: (studyId: string) => void;
 }) {
   const t = useT();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl);
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const urlInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -62,6 +66,7 @@ export function NewStudyPage({
           agents={agents}
           diagnostics={diagnostics}
           providers={providers}
+          originStudyId={url === initialUrl ? originStudyId : undefined}
           url={url}
           onUrlChange={setUrl}
           urlInput={urlInput}

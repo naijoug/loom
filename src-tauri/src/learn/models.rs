@@ -76,7 +76,17 @@ pub struct Coverage {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MaterialOrigin {
+    pub study_id: String,
+    pub url: String,
+    pub version: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Study {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<MaterialOrigin>,
     pub schema_version: u32,
     pub study_id: String,
     pub url: String,
@@ -161,11 +171,17 @@ pub struct StudyDetail {
     pub study: Study,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub architecture: Option<Architecture>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading: Option<ReadingPreview>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub website: Option<WebsiteInfo>,
+    pub turns: Vec<TutorTurn>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateStudyInput {
+    pub origin_study_id: Option<String>,
     pub url: String,
     #[serde(default)]
     pub git_ref: Option<String>,
@@ -187,6 +203,8 @@ pub struct Architecture {
     pub layers: Vec<Layer>,
     pub modules: Vec<Module>,
     pub learning_path: Vec<LearningStep>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<FeatureRoute>,
 }
 
 fn architecture_version() -> u32 {
@@ -368,4 +386,66 @@ pub struct DiscoverReply {
     pub repos: Vec<GithubRepoCard>,
     pub queries: Vec<String>,
     pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ReadingPreview {
+    pub readme_path: Option<String>,
+    pub readme_excerpt: String,
+    pub entry_candidates: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeatureRoute {
+    pub title: String,
+    pub steps: Vec<RouteStep>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RouteStep {
+    pub module_id: String,
+    pub input: String,
+    pub output: String,
+    pub source: KeyFile,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebsiteInfo {
+    pub url: String,
+    pub version: String,
+    pub repositories: Vec<String>,
+    pub captured_at_ms: u128,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TutorQuestion {
+    pub question: String,
+    pub version: String,
+    pub page_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<KeyFileRange>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyFileRange {
+    pub path: String,
+    pub start_line: u32,
+    pub end_line: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TutorTurn {
+    pub job_id: String,
+    pub input: TutorQuestion,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
+    #[serde(default)]
+    pub refs: Vec<SourceRef>,
 }

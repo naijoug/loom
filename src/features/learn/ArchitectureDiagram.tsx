@@ -15,17 +15,20 @@ export function ArchitectureDiagram({
   read,
   running,
   onOpen,
+  selectedModule,
 }: {
   architecture: LearnArchitecture;
   pages: LearnPageInfo[];
   read: Set<string>;
   running?: string;
   onOpen: (pageId: string) => void;
+  selectedModule?: string;
 }) {
   const t = useT();
   const marker = useId();
   const figure = useRef<HTMLElement>(null);
-  const [focus, setFocus] = useState<string>();
+  const [hover, setFocus] = useState<string>();
+  const focus = hover ?? selectedModule;
   const [paths, setPaths] = useState<(Edge & { d: string })[]>([]);
   const byId = new Map(architecture.modules.map((module) => [module.id, module]));
   const pageById = new Map(pages.map((page) => [page.pageId, page]));

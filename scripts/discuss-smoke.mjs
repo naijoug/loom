@@ -14,7 +14,7 @@ export async function discussSmoke(client, { evaluate, waitFor, click, clickText
     });
     await evaluate(
       client,
-      `(localStorage.removeItem('loom-discuss-item'),localStorage.setItem('loom-app-settings',JSON.stringify({...JSON.parse(localStorage.getItem('loom-app-settings')||'{}'),locale:${JSON.stringify(locale)},themeMode:${JSON.stringify(theme)}})))`,
+      `(Object.keys(localStorage).filter(k=>k.startsWith('loom-discuss-round:')).forEach(k=>localStorage.removeItem(k)),localStorage.removeItem('loom-discuss-item'),localStorage.setItem('loom-app-settings',JSON.stringify({...JSON.parse(localStorage.getItem('loom-app-settings')||'{}'),locale:${JSON.stringify(locale)},themeMode:${JSON.stringify(theme)}})))`,
     );
     await client.send("Page.navigate", {
       url: `http://127.0.0.1:1420/?fixture=simple-chat&discussFixture=${scenario}`,
@@ -33,7 +33,18 @@ export async function discussSmoke(client, { evaluate, waitFor, click, clickText
   };
   const reports = 'document.querySelectorAll(".discuss-report h1").length';
   await open();
+  await waitFor(
+    client,
+    'document.querySelector(".discuss-report h1")?.textContent==="Consensus"',
+    "ready discussion opens summary",
+  );
+  await click(".discuss-tabs button:first-child");
   await waitFor(client, `${reports}===2`, "independent answers");
+  await click(".discuss-people button:nth-child(2)");
+  await waitFor(client, `${reports}===1`, "one participant");
+  await click(".discuss-people button:first-child");
+  await waitFor(client, `${reports}===2`, "side-by-side comparison");
+
   await screenshot("round1-en-light", output);
   await click(".discuss-report .loom-src-link");
   await waitFor(client, 'document.querySelectorAll(".source-code-line[data-marked]").length===3', "source range");
@@ -85,11 +96,11 @@ export async function discussSmoke(client, { evaluate, waitFor, click, clickText
   for (const locale of ["en", "zh-CN"])
     for (const theme of ["light", "dark"]) {
       await open("ready", locale, theme);
-      await waitFor(client, `${reports}===2`, "localized reports");
+      await waitFor(client, `${reports}===1`, "localized summary");
       await screenshot(`ready-${locale}-${theme}`, output);
     }
   await open("ready", "zh-CN", "dark", 700);
-  await waitFor(client, `${reports}===2`, "narrow reports");
+  await waitFor(client, `${reports}===1`, "narrow summary");
   await screenshot("ready-zh-narrow", output);
   checks.push("en/zh-CN × light/dark; 700px without horizontal overflow");
   await open("error");
@@ -112,7 +123,11 @@ export async function discussSmoke(client, { evaluate, waitFor, click, clickText
     throw Error("Discussion started before confirmation");
   await clickText("[role=alertdialog] button", "Confirm and start");
   await waitFor(client, 'Boolean(document.querySelector("[data-testid=discuss-view]"))', "created");
-  await waitFor(client, `${reports}===2`, "new results");
+  await waitFor(
+    client,
+    'document.querySelector(".discuss-report h1")?.textContent==="Consensus" && document.querySelector(".discuss-tabs button:nth-child(3)")?.getAttribute("aria-selected")==="true"',
+    "new discussion completed with a summary",
+  );
   await screenshot("created", output);
   await click('[aria-label="Delete discussion"]');
   await waitFor(client, 'Boolean(document.querySelector("[role=alertdialog]"))', "delete confirmation");

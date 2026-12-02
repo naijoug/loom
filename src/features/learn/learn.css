@@ -1492,3 +1492,398 @@
     transition: none;
   }
 }
+
+.learn-walk,
+.learn-material {
+  max-width: 740px;
+  margin: 12px auto 22px;
+  display: grid;
+  gap: 12px;
+}
+.learn-walk h3,
+.learn-walk h4,
+.learn-material h3,
+.learn-material p,
+.learn-tutor h4 {
+  margin: 0;
+}
+.learn-material p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--chat-text-2);
+}
+.learn-material button,
+.learn-walk button,
+.learn-walk-link,
+.learn-route-entry {
+  text-align: left;
+  color: var(--chat-accent);
+  width: fit-content;
+}
+.learn-walk-link,
+.learn-route-entry {
+  padding: 8px 12px;
+}
+.learn-walk select,
+.learn-tutor textarea {
+  background: var(--chat-surface);
+  color: var(--chat-text);
+  border: 1px solid var(--chat-border);
+  border-radius: 8px;
+  padding: 9px;
+  font: inherit;
+  max-width: 100%;
+}
+.learn-walk-step {
+  padding: 16px;
+  border: 1px solid var(--chat-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+}
+.learn-walk-step dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+.learn-walk-step dt,
+.learn-material small,
+.learn-tutor small,
+.source-ask span {
+  color: var(--chat-muted);
+}
+.learn-walk-step dd {
+  margin: 0;
+}
+.learn-walk nav,
+.source-ask,
+.learn-tutor form > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.learn-walk nav button:disabled {
+  opacity: 0.4;
+}
+.source-ask {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--chat-border);
+  font-size: 12px;
+}
+.learn-tutor header,
+.learn-tutor form > div {
+  justify-content: space-between;
+}
+.learn-tutor-history {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.learn-tutor-history section + section {
+  border-top: 1px solid var(--chat-border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.learn-tutor form {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--chat-border);
+  padding: 12px;
+}
+.learn-tutor form label {
+  overflow-wrap: anywhere;
+}
+.learn-tutor textarea {
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+}
+
+/* Project guide: project identity and navigable architecture share the first spread. */
+.learn-article {
+  container-type: inline-size;
+}
+.learn-article > :is(.learn-guide, .learn-entry, .guide-original, .learn-pager, .learn-walk) {
+  width: min(100%, 900px);
+  max-width: 900px;
+  margin-inline: auto;
+}
+.learn-guide {
+  padding: 8px 0 18px;
+}
+.guide-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(190px, 0.8fr);
+  align-items: center;
+  gap: clamp(18px, 4cqw, 44px);
+  padding: 12px 0 24px;
+  border-bottom: 1px solid var(--chat-border);
+}
+.guide-intro h1,
+.learn-walk h1 {
+  font-size: clamp(30px, 5cqw, 48px);
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.guide-intro header p {
+  font-size: clamp(14px, 2.2cqw, 18px);
+  line-height: 1.65;
+  color: var(--chat-text-2);
+  margin: 12px 0;
+}
+.guide-stack {
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  list-style: none;
+}
+.guide-stack li {
+  padding: 3px 7px;
+  border: 1px solid var(--chat-border);
+  border-radius: 4px;
+  font:
+    11px "Geist Mono",
+    monospace;
+  color: var(--chat-muted);
+}
+.learn-guide .guide-map {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  padding: 15px 17px;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 35%, var(--chat-border));
+  background: var(--reader-tint);
+  color: var(--reader-ink);
+  border-radius: 10px;
+}
+.guide-map-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.guide-map-title svg:last-child {
+  margin-left: auto;
+}
+.guide-layer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.guide-layer > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guide-layer > span:last-child {
+  display: flex;
+  gap: 3px;
+}
+.guide-layer .guide-layer-modules {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.guide-layer-modules > span {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--chat-surface);
+  color: var(--chat-text-2);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.guide-layer {
+  grid-template-columns: minmax(48px, 0.5fr) minmax(0, 1.5fr);
+}
+.guide-map small {
+  font-size: 11px;
+  margin-top: 4px;
+}
+.guide-routes,
+.guide-sources {
+  margin-top: 21px;
+}
+.learn-guide .learn-route-entry,
+.learn-guide .guide-source {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 13px 14px;
+  text-align: left;
+}
+.learn-guide .learn-route-entry {
+  border: 1px solid var(--chat-border);
+  background: var(--chat-surface);
+  margin: 6px 0;
+  border-radius: 8px;
+}
+.learn-guide button:is(.learn-route-entry, .guide-source, .guide-map):hover {
+  background: var(--reader-tint);
+  border-color: var(--reader-ink);
+}
+.learn-guide :is(.guide-source, .learn-route-entry) > span {
+  min-width: 0;
+  flex: 1;
+}
+.learn-guide :is(.guide-source, .learn-route-entry) svg {
+  color: var(--reader-ink);
+  flex-shrink: 0;
+}
+.learn-guide :is(.guide-source, .learn-route-entry) small {
+  display: block;
+  color: var(--chat-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+.guide-source {
+  border-bottom: 1px solid var(--chat-border) !important;
+  border-radius: 0 !important;
+  overflow-wrap: anywhere;
+}
+.guide-source code {
+  color: var(--reader-ink);
+}
+.guide-original,
+.guide-levels {
+  border-bottom: 1px solid var(--chat-border);
+  padding: 8px 0;
+  color: var(--chat-text-2);
+}
+.guide-original summary,
+.guide-levels summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.learn-entry .learn-continue {
+  padding: 13px 16px;
+  border-radius: 8px;
+}
+.learn-entry .learn-bar {
+  height: 4px;
+}
+.learn-entry {
+  gap: 4px;
+  margin-bottom: 0;
+}
+.learn-walk h1 {
+  font-size: clamp(24px, 4.5cqw, 38px);
+  max-width: 24em;
+}
+.walk-timeline {
+  display: flex;
+  list-style: none;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  padding: 0;
+  gap: 6px 2px;
+}
+.walk-timeline li {
+  min-width: 0;
+  max-width: 100%;
+}
+.walk-timeline li button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  text-align: left;
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+.walk-timeline li strong {
+  overflow-wrap: anywhere;
+}
+.walk-timeline button span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--chat-border-strong);
+  font-family: monospace;
+}
+.walk-timeline button[aria-current="step"] {
+  color: var(--reader-ink);
+  background: var(--reader-tint);
+}
+.walk-timeline button[aria-current="step"] span {
+  background: var(--reader-ink);
+  color: var(--chat-bg);
+  border-color: var(--reader-ink);
+}
+.learn-walk .learn-walk-step {
+  background: var(--chat-surface);
+  border-left: 3px solid var(--reader-ink);
+  padding: 20px;
+  line-height: 1.6;
+}
+.learn-walk-step h4 {
+  font-size: 18px;
+}
+.learn-walk nav {
+  border-top: 1px solid var(--chat-border);
+  padding-top: 8px;
+}
+@container (max-width:540px) {
+  .guide-intro {
+    grid-template-columns: 1fr;
+  }
+  .guide-map {
+    max-width: none;
+  }
+  .learn-walk nav {
+    gap: 3px;
+  }
+}
+
+.learn-body > .learn-tutor[hidden] {
+  display: none;
+}
+.guide-config {
+  margin: 4px 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--chat-border);
+}
+.guide-config summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 0;
+}
+.guide-config summary small {
+  margin-left: 12px;
+  color: var(--chat-muted);
+  font-weight: 400;
+}
+.guide-config[open] .learn-new-row {
+  margin-top: 10px;
+}
+.learn-material {
+  overflow-wrap: anywhere;
+}
+.learn-article > .learn-material {
+  border-top: 1px solid var(--chat-border);
+  padding: 12px 0;
+  margin-top: 16px;
+}

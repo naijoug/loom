@@ -16,7 +16,7 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
     });
     await evaluate(
       client,
-      `(localStorage.removeItem('loom-research-item'),localStorage.setItem('loom-app-settings',JSON.stringify({...JSON.parse(localStorage.getItem('loom-app-settings')||'{}'),locale:${JSON.stringify(locale)},themeMode:${JSON.stringify(theme)}})))`,
+      `(Object.keys(localStorage).filter(k=>k.startsWith('loom-report-turn:')).forEach(k=>localStorage.removeItem(k)),localStorage.removeItem('loom-research-item'),localStorage.setItem('loom-app-settings',JSON.stringify({...JSON.parse(localStorage.getItem('loom-app-settings')||'{}'),locale:${JSON.stringify(locale)},themeMode:${JSON.stringify(theme)}})))`,
     );
     await client.send("Page.navigate", { url: root + scenario });
     await waitFor(
@@ -40,7 +40,11 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
   const reports = 'document.querySelectorAll(".research-report h1").length';
 
   await open();
-  await waitFor(client, `${reports}===2`, "two reports");
+  await waitFor(
+    client,
+    `${reports}===1 && document.querySelectorAll(".reader-index button").length===2`,
+    "active report and two indexed questions",
+  );
   if (
     await evaluate(
       client,
@@ -57,12 +61,35 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
     throw Error("Rail does not mark Research as current");
   if (await evaluate(client, 'document.querySelectorAll(".research-chip").length!==1'))
     throw Error("Follow-up context chip missing");
+  await click(".reader-index button");
+  await waitFor(client, 'Boolean(document.querySelector(".reader-tabs button:nth-child(2)"))', "report views");
+  await click(".reader-tabs button:nth-child(2)");
+  await waitFor(
+    client,
+    'Boolean(document.querySelector(".research-evidence button:disabled"))',
+    "missing citation in evidence list",
+  );
+  await screenshot("evidence", output);
+  await click(".reader-tabs button:first-child");
   await waitFor(
     client,
     'Boolean(document.querySelector(\'.loom-src-link[data-status="missing"]\'))&&document.querySelector(".research-turn .research-note")?.textContent.includes("1")',
     "stale citation marked and counted",
   );
   await screenshot("ready-en-light", output);
+  await evaluate(
+    client,
+    `(()=>{const el=document.querySelector(".reader-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"no-matching-research");el.dispatchEvent(new Event("input",{bubbles:true}))})()`,
+  );
+  await waitFor(
+    client,
+    'document.querySelector(".reader-library li")?.textContent==="No matching records"&&!!document.querySelector(".research-report")',
+    "history search keeps report open",
+  );
+  await evaluate(
+    client,
+    `(()=>{const el=document.querySelector(".reader-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"");el.dispatchEvent(new Event("input",{bubbles:true}))})()`,
+  );
   await click(".research-report .loom-src-link");
   await waitFor(
     client,
@@ -88,7 +115,11 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
     "follow-up running",
   );
   await screenshot("followup-running", output);
-  await waitFor(client, `${reports}===3&&!document.querySelector(".research-running")`, "follow-up answered");
+  await waitFor(
+    client,
+    `${reports}===1 && document.querySelectorAll(".reader-index button").length===3&&!document.querySelector(".research-running")`,
+    "follow-up answered",
+  );
   checks.push("follow-up runs and renders a third report");
 
   // Web-only research: no source browser button.
@@ -102,6 +133,23 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
     "web-only research",
   );
   await screenshot("no-project", output);
+  await click(".reader-library li:first-child button");
+  await waitFor(client, 'document.querySelectorAll(".reader-index button").length===3', "return to research");
+  await click(".reader-index button");
+  await waitFor(
+    client,
+    'document.querySelector(".research-turn-index")?.textContent==="Question 1"',
+    "read earlier question",
+  );
+  await click(".reader-library li:nth-child(2) button");
+  await waitFor(client, 'document.querySelectorAll(".reader-index button").length===1', "other record");
+  await click(".reader-library li:first-child button");
+  await waitFor(
+    client,
+    'document.querySelectorAll(".reader-index button").length===3 && document.querySelector(".research-turn-index")?.textContent==="Question 1"',
+    "earlier reading position restored",
+  );
+
   checks.push("web-only research hides the source browser");
 
   for (const [locale, theme] of [
@@ -110,7 +158,7 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
     ["zh-CN", "dark"],
   ]) {
     await open("ready", locale, theme);
-    await waitFor(client, `${reports}===2`, "themed reports");
+    await waitFor(client, `${reports}===1`, "themed report");
     await screenshot(`ready-${locale}-${theme}`, output);
   }
   await client.send("Emulation.setDeviceMetricsOverride", {
@@ -121,11 +169,18 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
   });
   await waitFor(
     client,
-    'getComputedStyle(document.querySelector(".research-sidebar")).position==="static"',
-    "stacked narrow sidebar",
+    'getComputedStyle(document.querySelector(".research-sidebar")).visibility==="hidden"',
+    "narrow drawer closed",
   );
   await screenshot("ready-zh-narrow", output);
-  checks.push("en/zh-CN × light/dark; 700px stacked sidebar without overflow");
+  await click(".research-drawer-toggle");
+  await click(".reader-index button");
+  await waitFor(
+    client,
+    '!document.querySelector(".research-page[data-drawer]") && document.querySelector(".research-turn-index")?.textContent.includes("1")',
+    "drawer question selected",
+  );
+  checks.push("en/zh-CN × light/dark; 700px drawer selects earlier questions");
 
   await open("running");
   await waitFor(
@@ -142,7 +197,7 @@ export async function researchSmoke(client, { evaluate, waitFor, click, screensh
   );
   await screenshot("cancelled", output);
   await click(".research-actions .chat-primary-button");
-  await waitFor(client, `${reports}===3`, "retried question answered");
+  await waitFor(client, `${reports}===1 && !document.querySelector(".research-running")`, "retried question answered");
   checks.push("Stop marks the question stopped; Retry answers it");
   await open("failed");
   await waitFor(

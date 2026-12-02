@@ -69,6 +69,7 @@ const COMMANDS: &[&str] = &[
     "learn_get_study",
     "learn_read_page",
     "learn_generate",
+    "learn_ask",
     "learn_cancel_job",
     "learn_read_job_logs",
     "learn_list_tree",
@@ -186,6 +187,7 @@ fn persisted_model_samples_round_trip_through_rust_types() {
     assert_model_sample::<crate::chat::ChatMessagePart>(samples, "chatToolPart");
     assert_model_sample::<crate::agent::diagnostics::AgentDiagnostic>(samples, "agentDiagnostic");
     assert_model_sample::<crate::agent::providers::ProviderList>(samples, "agentProviderList");
+    assert_model_sample::<crate::learn::models::TutorTurn>(samples, "learnTutorTurn");
     assert_model_sample::<crate::learn::models::Study>(samples, "learnStudy");
     assert_model_sample::<crate::learn::models::Architecture>(samples, "learnArchitecture");
     assert_model_sample::<crate::learn::models::PageContent>(samples, "learnPageContent");

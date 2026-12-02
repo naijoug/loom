@@ -99,6 +99,25 @@ const hexylArchitecture: LearnArchitecture = {
       keyFiles: [{ path: "src/colors.rs", startLine: 1, endLine: 2, why: "palette" }],
     },
   ],
+  routes: [
+    {
+      title: "How does a file become a row of hex?",
+      steps: [
+        {
+          moduleId: "cli",
+          input: "Command and filename",
+          output: "An input reader",
+          source: { path: "src/main.rs", startLine: 10, endLine: 14, why: "Open the requested input" },
+        },
+        {
+          moduleId: "printer",
+          input: "Bytes from the reader",
+          output: "A formatted row",
+          source: { path: "src/lib.rs", startLine: 40, endLine: 45, why: "Write bytes as a row" },
+        },
+      ],
+    },
+  ],
   learningPath: [
     { level: 1, title: "Run it", goal: "Follow one byte from argv to the terminal", moduleIds: ["cli", "printer"] },
     { level: 2, title: "Inputs", goal: "Offsets and lengths", moduleIds: ["input"] },
@@ -276,7 +295,9 @@ function run(target: LearnStudy, stages: string[]) {
   setTimeout(() => {
     if (target.stages.find((item) => item.stage === stage)?.status !== "running") return;
     if (stage === "architecture") target.pages = pagePlan();
-    if (stage === "fetch") target.commit = "2e2643782d6ced9b5ac75596169a79127d8e535a";
+    if (stage === "website")
+      target.pages = [{ pageId: "overview", title: "Website overview", kind: "overview", ready: true }];
+    if (stage === "fetch" && target.owner) target.commit = "2e2643782d6ced9b5ac75596169a79127d8e535a";
     const page = target.pages.find((item) => item.pageId === stage);
     if (page) {
       page.ready = true;
@@ -356,38 +377,62 @@ const trendingRepos: GithubRepoCard[] = [
 ];
 const discoverRuns = new Map<string, () => void>();
 
+const questions = new Map<string, import("../../api/learn").TutorTurn[]>();
 export const previewLearnApi: LearnApi = {
   list: async () => {
     if (scenario === "error") throw Error("Synthetic storage error");
     return { studies: studies.map(summary), storageErrors: [] };
   },
   create: async (input) => {
+    const web = new URL(input.url).hostname !== "github.com";
+    const stages = web ? ["fetch", "website"] : ["fetch", "inventory", "architecture"];
     const created = study(`study-preview-${++sequence}`, {
       url: input.url,
-      owner: input.url.split("/")[3] ?? "owner",
-      repo: input.url.split("/")[4] ?? "repo",
+      owner: web ? "" : (input.url.split("/")[3] ?? "owner"),
+      repo: web ? new URL(input.url).hostname : (input.url.split("/")[4] ?? "repo"),
       model: input.model,
       language: input.language,
       depth: input.depth,
       commit: undefined,
-      stages: ["fetch", "inventory", "architecture"].map((stage) => ({ stage, status: "pending", warnings: [] })),
+      stages: stages.map((stage) => ({ stage, status: "pending", warnings: [] })),
       pages: [],
     });
     studies.unshift(created);
-    run(created, ["fetch", "inventory", "architecture", "module:cli", "module:printer"]);
+    run(created, web ? stages : [...stages, "module:cli", "module:printer"]);
     return { study: created };
   },
   get: async (id) => {
     const found = find(id);
-    return { study: structuredClone(found), architecture: found.pages.length ? architecture : undefined };
+    return {
+      study: structuredClone(found),
+      turns: questions.get(id) ?? [],
+      website:
+        !found.owner && found.stages.some((s) => s.stage === "fetch" && s.status === "done")
+          ? {
+              url: found.url,
+              version: "synthetic-snapshot",
+              repositories: ["https://github.com/sharkdp/hexyl"],
+              capturedAtMs: 1796155200000,
+            }
+          : undefined,
+      reading:
+        found.owner && found.stages.some((s) => s.stage === "inventory" && s.status === "done")
+          ? { readmePath: "src/main.rs", readmeExcerpt: "A command-line hex viewer.", entryCandidates: ["src/main.rs"] }
+          : undefined,
+      architecture: found.owner && found.pages.length ? architecture : undefined,
+    };
   },
   readPage: async (id, pageId) => {
-    find(id);
-    const markdown = pages[pageId];
+    const study = find(id);
+    const markdown = study.owner
+      ? pages[pageId]
+      : study.language === "zh-CN"
+        ? "# 网站概览\n\n打开查看器，读取文件内容。[查看页面说明](loom-src:page.txt#L1-L2)"
+        : "# Website overview\n\nOpen the viewer and inspect a file. [Page text](loom-src:page.txt#L1-L2)";
     if (!markdown) throw Error("This page has not been generated yet");
     const refs = [...markdown.matchAll(/\]\(loom-src:([^)]+)\)/g)].map(([, target]) => {
       const { path, startLine = 0, endLine = 0 } = parseSourceTarget(target);
-      const total = files[path]?.split("\n").length;
+      const total = path === "page.txt" ? 3 : files[path]?.split("\n").length;
       return {
         target,
         path,
@@ -397,6 +442,27 @@ export const previewLearnApi: LearnApi = {
       };
     });
     return { pageId, markdown, refs };
+  },
+  ask: async (id, input) => {
+    const jobId = `preview-question-${++sequence}`;
+    const key = input.source ??
+      (!find(id).owner ? { path: "page.txt", startLine: 1, endLine: 2 } : undefined) ?? {
+        path: "src/main.rs",
+        startLine: 10,
+        endLine: 14,
+      };
+    const target = `${key.path}#L${key.startLine}-L${key.endLine}`;
+    questions.set(id, [
+      ...(questions.get(id) ?? []),
+      {
+        jobId,
+        input,
+        answer: `The fixture reads the input at [${key.path}](loom-src:${target}).`,
+        refs: [{ ...key, target, status: "valid" }],
+      },
+    ]);
+    emit({ studyId: id, jobId, stage: "tutor", status: "done" });
+    return jobId;
   },
   generate: async (id, stage) => {
     const target = find(id);
@@ -425,9 +491,10 @@ export const previewLearnApi: LearnApi = {
     nextOffset: 0,
     hasMore: false,
   }),
-  listTree: async (_id, dir = "") => tree(dir),
+  listTree: async (id, dir = "") =>
+    find(id).owner ? tree(dir) : [{ path: "page.txt", name: "page.txt", size: 44, kind: "file" }],
   readSource: async (_id, path) => {
-    const text = files[path];
+    const text = path === "page.txt" ? "Open the viewer.\nInspect a file.\n" : files[path];
     if (text === undefined) throw Error("File not found");
     return {
       path,

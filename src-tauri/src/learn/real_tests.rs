@@ -64,6 +64,7 @@ async fn study(default_command: &str, adapter: &str) {
     let store = Store::new(&root);
     let now = now_ms();
     let study = Study {
+        origin: None,
         schema_version: STUDY_SCHEMA_VERSION,
         study_id: store::next_id("study"),
         url: repo.url.clone(),
@@ -201,20 +202,7 @@ async fn discover(command: &str, adapter: &str) {
     use super::models::{DiscoverInput, DiscoverMessage};
     assert_eq!(std::env::var("LOOM_REAL_LEARN").as_deref(), Ok("1"));
     let root = std::env::temp_dir().join(store::next_id("loom-real-discover"));
-    let agent = AgentConfig {
-        id: format!("real-{command}"),
-        name: format!("{command} (real)"),
-        command: command.into(),
-        args: Vec::new(),
-        working_directory_policy: "project_root".into(),
-        capabilities: vec!["planning".into()],
-        adapter_type: adapter.into(),
-        can_write_files: false,
-        can_run_commands: false,
-        enabled: true,
-        available: true,
-        provider_id: None,
-    };
+    let agent = real_agent(command, adapter);
     let discover = super::discover::Discover::new(&root);
     let language = std::env::var("LOOM_REAL_LEARN_LANGUAGE").unwrap_or_else(|_| "zh-CN".into());
     let mut messages = vec![DiscoverMessage {
@@ -266,4 +254,113 @@ async fn discover(command: &str, adapter: &str) {
         });
     }
     println!("records: {}", root.display());
+}
+
+fn real_agent(command: &str, adapter: &str) -> AgentConfig {
+    AgentConfig {
+        id: format!("real-{command}"),
+        name: format!("{command} (real)"),
+        command: command.into(),
+        args: Vec::new(),
+        working_directory_policy: "project_root".into(),
+        capabilities: vec!["planning".into()],
+        adapter_type: adapter.into(),
+        can_write_files: false,
+        can_run_commands: false,
+        enabled: true,
+        available: true,
+        provider_id: None,
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires LOOM_REAL_LEARN=1, a public HTTPS connection and a configured Codex account"]
+async fn codex_teaches_from_a_public_snapshot() {
+    guided_study(true).await;
+}
+
+#[tokio::test]
+#[ignore = "requires LOOM_REAL_LEARN=1, GitHub and a configured Codex account"]
+async fn codex_follows_a_feature_to_source() {
+    guided_study(false).await;
+}
+
+async fn guided_study(website: bool) {
+    use super::models::{KeyFileRange, TutorQuestion, WebsiteInfo};
+    assert_eq!(std::env::var("LOOM_REAL_LEARN").as_deref(), Ok("1"));
+    let root = std::env::temp_dir().join(store::next_id("loom-real-site"));
+    let storage = Store::new(&root);
+    let mut study = super::store::tests::sample_study("study-example");
+    if website {
+        study.url = "https://example.org/".into();
+        study.owner.clear();
+        study.repo = "example.org".into();
+        study.stage_mut("website");
+    } else {
+        study.url = "https://github.com/sharkdp/hexyl".into();
+        study.owner = "sharkdp".into();
+        study.repo = "hexyl".into();
+        study.depth = "quick".into();
+    }
+    storage.create(&study).unwrap();
+    let command = std::env::var("LOOM_REAL_LEARN_CODEX").unwrap_or_else(|_| "codex".into());
+    let agent = real_agent(&command, agent::ADAPTER_CODEX);
+    for stage in ["fetch", "tutor"] {
+        let id = store::next_id("job");
+        let job = Job {
+            store: storage.clone(),
+            study_id: study.study_id.clone(),
+            job_id: id.clone(),
+            cancel: store::claim_job(&study.study_id, &id).unwrap(),
+            agent: Some(agent.clone()),
+            emit: Arc::new(|event| println!("{} {}", event.stage, event.status)),
+        };
+        let stages = if stage == "fetch" {
+            plan(&study, "fetch").unwrap().0
+        } else {
+            let (version, range, question) = if website {
+                let snapshot: WebsiteInfo = storage
+                    .read_json(&study.study_id, "website.json")
+                    .unwrap()
+                    .unwrap();
+                (
+                    snapshot.version,
+                    KeyFileRange {
+                        path: "page.txt".into(),
+                        start_line: 1,
+                        end_line: 1,
+                    },
+                    "What is this domain intended for? Give one sentence with a snapshot citation.",
+                )
+            } else {
+                let architecture = storage.architecture(&study.study_id).unwrap().unwrap();
+                let step = &architecture
+                    .routes
+                    .first()
+                    .expect("an evidence-backed feature route")
+                    .steps[0]
+                    .source;
+                (study.commit.clone().unwrap(),KeyFileRange{path:step.path.clone(),start_line:step.start_line,end_line:step.end_line},
+                 "What does this step take as input and produce as output? Cite its implementation.")
+            };
+            let input = TutorQuestion {
+                version,
+                page_id: "overview".into(),
+                question: question.into(),
+                source: Some(range),
+            };
+            super::tutor::enqueue(&storage, &study, &id, input).unwrap();
+            vec!["tutor".into()]
+        };
+        job.run(stages, false).await;
+        study = storage.load(&study.study_id).unwrap();
+        assert!(
+            study.stages.iter().all(|s| s.status == StageStatus::Done),
+            "{:?}",
+            study.stages
+        );
+    }
+    let history = super::tutor::history(&storage, &study.study_id).unwrap();
+    assert!(history[0].answer.is_some() && !history[0].refs.is_empty());
+    println!("Snapshot and answer verified in {}", root.display());
 }

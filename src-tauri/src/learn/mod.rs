@@ -11,5 +11,7 @@ pub mod models;
 #[cfg(test)]
 mod real_tests;
 mod store;
+mod tutor;
+mod website;
 
 pub const LEARN_EVENT: &str = "loom://learn-event";

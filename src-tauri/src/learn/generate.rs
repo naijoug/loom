@@ -5,7 +5,7 @@ use crate::source_files as source;
 pub use crate::source_files::{page_refs, ref_stats};
 use std::{collections::HashSet, path::Path};
 
-pub const PROMPT_VERSION: u32 = 1;
+pub const PROMPT_VERSION: u32 = 2;
 const ARCHITECTURE_PROMPT: &str = include_str!("prompts/architecture.md");
 const MODULE_PROMPT: &str = include_str!("prompts/module.md");
 const GLOSSARY_PROMPT: &str = include_str!("prompts/glossary.md");
@@ -283,6 +283,32 @@ pub fn validate_architecture(
             "learning path has {} level(s), expected 3",
             levels.len()
         ));
+    }
+    architecture.routes.truncate(3);
+    architecture.routes.retain_mut(|route| {
+        route.steps.truncate(6);
+        let valid = !route.title.trim().is_empty()
+            && route.steps.len() >= 2
+            && route.steps.iter_mut().all(|step| {
+                let key = &mut step.source;
+                let Ok(path) = check_range(checkout, &key.path, key.start_line, key.end_line)
+                else {
+                    return false;
+                };
+                key.path = path;
+                key.end_line - key.start_line < 80
+                    && ids.contains(&step.module_id)
+                    && !step.input.trim().is_empty()
+                    && !step.output.trim().is_empty()
+                    && !key.why.trim().is_empty()
+            });
+        if !valid {
+            warnings.push("Dropped a feature route with incomplete steps or invalid source".into());
+        }
+        valid
+    });
+    if architecture.routes.is_empty() {
+        warnings.push("No feature route with two verified steps was available".into());
     }
     let unlayered: Vec<&str> = architecture
         .modules
@@ -627,6 +653,9 @@ pub(crate) mod tests {
                 {"id": "core", "title": "Core", "summary": "Runs.", "level": 2, "order": 2, "paths": ["./src/core/"],
                  "dependsOn": [], "keyFiles": [{"path": "src/core/mod.rs", "startLine": 10, "endLine": 20, "why": "run"}]}
             ],
+            "routes":[{"title":"How does the command start?","steps":[
+                {"moduleId":"cli","input":"args","output":"request","source":{"path":"src/main.rs","startLine":1,"endLine":2,"why":"Read input"}},
+                {"moduleId":"core","input":"request","output":"result","source":{"path":"src/core/mod.rs","startLine":1,"endLine":2,"why":"Process request"}}]}],
             "learningPath": [
                 {"level": 1, "title": "Start", "goal": "g", "moduleIds": ["cli"]},
                 {"level": 2, "title": "Core", "goal": "g", "moduleIds": ["core"]},

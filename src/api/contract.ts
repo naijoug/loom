@@ -8,7 +8,7 @@ import type {
   TranslationSummary,
 } from "./skills";
 import type { InstructionCheck, ResourcePreview } from "./skills";
-import type { LearnArchitecture, LearnEvent, LearnPageContent, LearnStudy } from "./learn";
+import type { LearnArchitecture, LearnEvent, LearnPageContent, LearnStudy, TutorTurn } from "./learn";
 import type { Research, ResearchEvent, ResearchTurnContent } from "./research";
 import type {
   SkillsLibrary,
@@ -99,6 +99,7 @@ export const TAURI_COMMANDS = {
   learnGetStudy: "learn_get_study",
   learnReadPage: "learn_read_page",
   learnGenerate: "learn_generate",
+  learnAsk: "learn_ask",
   learnCancelJob: "learn_cancel_job",
   learnReadJobLogs: "learn_read_job_logs",
   learnListTree: "learn_list_tree",
@@ -665,6 +666,17 @@ export const MODEL_CONTRACT_SAMPLES = {
     status: 200,
     error: null,
   } satisfies SkillsHttpRequest,
+  learnTutorTurn: {
+    jobId: "job-question",
+    input: {
+      question: "How is input opened?",
+      pageId: "overview",
+      version: "0123456789abcdef0123456789abcdef01234567",
+      source: { path: "src/main.rs", startLine: 2, endLine: 3 },
+    },
+    answer: "[Entry](loom-src:src/main.rs#L2-L3)",
+    refs: [{ target: "src/main.rs#L2-L3", path: "src/main.rs", startLine: 2, endLine: 3, status: "valid" }],
+  } satisfies TutorTurn,
   learnStudy: {
     schemaVersion: 1,
     studyId: "study-1-0",

@@ -32,6 +32,7 @@ export interface LearnCoverage {
   uncovered: string[];
 }
 export interface LearnStudy {
+  origin?: { studyId: string; url: string; version: string };
   schemaVersion: number;
   studyId: string;
   url: string;
@@ -96,9 +97,29 @@ export interface LearnArchitecture {
   };
   layers: { id: string; title: string; moduleIds: string[] }[];
   modules: LearnModule[];
+  routes?: FeatureRoute[];
   learningPath: { level: number; title: string; goal: string; moduleIds: string[] }[];
 }
+export interface FeatureRoute {
+  title: string;
+  steps: { moduleId: string; input: string; output: string; source: LearnKeyFile }[];
+}
+export interface TutorQuestion {
+  version: string;
+  pageId: string;
+  question: string;
+  source?: { path: string; startLine: number; endLine: number };
+}
+export interface TutorTurn {
+  jobId: string;
+  input: TutorQuestion;
+  answer?: string;
+  refs: SourceRef[];
+}
 export interface LearnStudyDetail {
+  reading?: { readmePath?: string; readmeExcerpt: string; entryCandidates: string[] };
+  website?: { url: string; version: string; repositories: string[]; capturedAtMs: number };
+  turns?: TutorTurn[];
   study: LearnStudy;
   architecture?: LearnArchitecture;
 }
@@ -123,6 +144,7 @@ export interface LearnEvent {
   error?: string;
 }
 export interface CreateStudyInput {
+  originStudyId?: string;
   url: string;
   gitRef?: string;
   agentId: string;
@@ -180,6 +202,7 @@ export interface LearnApi {
   create(input: CreateStudyInput): Promise<LearnStudyDetail>;
   get(studyId: string): Promise<LearnStudyDetail>;
   readPage(studyId: string, pageId: string): Promise<LearnPageContent>;
+  ask(studyId: string, input: TutorQuestion): Promise<string>;
   generate(studyId: string, stage: string): Promise<string>;
   cancel(studyId: string): Promise<boolean>;
   readLogs(studyId: string, jobId: string, stream: LearnLogStream, offset?: number): Promise<LearnJobLogChunk>;
@@ -197,6 +220,7 @@ export const tauriLearnApi: LearnApi = {
   create: (input) => invokeCommand(TAURI_COMMANDS.learnCreateStudy, { input }),
   get: (studyId) => invokeCommand(TAURI_COMMANDS.learnGetStudy, { studyId }),
   readPage: (studyId, pageId) => invokeCommand(TAURI_COMMANDS.learnReadPage, { studyId, pageId }),
+  ask: (studyId, input) => invokeCommand(TAURI_COMMANDS.learnAsk, { studyId, input }),
   generate: (studyId, stage) => invokeCommand(TAURI_COMMANDS.learnGenerate, { studyId, stage }),
   cancel: (studyId) => invokeCommand(TAURI_COMMANDS.learnCancelJob, { studyId }),
   readLogs: (studyId, jobId, stream, offset) =>

@@ -205,7 +205,7 @@ const lastTurnStatus = (research) => {
   return last.status === "running" ? "running" : last.status === "done" ? "ready" : "failed";
 };
 
-test("Research renders each question with its report, citations, context and follow-up", async (t) => {
+test("Research opens one report at a time, with navigable citations and anchored follow-up", async (t) => {
   const research = {
     ...structuredClone(samples.research),
     projectPath: "/p",
@@ -249,17 +249,24 @@ test("Research renders each question with its report, citations, context and fol
   await render();
   assert.ok(document.querySelector('[data-testid="research-page"]'));
   assert.equal(document.querySelector(".research-title h1").textContent, research.title);
-  assert.deepEqual(
-    [...document.querySelectorAll(".research-report h1")].map((h) => h.textContent),
-    ["Start", "Stop"],
+  assert.equal(document.querySelector(".research-report h1").textContent, "Stop");
+  assert.equal(
+    calls.filter((c) => c.command === "research_read_turn").some((c) => c.args.turn === 1),
+    false,
   );
+  assert.equal(document.querySelector(".research-chip").textContent, "Earlier questions replayed");
+  assert.match(document.querySelector(".research-warnings").textContent, /HEAD changed/);
+  await click(document.querySelector(".reader-index button"));
+  await settle();
+  assert.equal(document.querySelector(".research-report h1").textContent, "Start");
   assert.deepEqual(
     [...document.querySelectorAll(".loom-src-link")].map((b) => b.dataset.status),
     ["valid", "missing"],
   );
   assert.match(document.querySelectorAll(".research-turn")[0].textContent, /1 source citation/);
-  assert.equal(document.querySelector(".research-chip").textContent, "Earlier questions replayed");
-  assert.match(document.querySelector(".research-warnings").textContent, /HEAD changed/);
+  await click(document.querySelector(".reader-tabs button:nth-child(2)"));
+  assert.equal(document.querySelectorAll(".research-evidence button:disabled").length, 1);
+  await click(document.querySelector(".reader-tabs button:first-child"));
   await click(document.querySelector(".loom-src-link"));
   await settle();
   assert.deepEqual(calls.find((c) => c.command === "research_read_source").args, {
@@ -281,7 +288,7 @@ test("Research renders each question with its report, citations, context and fol
   await settle();
   assert.deepEqual(calls.find((c) => c.command === "research_ask").args, {
     researchId: research.researchId,
-    question: "Why a process group?",
+    question: "Question 1 · How does it start?\n\nWhy a process group?",
   });
   assert.equal(document.querySelector("#research-followup-input").disabled, true);
   assert.ok(document.querySelector(".research-running"));

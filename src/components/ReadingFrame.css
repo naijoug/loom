@@ -1,0 +1,199 @@
+.reading-frame {
+  --reader-ink: var(--chat-accent);
+  --reader-tint: color-mix(in srgb, var(--reader-ink) 9%, var(--chat-surface));
+  position: relative;
+  overflow: hidden;
+}
+.reading-frame[data-feature="learn"] {
+  --reader-ink: light-dark(#246454, #8fd4be);
+}
+.reading-frame[data-feature="discuss"] {
+  --reader-ink: light-dark(#875638, #e6b895);
+}
+[data-theme="light"] .reading-frame {
+  color-scheme: light;
+}
+[data-theme="dark"] .reading-frame {
+  color-scheme: dark;
+}
+.reading-frame .reading-sidebar {
+  width: 248px;
+  flex: 0 0 248px;
+  min-width: 0;
+  padding: 14px 12px;
+  gap: 8px;
+}
+.reading-sidebar .reader-brand {
+  justify-content: flex-start;
+  gap: 9px;
+  color: var(--reader-ink);
+  font-size: 16px;
+  min-height: 34px;
+  margin: 0 0 5px;
+  padding: 4px 8px;
+  letter-spacing: -0.02em;
+}
+.reader-brand .reader-close {
+  margin-left: auto;
+}
+.reading-frame .reader-toggle,
+.reading-frame .reader-close {
+  display: none !important;
+}
+.reading-frame .reader-window {
+  height: 18px;
+  min-height: 18px;
+}
+.reading-frame .reader-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 1px 4px 4px;
+  padding: 6px 8px;
+  background: var(--chat-surface);
+  color: var(--chat-muted);
+  border: 1px solid var(--chat-border);
+  border-radius: 7px;
+}
+.reader-search input[type="search"] {
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: 0;
+  padding: 2px;
+  font-size: 12px;
+}
+.reading-frame .reader-library {
+  flex: 0 1 auto;
+  max-height: 42%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+}
+.reading-frame .reader-library ul {
+  margin: 0;
+}
+.reading-frame .reader-library .chat-tree-session {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 8px;
+  padding: 9px !important;
+}
+.reader-library .chat-tree-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.4;
+}
+.reader-library .chat-tree-session small {
+  grid-column: 2;
+  max-width: 100%;
+}
+.reading-frame .reader-outline-host {
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--chat-border);
+  margin-top: 8px;
+  padding-top: 12px;
+}
+.reader-outline-host:empty {
+  display: none;
+}
+.reading-frame .reader-index {
+  margin: 0;
+  padding: 0;
+}
+.reader-index h3,
+.guide-routes h2,
+.guide-sources h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--chat-text);
+  margin: 8px 2px;
+}
+.reader-index h3 {
+  font-size: 12px;
+  padding: 0 6px;
+  color: var(--chat-muted);
+}
+.reader-index h3 small,
+.reader-tabs small {
+  font:
+    11px "Geist Mono",
+    monospace;
+  color: var(--chat-muted);
+}
+.reading-frame .reader-index button {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 7px;
+  align-items: baseline;
+  padding: 9px 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.reader-index button[aria-current="page"] {
+  background: var(--reader-tint);
+  color: var(--reader-ink);
+  box-shadow: inset 2px 0 var(--reader-ink);
+}
+.reader-number {
+  color: var(--reader-ink);
+  font:
+    11px "Geist Mono",
+    monospace;
+}
+.reading-frame :is(.research-head, .discuss-head, .learn-study-head) {
+  padding: 8px clamp(16px, 3vw, 42px) 15px;
+}
+.reading-frame :is(.research-title, .discuss-title, .learn-study-title) h1 {
+  font-size: clamp(16px, 1.4vw, 21px);
+  line-height: 1.35;
+  letter-spacing: -0.035em;
+}
+.reading-frame :is(.research-new, .discuss-new, .learn-new) h1 {
+  letter-spacing: -0.04em;
+}
+@media (max-width: 759px) {
+  .reading-frame.chat-page {
+    flex-direction: row;
+  }
+  .reading-frame.chat-page .reading-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(300px, 88%);
+    height: 100%;
+    max-height: none;
+    z-index: 31;
+    visibility: hidden;
+    transform: translateX(-104%);
+    background: var(--chat-sidebar);
+    box-shadow: var(--chat-shadow);
+    border-right: 1px solid var(--chat-border);
+  }
+  .reading-frame.chat-page[data-drawer] .reading-sidebar {
+    visibility: visible;
+    transform: none;
+  }
+  .reading-frame .reader-toggle,
+  .reading-frame .reader-close {
+    display: inline-grid !important;
+  }
+  .reading-frame .reader-window {
+    height: 30px;
+    min-height: 30px;
+  }
+  .reading-frame .reader-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgb(0 0 0 / 0.24);
+  }
+}

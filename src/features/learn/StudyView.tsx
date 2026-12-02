@@ -26,6 +26,9 @@ import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { Markdown, type MarkdownLinks } from "../../components/Markdown";
 import { openExternalLink } from "../../components/externalLink";
+import { StudyTutor } from "./StudyTutor";
+import { ProjectGuide } from "./ProjectGuide";
+import { FeatureWalk } from "./FeatureWalk";
 import { ArchitectureDiagram, architectureNotes } from "./ArchitectureDiagram";
 import { LearnLayout } from "./LearnLayout";
 import { forgetReadPages, OverviewEntry, PagePending, Pager, useReadPages, WikiTree } from "./LearningPath";
@@ -35,6 +38,8 @@ import { SourceViewer } from "../../components/SourceViewer";
 import type { SourceReader, SourceTarget } from "../../api/sourceFiles";
 
 const PIPELINE = ["fetch", "inventory", "architecture"] as const;
+const pipeline = (study: LearnStudy): readonly string[] =>
+  study.stages.some((s) => s.stage === "website") ? ["fetch", "website"] : PIPELINE;
 const STAGE_LABEL: Record<string, MessageKey> = {
   fetch: "learnStageFetch",
   inventory: "learnStageInventory",
@@ -48,6 +53,7 @@ export function StudyView({
   revision,
   side,
   onDeleted,
+  onStudyRepo,
 }: {
   api: LearnApi;
   studyId: string;
@@ -55,11 +61,45 @@ export function StudyView({
   /** The study switcher; the page outline is added below it in the left column. */
   side: ReactNode;
   onDeleted: () => void;
+  onStudyRepo: (url: string) => void;
 }) {
   const t = useT();
   const [detail, setDetail] = useState<LearnStudyDetail | null>(null);
   const [error, setError] = useState("");
-  const [pageId, setPageId] = useState("overview");
+  const positionKey = `loom-learn-page:${studyId}`;
+  const [pageId, setCurrentPage] = useState(() => {
+    try {
+      return localStorage.getItem(positionKey) || "overview";
+    } catch {
+      return "overview";
+    }
+  });
+  const setPageId = useCallback(
+    (id: string) => {
+      setCurrentPage(id);
+      if (id !== "walk") setRouteRequest(undefined);
+      setTutorOpen(false);
+      setReturnToTutor(false);
+      setSourceOpen(false);
+      try {
+        localStorage.setItem(positionKey, id);
+      } catch {
+        /* per-device position */
+      }
+    },
+    [positionKey],
+  );
+  const [returnToTutor, setReturnToTutor] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(false);
+  const [askedSource, setAskedSource] = useState<Required<SourceTarget>>();
+  const [routeRequest, setRouteRequest] = useState<number>();
+  const [routeModule, setRouteModule] = useState<string>();
+  const askSource = useCallback((target: Required<SourceTarget>) => {
+    setReturnToTutor(false);
+    setAskedSource(target);
+    setTutorOpen(true);
+    setSourceOpen(false);
+  }, []);
   const [page, setPage] = useState<LearnPageContent | null>(null);
   const [pageError, setPageError] = useState("");
   const [source, setSource] = useState<SourceTarget | null>(null);
@@ -70,19 +110,18 @@ export function StudyView({
   const { read, markRead } = useReadPages(studyId);
   const article = useRef<HTMLElement>(null);
   useEffect(() => {
-    setPageId("overview");
-    setSource(null);
-    setSourceOpen(false);
-    setLogsOpen(false);
-    setConfirmDelete(false);
-  }, [studyId]);
-  useEffect(() => {
     let disposed = false;
     api
       .get(studyId)
       .then((result) => {
         if (!disposed) {
           setDetail(result);
+          setCurrentPage((current) =>
+            (current === "walk" && result.architecture?.routes?.length) ||
+            result.study.pages.some((p) => p.pageId === current)
+              ? current
+              : "overview",
+          );
           setError("");
         }
       })
@@ -129,6 +168,8 @@ export function StudyView({
     article.current?.scrollTo?.({ top: 0 });
   }, [pageId]);
   const openSource = useCallback((target: SourceTarget) => {
+    setTutorOpen(false);
+    setReturnToTutor(false);
     setSource(target);
     setSourceOpen(true);
   }, []);
@@ -146,7 +187,7 @@ export function StudyView({
       onWiki: (target) => setPageId(target.replace(/^module\//, "module:")),
       sourceStatus: (target) => refStatus.get(target),
     }),
-    [openSource, refStatus],
+    [openSource, refStatus, setPageId],
   );
   if (error)
     return (
@@ -167,6 +208,9 @@ export function StudyView({
       </LearnLayout>
     );
   const running = study.stages.find((stage) => stage.status === "running");
+  const website = study.stages.some((s) => s.stage === "website");
+  const hasWalk = !!detail.architecture?.routes?.length;
+  const version = study.commit ?? detail.website?.version;
   const architectureDone = study.stages.some((stage) => stage.stage === "architecture" && stage.status === "done");
   const missing = study.pages.filter(
     (item) => !item.ready && (item.kind === "module" || item.kind === "glossary"),
@@ -175,7 +219,7 @@ export function StudyView({
     running?.jobId ??
     [...study.stages].filter((stage) => stage.jobId).sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0]
       ?.jobId;
-  const failedPipeline = PIPELINE.find((stage) =>
+  const failedPipeline = pipeline(study).find((stage) =>
     ["failed", "cancelled", "interrupted"].includes(study.stages.find((item) => item.stage === stage)?.status ?? ""),
   );
   async function generate(stage: string) {
@@ -207,7 +251,37 @@ export function StudyView({
       .filter((item) => !!item),
   };
   const stageLabel = (stage: string) =>
-    STAGE_LABEL[stage] ? t(STAGE_LABEL[stage]) : (study.pages.find((item) => item.pageId === stage)?.title ?? stage);
+    stage === "website"
+      ? t("learnWebOverview")
+      : stage === "tutor"
+        ? t("learnTutor")
+        : website && stage === "fetch"
+          ? t("learnCapture")
+          : STAGE_LABEL[stage]
+            ? t(STAGE_LABEL[stage])
+            : (study.pages.find((item) => item.pageId === stage)?.title ?? stage);
+  const websiteMaterial = website && detail.website && (
+    <section className="learn-material">
+      <h3>{t("learnSnapshot")}</h3>
+      <button type="button" onClick={() => openExternalLink(detail.website!.url)}>
+        {detail.website.url}
+      </button>
+      <small>{new Date(detail.website.capturedAtMs).toLocaleString()}</small>
+      <button
+        type="button"
+        className="loom-src-link"
+        data-status="valid"
+        onClick={() => openSource({ path: "page.txt", startLine: 1 })}
+      >
+        {t("learnReadSnapshot")}
+      </button>
+      {detail.website.repositories.map((url) => (
+        <button type="button" key={url} onClick={() => onStudyRepo(url)}>
+          {t("learnStudyLinked")} · {url.replace("https://github.com/", "")}
+        </button>
+      ))}
+    </section>
+  );
   const outline = study.pages.length > 0 && (
     <WikiTree pages={study.pages} read={read} running={running?.stage} current={pageId} onSelect={setPageId} />
   );
@@ -216,6 +290,17 @@ export function StudyView({
       side={
         <>
           {side}
+          {hasWalk && (
+            <button
+              type="button"
+              className="learn-walk-link"
+              aria-current={pageId === "walk" ? "page" : undefined}
+              data-drawer-close
+              onClick={() => setPageId("walk")}
+            >
+              {t("learnWalk")}
+            </button>
+          )}
           {outline}
         </>
       }
@@ -223,11 +308,10 @@ export function StudyView({
       <div className="learn-study" data-testid="learn-study">
         <header className="learn-study-head">
           <div className="learn-study-title">
-            <h1>
-              {study.owner}/{study.repo}
-            </h1>
+            <h1>{[study.owner, study.repo].filter(Boolean).join("/")}</h1>
             <small>
-              {study.commit ? study.commit.slice(0, 10) : (study.gitRef ?? "HEAD")} · {study.agentName}
+              {study.commit ? study.commit.slice(0, 10) : website ? t("learnSnapshot") : (study.gitRef ?? "HEAD")} ·{" "}
+              {study.agentName}
               {study.model ? ` · ${study.model}` : ""}
             </small>
           </div>
@@ -242,7 +326,7 @@ export function StudyView({
               <button
                 type="button"
                 className="chat-primary-button"
-                onClick={() => void generate(failedPipeline === "architecture" ? "architecture" : "fetch")}
+                onClick={() => void generate(failedPipeline === "inventory" ? "inventory" : failedPipeline)}
               >
                 <Play size={13} aria-hidden="true" />
                 {t("learnRetry")}
@@ -256,14 +340,33 @@ export function StudyView({
                 </button>
               )
             )}
+            {version && (
+              <button
+                type="button"
+                className="learn-secondary-button"
+                aria-pressed={tutorOpen}
+                onClick={() => {
+                  setReturnToTutor(false);
+                  setTutorOpen(!tutorOpen);
+                  setAskedSource(undefined);
+                  setSourceOpen(false);
+                }}
+              >
+                {t("learnTutor")}
+              </button>
+            )}
             <button
               type="button"
               className="chat-icon-button"
               aria-pressed={sourceOpen}
               aria-label={t("sourceBrowse")}
               title={t("sourceBrowse")}
-              disabled={!study.commit}
-              onClick={() => setSourceOpen(!sourceOpen)}
+              disabled={!version}
+              onClick={() => {
+                setReturnToTutor(false);
+                setSourceOpen(!sourceOpen);
+                setTutorOpen(false);
+              }}
             >
               <FolderTree size={15} />
             </button>
@@ -271,6 +374,7 @@ export function StudyView({
               logsOpen={logsOpen}
               hasLogs={!!latestJob}
               busy={!!running}
+              website={website}
               onGithub={() => openExternalLink(study.url)}
               onLogs={() => setLogsOpen(!logsOpen)}
               onDelete={() => setConfirmDelete(true)}
@@ -293,11 +397,83 @@ export function StudyView({
         {logsOpen && latestJob && <JobLogs api={api} studyId={studyId} jobId={latestJob} revision={revision} />}
         <div className="learn-body">
           <article className="learn-article" aria-live="polite" ref={article}>
-            {!study.pages.length ? (
+            {study.origin && pageId === "overview" && (
+              <div className="learn-material">
+                <small>
+                  {t("learnOrigin")} · {study.origin.version.slice(0, 10)}
+                </small>
+                <button type="button" onClick={() => openExternalLink(study.origin!.url)}>
+                  {study.origin.url}
+                </button>
+              </div>
+            )}
+            {!study.pages.length && websiteMaterial}
+            {!study.pages.length && detail.reading && (
+              <section className="learn-material">
+                <h3>{t("learnStartReading")}</h3>
+                {detail.reading.readmePath && (
+                  <button
+                    type="button"
+                    className="loom-src-link"
+                    data-status="valid"
+                    onClick={() => openSource({ path: detail.reading!.readmePath!, startLine: 1 })}
+                  >
+                    {detail.reading.readmePath}
+                  </button>
+                )}
+                <p>{detail.reading.readmeExcerpt.slice(0, 1200)}</p>
+                {detail.reading.entryCandidates.map((path) => (
+                  <button
+                    type="button"
+                    key={path}
+                    className="loom-src-link"
+                    data-status="valid"
+                    onClick={() => openSource({ path, startLine: 1 })}
+                  >
+                    {path}
+                  </button>
+                ))}
+              </section>
+            )}
+            {pageId === "walk" && detail.architecture ? (
+              <FeatureWalk
+                initialRoute={routeRequest}
+                architecture={detail.architecture}
+                studyId={studyId}
+                onAsk={askSource}
+                onSource={openSource}
+                onModule={(id) => {
+                  setRouteModule(id.slice(7));
+                  setPageId(id);
+                }}
+                onDiagram={(id) => {
+                  setRouteModule(id);
+                  setPageId("architecture");
+                }}
+              />
+            ) : !study.pages.length ? (
               <Pipeline study={detail} label={stageLabel} />
             ) : (
               <>
-                {pageId === "overview" && (
+                {pageId === "overview" && detail.architecture && (
+                  <ProjectGuide
+                    architecture={detail.architecture}
+                    onSource={openSource}
+                    onArchitecture={() => setPageId("architecture")}
+                    onRoute={(index) => {
+                      try {
+                        const key = `loom-learn-route:${studyId}`;
+                        const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+                        if (saved?.[0] !== index) localStorage.setItem(key, JSON.stringify([index, 0]));
+                      } catch {
+                        /* optional device storage */
+                      }
+                      setRouteRequest(index);
+                      setPageId("walk");
+                    }}
+                  />
+                )}
+                {pageId === "overview" && !website && (
                   <OverviewEntry
                     pages={study.pages}
                     architecture={detail.architecture}
@@ -306,6 +482,21 @@ export function StudyView({
                     current={pageId}
                     onSelect={setPageId}
                   />
+                )}
+                {pageId === "overview" && detail.architecture && !hasWalk && (
+                  <button
+                    type="button"
+                    className="learn-secondary-button"
+                    disabled={!!running}
+                    onClick={() => void generate("architecture")}
+                  >
+                    {t("learnBuildWalk")}
+                  </button>
+                )}
+                {routeModule && hasWalk && (
+                  <button type="button" className="learn-secondary-button" onClick={() => setPageId("walk")}>
+                    {t("learnBackWalk")}
+                  </button>
                 )}
                 {pageError && (
                   <p className="learn-error" role="alert">
@@ -339,6 +530,7 @@ export function StudyView({
                             <h1>{architectureNotes(page.markdown).title}</h1>
                           </div>
                           <ArchitectureDiagram
+                            selectedModule={routeModule}
                             architecture={detail.architecture}
                             pages={study.pages}
                             read={read}
@@ -347,18 +539,66 @@ export function StudyView({
                           />
                           <Markdown text={architectureNotes(page.markdown).body} links={links} />
                         </>
+                      ) : pageId === "overview" && detail.architecture ? (
+                        <details className="guide-original">
+                          <summary>{t("guideFullOverview")}</summary>
+                          <Markdown text={page.markdown} links={links} />
+                        </details>
                       ) : (
                         <Markdown text={page.markdown} links={links} />
                       )}
                     </>
                   )
                 )}
+                {websiteMaterial}
                 <Pager pages={study.pages} current={pageId} onSelect={setPageId} />
               </>
             )}
           </article>
+          {(tutorOpen || returnToTutor) && (
+            <StudyTutor
+              hidden={!tutorOpen}
+              api={api}
+              detail={detail}
+              pageId={pageId === "walk" ? "architecture" : pageId}
+              source={askedSource}
+              busy={!!running}
+              links={{
+                ...links,
+                onSource: (target) => {
+                  openSource(parseSourceTarget(target));
+                  setReturnToTutor(true);
+                },
+              }}
+              onClose={() => {
+                setTutorOpen(false);
+                setReturnToTutor(false);
+              }}
+            />
+          )}
           {sourceOpen && (
-            <SourceViewer reader={reader} target={source} onOpen={openSource} onClose={() => setSourceOpen(false)} />
+            <SourceViewer
+              onAsk={askSource}
+              onPermalink={
+                study.commit
+                  ? (target) =>
+                      openExternalLink(
+                        `${study.url}/blob/${study.commit}/${target.path.split("/").map(encodeURIComponent).join("/")}#L${target.startLine}-L${target.endLine}`,
+                      )
+                  : undefined
+              }
+              reader={reader}
+              target={source}
+              onOpen={openSource}
+              closeLabel={returnToTutor ? t("learnBackTutor") : undefined}
+              onClose={() => {
+                setSourceOpen(false);
+                if (returnToTutor) {
+                  setTutorOpen(true);
+                  setReturnToTutor(false);
+                }
+              }}
+            />
           )}
         </div>
       </div>
@@ -437,7 +677,7 @@ function ProgressPill({
         <div className="learn-progress-pop" role="dialog" aria-label={t("learnProgress")}>
           <h4>{t("learnProgress")}</h4>
           <ol className="learn-stages">
-            {PIPELINE.map((stage) => {
+            {pipeline(study).map((stage) => {
               const state = study.stages.find((item) => item.stage === stage);
               return (
                 <li key={stage} className="learn-stage" data-status={state?.status ?? "pending"}>
@@ -486,6 +726,7 @@ function ProgressPill({
 
 /** Less frequent study actions; Delete only opens the confirmation banner. */
 function MoreMenu({
+  website,
   logsOpen,
   hasLogs,
   busy,
@@ -493,6 +734,7 @@ function MoreMenu({
   onLogs,
   onDelete,
 }: {
+  website: boolean;
   logsOpen: boolean;
   hasLogs: boolean;
   busy: boolean;
@@ -524,7 +766,7 @@ function MoreMenu({
         <div className="learn-menu" role="menu" aria-label={t("learnMore")} ref={keys.list} onKeyDown={keys.onKeyDown}>
           <button type="button" role="menuitem" onClick={act(onGithub)}>
             <ExternalLink size={14} aria-hidden="true" />
-            {t("learnOpenGithub")}
+            {t(website ? "learnOpenSite" : "learnOpenGithub")}
           </button>
           <button
             type="button"
@@ -569,9 +811,11 @@ function Pipeline({ study, label }: { study: LearnStudyDetail; label: (stage: st
   return (
     <div className="learn-pipeline">
       <h2>{t("learnPreparing")}</h2>
-      <p className="learn-note">{t("learnPreparingDesc")}</p>
+      <p className="learn-note">
+        {t(study.study.stages.some((s) => s.stage === "website") ? "learnWebPreparing" : "learnPreparingDesc")}
+      </p>
       <ol>
-        {PIPELINE.map((stage) => {
+        {pipeline(study.study).map((stage) => {
           const state = study.study.stages.find((item) => item.stage === stage);
           return (
             <li key={stage} data-status={state?.status ?? "pending"}>

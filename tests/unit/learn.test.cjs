@@ -315,6 +315,7 @@ test("Learn view keeps Chat mounted, opens wiki pages and jumps to cited source 
               refs: [{ target: "src/main.rs#L2-L3", path: "src/main.rs", startLine: 2, endLine: 3, status: "valid" }],
             }
           : { pageId: args.pageId, markdown: "# Architecture", refs: [] };
+      if (command === "learn_ask") return "job-tutor";
       if (command === "learn_read_source")
         return {
           path: "src/main.rs",
@@ -380,7 +381,8 @@ test("Learn view keeps Chat mounted, opens wiki pages and jumps to cited source 
   assert.deepEqual(JSON.parse(localStorage.getItem(`loom-learn-read:${study.studyId}`)), ["overview"]);
   assert.match(document.querySelector(".learn-continue").textContent, /Architecture/);
   assert.match(document.querySelector(".learn-continue").textContent, /1 of 4 pages read · 3 generated/);
-  const src = document.querySelector(".loom-src-link");
+  await act(async () => document.querySelector(".guide-original summary").click());
+  const src = document.querySelector(".guide-original .loom-src-link");
   assert.equal(src.dataset.status, "valid");
   await act(async () => src.dispatchEvent(new window.MouseEvent("click", { bubbles: true })));
   await act(async () => {
@@ -398,6 +400,23 @@ test("Learn view keeps Chat mounted, opens wiki pages and jumps to cited source 
     ),
     ["2", "3"],
   );
+  // Ask from the source viewer and keep the highlighted range and material version across IPC.
+  await act(async () => document.querySelector(".source-ask button").click());
+  await act(async () => document.querySelector(".learn-tutor form button[type=button]").click());
+  await act(async () =>
+    document
+      .querySelector(".learn-tutor form")
+      .dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })),
+  );
+  assert.deepEqual(calls.find((c) => c.command === "learn_ask").args, {
+    studyId: study.studyId,
+    input: {
+      pageId: "overview",
+      version: study.commit,
+      source: { path: "src/main.rs", startLine: 2, endLine: 3 },
+      question: "Ask me to predict what happens next. Give me a hint before revealing the answer.",
+    },
+  });
   const archButton = [...document.querySelectorAll(".learn-wiki-tree button")].find(
     (b) => b.textContent === "Architecture",
   );

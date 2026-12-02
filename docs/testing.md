@@ -46,6 +46,12 @@
 5. 点击页面中的源码引用，右侧查看器定位并高亮对应行；无效引用显示警告样式；可浏览文件树，并在 GitHub 打开固定 commit。
 6. 生成全程 checkout 不变（指纹检测失败会使作业失败）；删除研究需二次确认，仅删除应用数据目录中的该研究。
 
+7. 清单完成后可提前打开 README 和入口文件。从一条功能路线打开源码，定位架构节点，返回后仍停留在原步骤。
+8. 在源码窗口拖选 1–80 行并提问。验证回答引用回到当前版本的正确行段，关闭重开仍能查看历史。旧 Wiki 保持可读。
+9. 输入公开 HTTPS 页面，查看带引用的快照概览，点击候选仓库进入新建表单。在线实测入口为 `LOOM_REAL_LEARN=1 cargo test --manifest-path src-tauri/Cargo.toml --lib codex_teaches_from_a_public_snapshot -- --ignored --nocapture`，会消耗模型额度。
+
+10. 从总览进入功能路线，点步骤导航或架构入口；在问答草稿中点旧答案引用，再点“回到学习问答”，确认草稿和选区仍在。
+
 Learn 证据与限制见 [Learn 验收记录](dogfood/2026-10-26-learn-acceptance.md)。
 
 ### Research
@@ -56,6 +62,8 @@ Learn 证据与限制见 [Learn 验收记录](dogfood/2026-10-26-learn-acceptanc
 4. 报告含结论、依据、引用和未解决问题；点击源码引用，右侧查看器定位并高亮对应行，无效引用显示警告样式。
 5. 追问一次：标签显示“延续 Agent 会话”或“已回放此前问答”；回答结合了上一问。
 6. 研究期间项目 `git status` 与 HEAD 不变（变化会显示警告）；退出再启动后报告仍可阅读，运行中被打断的问题显示“已中断”并可重试；删除研究需二次确认。
+
+7. 有多个问题时，首次打开只呈现最新报告。用侧栏选择旧问题，查看其源码依据和日志；从旧问题追问后验证新回合和问题上下文。窄窗的目录抽屉应在选择后关闭。
 
 Research 证据与限制见 [Research 验收记录](dogfood/2026-10-27-research-acceptance.md)。
 
@@ -68,6 +76,8 @@ Research 证据与限制见 [Research 验收记录](dogfood/2026-10-27-research-
 发布候选仍需针对具体 artifact 完成签名、公证、安装与升级验证，见 [发布入口](release/README.md)。
 
 ## Discuss（P7）
+
+- 已完成且汇总有效的讨论默认打开结论。切换轮次，先并排看所有参与者，再聚焦单人阅读；重开记录应回到明确选择过的轮次。
 
 - `cargo test --manifest-path src-tauri/Cargo.toml discuss::`：伪 CLI 的实际并发/轮次屏障、部分失败、坏安装、取消、单项重试与过时传播、重启恢复、参数确认和路径保护；不调用模型。
 - `pnpm test -- tests/unit/discuss.test.cjs tests/unit/activityRail.test.cjs tests/unit/contract.test.cjs`：参与者和模型、创建/重试调用确认、成功报告保留、过时汇总、删除确认、功能栏与 IPC 契约。
