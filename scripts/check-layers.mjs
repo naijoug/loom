@@ -35,6 +35,7 @@ const SPAWNING_FEATURES = [
 const AGENT_CLI_SHARED = ["agent", "models", "storage", "projects"];
 // HTTP calls a feature may still make itself; each entry says why it is not a model call.
 const HTTP_ALLOWLIST = new Map([
+  ["learn/website.rs", "Public HTTPS page snapshots for Learn; no model calls"],
   ["learn/github.rs", "GitHub repository search for the new-study page (Learn discover), not a model call"],
   ["skills/github_api.rs", "GitHub REST for Skills sources, not a model call"],
   ["skills/translation/remote.rs", "Skills translation predates crate::agent; move to agent::api before extending it"],

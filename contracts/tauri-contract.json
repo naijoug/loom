@@ -64,6 +64,7 @@
     "learn_get_study",
     "learn_read_page",
     "learn_generate",
+    "learn_ask",
     "learn_cancel_job",
     "learn_read_job_logs",
     "learn_list_tree",
@@ -1077,6 +1078,29 @@
       "text": "[{\"evidenceId\":\"evidence-fixture\"}]",
       "nextCursor": 8,
       "truncated": true
+    },
+    "learnTutorTurn": {
+      "jobId": "job-question",
+      "input": {
+        "question": "How is input opened?",
+        "pageId": "overview",
+        "version": "0123456789abcdef0123456789abcdef01234567",
+        "source": {
+          "path": "src/main.rs",
+          "startLine": 2,
+          "endLine": 3
+        }
+      },
+      "answer": "[Entry](loom-src:src/main.rs#L2-L3)",
+      "refs": [
+        {
+          "target": "src/main.rs#L2-L3",
+          "path": "src/main.rs",
+          "startLine": 2,
+          "endLine": 3,
+          "status": "valid"
+        }
+      ]
     }
   }
 }

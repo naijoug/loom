@@ -41,6 +41,8 @@ function loadRead(studyId: string) {
 export function forgetReadPages(studyId: string) {
   try {
     localStorage.removeItem(readKey(studyId));
+    localStorage.removeItem(`loom-learn-page:${studyId}`);
+    localStorage.removeItem(`loom-learn-route:${studyId}`);
   } catch {
     /* per-device convenience only */
   }
@@ -194,37 +196,40 @@ export function OverviewEntry({
           </button>
         )}
       </div>
-      <div className="learn-levels">
-        {LEVELS.map((level) => {
-          const modules = order.filter((page) => page.kind === "module" && page.level === level);
-          if (!modules.length) return null;
-          const goals = architecture?.learningPath.filter((step) => step.level === level).map((step) => step.goal);
-          return (
-            <section key={level} className="learn-level">
-              <header>
-                <strong>{t(LEVEL_LABEL[level])}</strong>
-                <span>{t("learnLevelRead", { read: readCount(modules, path.read), total: modules.length })}</span>
-              </header>
-              {goals?.length ? <p>{goals.join(" · ")}</p> : null}
-              <ul>
-                {modules.map((page) => (
-                  <li key={page.pageId}>
-                    <PageLink page={page} {...path} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
-      {glossary && (
-        <button type="button" className="learn-glossary-row" onClick={() => path.onSelect(glossary.pageId)}>
-          <BookOpen size={15} aria-hidden="true" />
-          <span>{glossary.title}</span>
-          <PageIcon state={pageState(glossary, path.read, path.running)} />
-          <small>{t(STATE_LABEL[pageState(glossary, path.read, path.running)])}</small>
-        </button>
-      )}
+      <details className="guide-levels">
+        <summary>{t("learnPath")}</summary>
+        <div className="learn-levels">
+          {LEVELS.map((level) => {
+            const modules = order.filter((page) => page.kind === "module" && page.level === level);
+            if (!modules.length) return null;
+            const goals = architecture?.learningPath.filter((step) => step.level === level).map((step) => step.goal);
+            return (
+              <section key={level} className="learn-level">
+                <header>
+                  <strong>{t(LEVEL_LABEL[level])}</strong>
+                  <span>{t("learnLevelRead", { read: readCount(modules, path.read), total: modules.length })}</span>
+                </header>
+                {goals?.length ? <p>{goals.join(" · ")}</p> : null}
+                <ul>
+                  {modules.map((page) => (
+                    <li key={page.pageId}>
+                      <PageLink page={page} {...path} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+        {glossary && (
+          <button type="button" className="learn-glossary-row" onClick={() => path.onSelect(glossary.pageId)}>
+            <BookOpen size={15} aria-hidden="true" />
+            <span>{glossary.title}</span>
+            <PageIcon state={pageState(glossary, path.read, path.running)} />
+            <small>{t(STATE_LABEL[pageState(glossary, path.read, path.running)])}</small>
+          </button>
+        )}
+      </details>
     </section>
   );
 }

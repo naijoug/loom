@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LoaderCircle, RotateCcw, ScrollText, Square, Trash2 } from "lucide-react";
+import { Columns2, UserRound, LoaderCircle, RotateCcw, ScrollText, Square, Trash2 } from "lucide-react";
 import {
   retryable,
   type Discussion,
@@ -10,6 +10,7 @@ import {
 } from "../../api/discuss";
 import { parseSourceTarget, type SourceTarget } from "../../api/sourceFiles";
 import { Markdown, type MarkdownLinks } from "../../components/Markdown";
+import { useReadingPosition } from "../../components/ReadingFrame";
 import { SourceViewer } from "../../components/SourceViewer";
 import { ErrorText } from "../../components/common/ErrorText";
 import { useT } from "../../i18n";
@@ -29,8 +30,9 @@ export function DiscussView({
   const t = useT();
   const [discussion, setDiscussion] = useState<Discussion | null>(null),
     [error, setError] = useState("");
-  const [round, setRound] = useState(1),
-    [busy, setBusy] = useState(false),
+  const [position, setPosition] = useReadingPosition(`loom-discuss-round:${discussionId}`);
+  const [person, setPerson] = useState("");
+  const [busy, setBusy] = useState(false),
     [actionError, setActionError] = useState("");
   const [retry, setRetry] = useState<string | null>(null),
     [deleting, setDeleting] = useState(false);
@@ -39,7 +41,7 @@ export function DiscussView({
   useEffect(() => {
     setDiscussion(null);
     setError("");
-    setRound(1);
+    setPerson("");
     setRetry(null);
     setDeleting(false);
     setSource(null);
@@ -95,6 +97,19 @@ export function DiscussView({
     } finally {
       setBusy(false);
     }
+  }
+  const preferred =
+    d.status === "ready" && d.tasks.some((task) => task.round === 3 && task.status === "done" && !task.stale)
+      ? 3
+      : (d.tasks.find((task) => task.status === "running")?.round ?? 1);
+  const round = ["1", "2", "3"].includes(position) ? Number(position) : preferred;
+  const roundTasks = d.tasks.filter((task) => task.round === round);
+  const focused = roundTasks.some((task) => task.participantId === person) ? person : "";
+  function setRound(r: number) {
+    setPosition(String(r));
+    setLogs(null);
+    setSource(null);
+    setRetry(null);
   }
   const logTask = d.tasks.find((task) => task.id === logs);
   return (
@@ -185,6 +200,41 @@ export function DiscussView({
           </button>
         ))}
       </nav>
+      {roundTasks.length > 1 && (
+        <div className="discuss-people" role="group" aria-label={t("discussParticipants")}>
+          <button
+            type="button"
+            aria-pressed={!focused}
+            onClick={() => {
+              setPerson("");
+              setSource(null);
+              setLogs(null);
+            }}
+          >
+            <Columns2 size={14} />
+            {t("discussCompare")}
+          </button>
+          {roundTasks.map((task) => {
+            const p = d.participants.find((p) => p.id === task.participantId);
+            return (
+              <button
+                type="button"
+                key={task.id}
+                aria-pressed={focused === task.participantId}
+                onClick={() => {
+                  setPerson(task.participantId);
+                  setSource(null);
+                  setLogs(null);
+                }}
+              >
+                <UserRound size={13} />
+                {p?.name}
+                {p?.model ? " · " + p.model : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {round === 3 && d.tasks.some((task) => task.round === 2 && (task.status !== "done" || task.stale)) && (
         <p className="discuss-banner">
           {t("discussMissing", {
@@ -207,10 +257,14 @@ export function DiscussView({
       )}
       <div className="discuss-body">
         <div className="discuss-scroll" role="tabpanel" aria-label={t(`discussRound${round}` as MessageKey)}>
-          <p className="discuss-topic">{d.topic}</p>
-          <div className="discuss-grid" data-round={round}>
-            {d.tasks
-              .filter((task) => task.round === round)
+          {d.topic !== d.title && <p className="discuss-topic">{d.topic}</p>}
+          <div
+            className="discuss-grid"
+            data-round={round}
+            data-single={roundTasks.length === 1 || !!focused || undefined}
+          >
+            {roundTasks
+              .filter((task) => !focused || task.participantId === focused)
               .map((task) => (
                 <TaskCard
                   key={task.id}

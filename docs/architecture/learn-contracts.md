@@ -1,6 +1,6 @@
 # Learn 契约
 
-状态：2026-10-26 实现（L1–L5、L7；L6 深入追问未做）。计划见 [Learn 实施计划](../plans/2026-10-26/19:26-learn-repo-study-module.md)，安全边界见 [安全策略](../security-policy.md#learn)，公共运行/生命周期接口见 [Agent 层契约](agent-layer.md)。命令、事件与模型样本由 `contracts/tauri-contract.json` 两端共同校验。
+2026-12-01 增加 Learn 自有的源码追问、按功能走读和网页学习。计划见 [Learn 实施计划](../plans/2026-10-26/19:26-learn-repo-study-module.md)，安全边界见 [安全策略](../security-policy.md#learn)，公共运行/生命周期接口见 [Agent 层契约](agent-layer.md)。命令、事件与模型样本由 `contracts/tauri-contract.json` 两端共同校验。
 
 ## 存储
 
@@ -11,6 +11,9 @@
   study.json          # Study：仓库、固定 commit、Agent/模型、语言/深度、阶段、页面清单、覆盖率、checkout 指纹
   checkout/           # 浅克隆；生成全程只读
   inventory.json      # Rust 静态清单：语言行数、manifest、README 摘录、跟踪文件
+  reading.json        # 可提前阅读的 README 摘录和候选入口
+  questions.json      # 版本、页 ID、行段、问题、回答及校验引用
+  website.json        # 网页来源、时间、文本 SHA-256、候选仓库
   architecture.json   # 经校验的架构（schemaVersion 1）
   wiki/overview.md  wiki/architecture.md  wiki/glossary.md  wiki/modules/<moduleId>.md
   jobs/<jobId>/{job.json, prompt.md, stdout.log, stderr.log}
@@ -37,7 +40,7 @@
 - Agent 调用经 `prepare_invocation`：`stage = Planning`、`chat_permission_mode = explore`、cwd = checkout、可选 `model`。进程归属 `ProcessOwner::Learn`，取消映射为中止；应用退出时阶段记为 `interrupted`。
 - 每次 Agent 运行前后比对 checkout 指纹；发生变化则作业失败（“did not stay read-only”）。
 - 执行记录保存脱敏后的调用、退出码、工具调用数；stdout/stderr 受 64 MiB / 单行 4 MiB / 200k 行限额。
-- 提示词位于 `src-tauri/src/learn/prompts/`，`PROMPT_VERSION = 1` 写入研究。
+- 提示词位于 `src-tauri/src/learn/prompts/`，`PROMPT_VERSION = 2` 写入研究。
 
 ## 源码引用
 
@@ -53,10 +56,11 @@
 | 命令 | 参数 | 返回 |
 |---|---|---|
 | `learn_list_studies` | — | `{ studies: StudySummary[], storageErrors }` |
-| `learn_create_study` | `{ input: { url, gitRef?, agentId, model?, language: "en" \| "zh-CN", depth: "quick" \| "standard" \| "deep" } }` | `StudyDetail`；随即启动 `fetch` |
+| `learn_create_study` | `{ input: { url, originStudyId?, gitRef?, agentId, model?, language: "en" \| "zh-CN", depth: "quick" \| "standard" \| "deep" } }` | `StudyDetail`；随即启动 `fetch` |
 | `learn_get_study` | `{ studyId }` | `{ study, architecture? }` |
 | `learn_read_page` | `{ studyId, pageId }` | `{ pageId, markdown, refs }` |
-| `learn_generate` | `{ studyId, stage }`（`fetch` / `inventory` / `architecture` / `module:<id>` / `glossary` / `all`） | `jobId` |
+| `learn_ask` | `{studyId, input:{version,pageId,source?:{path,startLine,endLine},question}}` | 返回 jobId，与生成共用每个 study 的唯一作业位和停止入口 |
+| `learn_generate` | `{ studyId, stage }`（`fetch` / `inventory` / `architecture` / `module:<id>` / `glossary` / `all`；网页为 `fetch` / `website`） | `jobId` |
 | `learn_cancel_job` | `{ studyId }` | 是否有作业被取消 |
 | `learn_read_job_logs` | `{ studyId, jobId, stream: stdout \| stderr \| prompt, offset? }` | `{ text, nextOffset, hasMore }` |
 | `learn_list_tree` | `{ studyId, dir? }` | `TreeEntry[]` |
@@ -80,3 +84,9 @@ Agent 解析：必须已启用、可用，且适配器声明 `modelSelection`（
 - `src/features/learn/`：研究列表、新建表单、阶段与问题列表、作业日志、Wiki 目录（Overview / Architecture / Level 1–3 / Glossary）、架构图（SVG，节点可点击打开模块页）；源码查看器（目录浏览、行号、范围高亮）自 P6 起为共享 `components/SourceViewer`，Research / Discuss 同用。
 - 新建页 `NewStudyPage.tsx`：左列为表单与 `TrendingList`，右列为 `DiscoverChat`（窗口宽度 < 1180px 时改为从窗口栏按钮打开的面板）；`RepoCard` 的“学习”填入表单 URL，标题与外链按钮在系统浏览器打开 GitHub。对话状态由 `useDiscoverChat` 保存在 `LearnPage`，打开研究再返回不丢失。
 - 非 Tauri 环境显示“仅桌面可用”。DEV 专用 `?fixture=simple-chat&learnFixture=ready|empty|running|failed|error` 注入合成 API，生产构建不包含。
+
+## 阅读、追问与网站材料
+
+- `architecture.routes` 记录功能问题和执行步骤。每一步包含模块、输入、输出、处理说明和已校验的源码行段。旧架构缺省为空，保留原 Wiki，可在概览手动生成。阅读位置按 study 在本机记忆。
+- 单次追问最多 2000 字，选区 1–80 行。版本取固定 commit 或网页文本哈希。上下文使用当前页面和同版本最近六个成功回合，回答含经校验的行号引用。缺失或失效会重试一次，仍失败时保留问题及作业状态。
+- 网页使用 `fetch → website`。Rust 将正文提取到 `checkout/page.txt`，模型依据快照讲解公开功能、用户任务和可观察流程。每个 study 固定一份快照；可点击页面列出的候选仓库，在新建表单确认来源和仓库版本。生成的仓库 study 保存来源网页及快照版本。

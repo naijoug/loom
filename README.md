@@ -1,8 +1,10 @@
 # Loom
 
-Loom 是 Tauri + React + Rust 构建的本机 CLI Chat。会话按项目分组，选择 Read-only / Ask / Auto 权限，在输入框中选择本机 Claude Code、Codex、OpenCode、Grok 或自定义 CLI，查看流式回答和工具调用，停止并继续对话。
+Loom 是 Tauri + React + Rust 构建的本机 Agent 工作台。默认进入 Chat。会话按项目分组，选择 Read-only / Ask / Auto 权限，在输入框中选择本机 Claude Code、Codex、OpenCode、Grok 或自定义 CLI，查看流式回答和工具调用，停止并继续对话。
 
-界面默认英文，可在 Settings → Appearance 切换简体中文和主题。Agent 登录与模型选择仍由各 CLI 管理；本机启动 CLI 不代表离线推理。
+界面默认英文，可在 Settings → Appearance 切换简体中文和主题。可使用本机 CLI 登录或在设置中配置模型来源。Learn、Research 和 Discuss 支持按 Agent 能力指定模型。
+
+在 Learn 粘贴公开 GitHub 仓库或 HTTPS 网页。可沿功能路线查看模块与源码，选择行段提问并重读历史回答；网页学习提供带快照引用的功能讲解。
 
 ## 启动
 

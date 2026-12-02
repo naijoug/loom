@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, File, Folder, FolderTree, X } from "lucide-react";
+import { ChevronRight, ExternalLink, File, Folder, FolderTree, X } from "lucide-react";
 import type { SourceReader, SourceTarget, SourceText, TreeEntry } from "../api/sourceFiles";
 import { useT } from "../i18n";
 import "./SourceViewer.css";
@@ -10,11 +10,17 @@ export function SourceViewer({
   target,
   onOpen,
   onClose,
+  closeLabel,
+  onAsk,
+  onPermalink,
 }: {
   reader: SourceReader;
   target: SourceTarget | null;
   onOpen: (target: SourceTarget) => void;
   onClose: () => void;
+  closeLabel?: string;
+  onAsk?: (target: Required<SourceTarget>) => void;
+  onPermalink?: (target: Required<SourceTarget>) => void;
 }) {
   const t = useT();
   const [source, setSource] = useState<SourceText | null>(null);
@@ -22,6 +28,28 @@ export function SourceViewer({
   const [browsing, setBrowsing] = useState(!target);
   const [dir, setDir] = useState("");
   const [entries, setEntries] = useState<TreeEntry[]>([]);
+  const codePane = useRef<HTMLDivElement>(null);
+  const [selection, setSelection] = useState<Required<SourceTarget> | null>(null);
+  useEffect(() => {
+    setSelection(null);
+    if (!onAsk || !source || browsing) return;
+    const update = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      const line = (node: Node) => {
+        const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
+        return codePane.current?.contains(element)
+          ? Number(element?.closest<HTMLElement>("[data-line]")?.dataset.line)
+          : 0;
+      };
+      const first = line(range.startContainer),
+        last = line(range.endContainer);
+      if (first && last) setSelection({ path: source.path, startLine: first, endLine: last });
+    };
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, [onAsk, source, browsing, target]);
   const highlight = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (target) setBrowsing(false);
@@ -33,6 +61,7 @@ export function SourceViewer({
     }
     let disposed = false;
     setError("");
+    setSource(null);
     reader
       .readSource(target.path, target.startLine, target.endLine)
       .then((result) => {
@@ -76,6 +105,11 @@ export function SourceViewer({
   const lines = source ? source.text.replace(/\n$/, "").split("\n") : [];
   const start = target?.startLine ?? 0,
     end = target?.endLine ?? start;
+  const selected =
+    selection ??
+    (target && source?.totalLines
+      ? { path: target.path, startLine: start || source.firstLine, endLine: end || source.firstLine }
+      : null);
   const crumbs = dir ? dir.split("/") : [];
   return (
     <aside className="source-viewer" aria-label={t("sourceViewer")}>
@@ -97,10 +131,42 @@ export function SourceViewer({
               ? `${target.path}${start ? `:${start}${end > start ? `-${end}` : ""}` : ""}`
               : t("sourceViewer")}
         </code>
-        <button type="button" className="chat-icon-button" aria-label={t("close")} title={t("close")} onClick={onClose}>
-          <X size={15} />
+        <button
+          type="button"
+          className={closeLabel ? "source-return" : "chat-icon-button"}
+          aria-label={closeLabel ?? t("close")}
+          title={closeLabel ?? t("close")}
+          onClick={onClose}
+        >
+          {closeLabel ?? <X size={15} />}
         </button>
       </header>
+      {onAsk && !browsing && selected && (
+        <div className="source-ask">
+          <span>
+            {t("learnSelection")} · L{selected.startLine}–{selected.endLine}
+          </span>
+          <button
+            type="button"
+            className="learn-secondary-button"
+            disabled={selected.endLine - selected.startLine >= 80}
+            onClick={() => onAsk(selected)}
+          >
+            {t("learnAskSelection")}
+          </button>
+          {onPermalink && (
+            <button
+              type="button"
+              className="chat-icon-button"
+              title={t("learnOpenGithub")}
+              aria-label={t("learnOpenGithub")}
+              onClick={() => onPermalink(selected)}
+            >
+              <ExternalLink size={14} />
+            </button>
+          )}
+        </div>
+      )}
       {error && (
         <p className="source-error" role="alert">
           {error}
@@ -141,7 +207,7 @@ export function SourceViewer({
           </ul>
         </div>
       ) : source ? (
-        <div className="source-code" role="region" aria-label={source.path}>
+        <div ref={codePane} className="source-code" role="region" aria-label={source.path}>
           {source.truncated && (
             <p className="source-note">
               {t("sourceTruncated", {
@@ -161,6 +227,7 @@ export function SourceViewer({
               return (
                 <div
                   key={number}
+                  data-line={number}
                   className="source-code-line"
                   data-marked={marked || undefined}
                   ref={marked && number === start ? highlight : undefined}

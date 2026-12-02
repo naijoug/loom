@@ -339,10 +339,13 @@ pub fn summary(study: &Study) -> StudySummary {
         "running"
     } else if study.stages.iter().any(|s| {
         matches!(s.status, StageStatus::Failed | StageStatus::Interrupted)
-            && (s.stage == "fetch" || s.stage == "inventory" || s.stage == "architecture")
+            && (s.stage == "fetch"
+                || s.stage == "inventory"
+                || s.stage == "architecture"
+                || s.stage == "website")
     }) {
         "failed"
-    } else if study.stage_done("architecture") {
+    } else if study.stage_done("architecture") || study.stage_done("website") {
         "ready"
     } else {
         "idle"
@@ -373,6 +376,7 @@ pub(crate) mod tests {
 
     pub(crate) fn sample_study(id: &str) -> Study {
         Study {
+            origin: None,
             schema_version: STUDY_SCHEMA_VERSION,
             study_id: id.into(),
             url: "https://github.com/o/r".into(),

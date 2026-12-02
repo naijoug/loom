@@ -32,6 +32,7 @@ export function NewStudyForm({
   url,
   onUrlChange: setUrl,
   urlInput,
+  originStudyId,
   onCreated,
 }: {
   api: LearnApi;
@@ -40,6 +41,7 @@ export function NewStudyForm({
   providers?: ModelProvider[];
   /** Controlled so repository cards on the start page can fill it in. */
   url: string;
+  originStudyId?: string;
   onUrlChange: (url: string) => void;
   urlInput?: Ref<HTMLInputElement>;
   onCreated: (studyId: string) => void;
@@ -60,7 +62,22 @@ export function NewStudyForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const trimmed = url.trim();
-  const urlInvalid = trimmed !== "" && !GITHUB_URL.test(trimmed);
+  let website = false;
+  try {
+    const parsed = new URL(trimmed);
+    website =
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      parsed.hostname !== "github.com" &&
+      /[a-z]$/i.test(parsed.hostname) &&
+      parsed.hostname.includes(".") &&
+      !/\.(local|localhost)$/i.test(parsed.hostname);
+  } catch {
+    /* Incomplete URL while typing */
+  }
+  const urlInvalid = trimmed !== "" && !GITHUB_URL.test(trimmed) && !website;
   const modelInvalid =
     model.trim() !== "" && (/\s/.test(model.trim()) || model.trim().startsWith("-") || model.trim().length > 128);
   const selected = eligible.find((agent) => agent.id === agentId);
@@ -78,7 +95,8 @@ export function NewStudyForm({
     setError("");
     const input: CreateStudyInput = {
       url: trimmed,
-      gitRef: gitRef.trim() || undefined,
+      ...(originStudyId ? { originStudyId } : {}),
+      gitRef: (!website && gitRef.trim()) || undefined,
       agentId,
       model: modelShown ? model.trim() || undefined : undefined,
       language,
@@ -123,50 +141,61 @@ export function NewStudyForm({
         </span>
         {urlInvalid && <small className="learn-error">{t("learnRepoUrlInvalid")}</small>}
       </label>
-      <div className="learn-new-row">
-        <div className="learn-new-agent" role="group" aria-label={t("learnAgent")}>
-          <span>{t("learnAgent")}</span>
-          <div className="learn-new-agent-controls">
-            <AgentPicker
-              agents={pickerAgents(eligible, agents)}
-              diagnostics={diagnostics}
-              providers={providers}
-              needsTools
-              value={agentId}
-              onChange={setAgentId}
-              disabled={busy}
-              placement="down"
-              model={{ value: model, onChange: setModel, invalid: modelInvalid }}
-            />
+      {website && <p className="learn-note">{t("learnWebsiteNetwork")}</p>}
+      <details className="guide-config" open={!usable || undefined}>
+        <summary>
+          {t("learnStudySettings")}
+          <small>{selected?.name}</small>
+        </summary>
+        <div className="learn-new-row">
+          <div className="learn-new-agent" role="group" aria-label={t("learnAgent")}>
+            <span>{t("learnAgent")}</span>
+            <div className="learn-new-agent-controls">
+              <AgentPicker
+                agents={pickerAgents(eligible, agents)}
+                diagnostics={diagnostics}
+                providers={providers}
+                needsTools
+                value={agentId}
+                onChange={setAgentId}
+                disabled={busy}
+                placement="down"
+                model={{ value: model, onChange: setModel, invalid: modelInvalid }}
+              />
+            </div>
+            {!eligible.length && <small className="learn-note">{t("learnNoAgent")}</small>}
           </div>
-          {!eligible.length && <small className="learn-note">{t("learnNoAgent")}</small>}
+          <label>
+            {t("learnLanguage")}
+            <select value={language} onChange={(event) => setLanguage(event.target.value as LearnLanguage)}>
+              <option value="zh-CN">中文</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          {!website && (
+            <label>
+              {t("learnDepth")}
+              <select value={depth} onChange={(event) => setDepth(event.target.value as LearnDepth)}>
+                <option value="quick">{t("learnDepthQuick")}</option>
+                <option value="standard">{t("learnDepthStandard")}</option>
+                <option value="deep">{t("learnDepthDeep")}</option>
+              </select>
+            </label>
+          )}
+          {!website && (
+            <label>
+              {t("learnRef")}
+              <input
+                value={gitRef}
+                placeholder={t("learnRefDefault")}
+                spellCheck={false}
+                onChange={(event) => setGitRef(event.target.value)}
+              />
+            </label>
+          )}
         </div>
-        <label>
-          {t("learnLanguage")}
-          <select value={language} onChange={(event) => setLanguage(event.target.value as LearnLanguage)}>
-            <option value="zh-CN">中文</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-        <label>
-          {t("learnDepth")}
-          <select value={depth} onChange={(event) => setDepth(event.target.value as LearnDepth)}>
-            <option value="quick">{t("learnDepthQuick")}</option>
-            <option value="standard">{t("learnDepthStandard")}</option>
-            <option value="deep">{t("learnDepthDeep")}</option>
-          </select>
-        </label>
-        <label>
-          {t("learnRef")}
-          <input
-            value={gitRef}
-            placeholder={t("learnRefDefault")}
-            spellCheck={false}
-            onChange={(event) => setGitRef(event.target.value)}
-          />
-        </label>
-      </div>
-      {modelShown && <p className="learn-note">{t("learnModelHint")}</p>}
+        {modelShown && <p className="learn-note">{t("learnModelHint")}</p>}
+      </details>
       {error && <ErrorText text={error} alert className="learn-error" />}
     </form>
   );

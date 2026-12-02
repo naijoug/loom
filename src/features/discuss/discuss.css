@@ -372,3 +372,62 @@
     padding: 18px;
   }
 }
+
+.discuss-view .discuss-tabs {
+  padding-inline: clamp(12px, 3vw, 42px);
+  gap: 4px;
+}
+.discuss-tabs button[aria-selected="true"] {
+  color: var(--reader-ink);
+  background: var(--reader-tint);
+  box-shadow: inset 0 -2px var(--reader-ink);
+}
+.discuss-people {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px clamp(12px, 3vw, 42px);
+  border-bottom: 1px solid var(--chat-border);
+}
+.discuss-people button {
+  font-size: 12px;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--chat-muted);
+  border: 1px solid var(--chat-border);
+}
+.discuss-people button[aria-pressed="true"] {
+  color: var(--reader-ink);
+  background: var(--reader-tint);
+  border-color: color-mix(in srgb, var(--reader-ink) 40%, var(--chat-border));
+}
+.discuss-scroll {
+  padding: 16px clamp(14px, 3vw, 42px) 38px;
+}
+.discuss-scroll .discuss-grid[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 82ch;
+  margin-inline: auto;
+}
+.discuss-scroll .discuss-topic {
+  color: var(--chat-muted);
+  line-height: 1.6;
+  margin: 0 0 15px;
+}
+.discuss-card {
+  border-top: 3px solid color-mix(in srgb, var(--reader-ink) 55%, var(--chat-border));
+  background: var(--chat-surface);
+  padding: clamp(14px, 2vw, 27px);
+}
+.discuss-grid[data-round="3"] .discuss-card {
+  border-top-color: var(--reader-ink);
+}
+.discuss-report .chat-markdown {
+  line-height: 1.7;
+}
+.discuss-card > header {
+  border-bottom: 1px solid var(--chat-border);
+  padding-bottom: 11px;
+}

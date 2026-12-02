@@ -16,7 +16,7 @@ export async function learnSmoke(client, { evaluate, waitFor, click, clickText, 
     });
     await evaluate(
       client,
-      `(Object.keys(localStorage).filter(k=>k.startsWith('loom-learn-read:')).forEach(k=>localStorage.removeItem(k)),localStorage.removeItem('loom-learn-study'),localStorage.setItem('loom-app-settings',JSON.stringify({...JSON.parse(localStorage.getItem('loom-app-settings')||'{}'),locale:${JSON.stringify(locale)},themeMode:${JSON.stringify(theme)}})))`,
+      `(Object.keys(localStorage).filter(k=>/^loom-learn-(?:page|route|read):/.test(k)).forEach(k=>localStorage.removeItem(k)),localStorage.removeItem('loom-learn-study'),localStorage.setItem('loom-app-settings',JSON.stringify({...JSON.parse(localStorage.getItem('loom-app-settings')||'{}'),locale:${JSON.stringify(locale)},themeMode:${JSON.stringify(theme)}})))`,
     );
     await client.send("Page.navigate", { url: root + scenario });
     await waitFor(
@@ -93,10 +93,10 @@ export async function learnSmoke(client, { evaluate, waitFor, click, clickText, 
   await screenshot("switcher", output);
   await click(".learn-switcher-button");
   checks.push("two columns: switcher + outline; progress popover; switcher menu");
-  await click(".learn-article .loom-src-link");
+  await click(".guide-source");
   await waitFor(
     client,
-    'document.querySelectorAll(".source-code-line[data-marked]").length===5',
+    'document.querySelectorAll(".source-code-line[data-marked]").length===1',
     "highlighted source range",
   );
   await screenshot("source-range", output);
@@ -289,7 +289,7 @@ export async function learnSmoke(client, { evaluate, waitFor, click, clickText, 
   await click(".learn-drawer-toggle");
   await waitFor(
     client,
-    'getComputedStyle(document.querySelector(".learn-sidebar")).visibility==="visible"&&Boolean(document.querySelector(".learn-scrim"))',
+    'getComputedStyle(document.querySelector(".learn-sidebar")).visibility==="visible"&&Boolean(document.querySelector(".reader-scrim"))',
     "outline drawer",
   );
   await screenshot("ready-zh-narrow-drawer", output);
@@ -363,6 +363,11 @@ export async function learnSmoke(client, { evaluate, waitFor, click, clickText, 
     ["light", 700],
   ]) {
     await open("large", "en", theme, width);
+    await waitFor(
+      client,
+      'document.querySelectorAll(".learn-wiki-tree .learn-page-link").length>=10',
+      "large study outline ready",
+    );
     await clickText(".learn-wiki-tree button", "Architecture");
     await waitFor(
       client,
@@ -417,6 +422,80 @@ export async function learnSmoke(client, { evaluate, waitFor, click, clickText, 
   await screenshot("created-ready", output);
   checks.push("URL validation; create runs fetch → architecture → level-1 pages");
 
+  await open();
+  await click(".learn-route-entry");
+  await clickText(".learn-walk nav button", "Next");
+  await clickText(".learn-walk nav button", "Locate in diagram");
+  await waitFor(
+    client,
+    'document.querySelector("[data-module=printer]")?.dataset.role==="self"',
+    "route module in architecture",
+  );
+  await clickText(".learn-article button", "Return to feature");
+  await waitFor(
+    client,
+    'document.querySelector(".learn-walk-step small")?.textContent.includes("2 / 2")',
+    "restored route step",
+  );
+  await click(".learn-walk-step .loom-src-link");
+  await waitFor(client, 'Boolean(document.querySelector(".source-ask button"))', "range ready");
+  await evaluate(
+    client,
+    `(()=>{
+    const first=document.querySelector(".source-code-line[data-line='41'] code").firstChild;
+    const last=document.querySelector(".source-code-line[data-line='43'] code").firstChild;
+    const range=new Range();range.setStart(first,0);range.setEnd(last,last.length);
+    const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  })()`,
+  );
+  await waitFor(
+    client,
+    'document.querySelector(".source-ask")?.textContent.includes("L41–43")',
+    "drag-selected line range",
+  );
+  await click(".source-ask button");
+  await clickText(".learn-tutor button", "Give me a hint");
+  await click(".learn-tutor button[type=submit]");
+  await waitFor(client, 'Boolean(document.querySelector(".learn-tutor-history .loom-src-link"))', "cited tutor answer");
+  await screenshot("feature-tutor", output);
+  await evaluate(
+    client,
+    `(()=>{const el=document.querySelector(".learn-tutor textarea");Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,"What would change?");el.dispatchEvent(new Event("input",{bubbles:true}))})()`,
+  );
+  await click(".learn-tutor-history .loom-src-link");
+  await waitFor(
+    client,
+    'Boolean(document.querySelector(".source-code-line[data-marked]"))',
+    "answer returns to source",
+  );
+  await click(".source-return");
+  await waitFor(
+    client,
+    '!document.querySelector(".learn-tutor")?.hidden && document.querySelector(".learn-tutor textarea")?.value==="What would change?"',
+    "citation returns to question draft",
+  );
+  checks.push("feature steps, diagram focus, return to the step, tutor and cited source");
+  await open("empty", "zh-CN", "light", 700);
+  await evaluate(
+    client,
+    `(()=>{const input=document.querySelector('.learn-new input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'https://example.org/docs');input.dispatchEvent(new Event('input',{bubbles:true}));})()`,
+  );
+  await click(".learn-new button[type=submit]");
+  await waitFor(
+    client,
+    'Boolean(document.querySelector(".learn-material")) && Boolean(document.querySelector(".learn-article .chat-markdown"))',
+    "website study",
+    180,
+  );
+  await screenshot("website-zh-narrow", output);
+  await clickText(".learn-material button", "学习页面关联的仓库 · sharkdp/hexyl");
+  await waitFor(
+    client,
+    'document.querySelector(".learn-new input")?.value==="https://github.com/sharkdp/hexyl"',
+    "linked repository prefill",
+  );
+  checks.push("website material and linked repository in a narrow window");
   // The rail replaced the old sidebar "Back to Chat" button.
   await click(".activity-rail-item[data-view=chat]");
   await waitFor(

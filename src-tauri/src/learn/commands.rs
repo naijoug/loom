@@ -93,8 +93,13 @@ async fn start(
     study: &Study,
     stage: &str,
     agent: Option<AgentConfig>,
+    question: Option<TutorQuestion>,
 ) -> Result<String, String> {
-    let (stages, auto_level1) = jobs::plan(study, stage)?;
+    let (stages, auto_level1) = if question.is_some() {
+        (vec!["tutor".into()], false)
+    } else {
+        jobs::plan(study, stage)?
+    };
     let needs_agent = stages
         .iter()
         .any(|s| !matches!(s.as_str(), "fetch" | "inventory"));
@@ -107,6 +112,15 @@ async fn start(
     };
     let job_id = store::next_id("job");
     let cancel = store::claim_job(&study.study_id, &job_id)?;
+    if let Some(input) = question {
+        let (storage, snapshot, job) = (store.clone(), study.clone(), job_id.clone());
+        if let Err(error) =
+            blocking(move || super::tutor::enqueue(&storage, &snapshot, &job, input)).await
+        {
+            store::release_job(&study.study_id, &job_id);
+            return Err(error);
+        }
+    }
     let job = Job {
         store,
         study_id: study.study_id.clone(),
@@ -135,12 +149,26 @@ pub async fn learn_create_study(
     input: CreateStudyInput,
 ) -> Result<StudyDetail, String> {
     let store = store(&app, &window)?;
-    let repo = fetch::parse_github_url(&input.url)?;
+    let url = super::website::public_url(&input.url)?;
+    let website = url.domain() != Some("github.com");
+    let (url, owner, repo) = if website {
+        (
+            url.to_string(),
+            String::new(),
+            url.domain().unwrap_or_default().to_string(),
+        )
+    } else {
+        let repo = fetch::parse_github_url(&input.url)?;
+        (repo.url, repo.owner, repo.repo)
+    };
     let git_ref = input
         .git_ref
         .map(|r| r.trim().to_string())
         .filter(|r| !r.is_empty());
     if let Some(git_ref) = &git_ref {
+        if website {
+            return Err("A website has no Git revision".into());
+        }
         fetch::validate_ref(git_ref)?;
     }
     let model = input
@@ -154,13 +182,45 @@ pub async fn learn_create_study(
         return Err("Unsupported depth".into());
     }
     let agent = ready_agent(&app, &input.agent_id, model.as_deref()).await?;
+    if !matches!(
+        agent.adapter_type.as_str(),
+        agent::ADAPTER_CLAUDE
+            | agent::ADAPTER_CODEX
+            | agent::ADAPTER_OPENCODE
+            | agent::ADAPTER_GROK
+    ) {
+        return Err("Source studies require a built-in tool-capable CLI".into());
+    }
     let now = now_ms();
+    let origin = if let Some(id) = input.origin_study_id {
+        let storage = store.clone();
+        let candidate = url.clone();
+        Some(
+            blocking(move || {
+                let page: WebsiteInfo = storage
+                    .read_json(&id, "website.json")?
+                    .ok_or("Source website snapshot is missing")?;
+                if !page.repositories.contains(&candidate) {
+                    return Err("Repository is not linked from the source snapshot".into());
+                }
+                Ok(MaterialOrigin {
+                    study_id: id,
+                    url: page.url,
+                    version: page.version,
+                })
+            })
+            .await?,
+        )
+    } else {
+        None
+    };
     let study = Study {
+        origin,
         schema_version: STUDY_SCHEMA_VERSION,
         study_id: store::next_id("study"),
-        url: repo.url.clone(),
-        owner: repo.owner.clone(),
-        repo: repo.repo.clone(),
+        url,
+        owner,
+        repo,
         git_ref,
         commit: None,
         agent_id: agent.id.clone(),
@@ -172,10 +232,14 @@ pub async fn learn_create_study(
         prompt_version: super::generate::PROMPT_VERSION,
         created_at_ms: now,
         updated_at_ms: now,
-        stages: ["fetch", "inventory", "architecture"]
-            .into_iter()
-            .map(StageState::pending)
-            .collect(),
+        stages: (if website {
+            vec!["fetch", "website"]
+        } else {
+            vec!["fetch", "inventory", "architecture"]
+        })
+        .into_iter()
+        .map(StageState::pending)
+        .collect(),
         pages: Vec::new(),
         coverage: None,
         checkout_fingerprint: None,
@@ -185,10 +249,13 @@ pub async fn learn_create_study(
         blocking(move || store.create(&study)).await
     };
     created?;
-    start(&app, store, &study, "fetch", Some(agent)).await?;
+    start(&app, store, &study, "fetch", Some(agent), None).await?;
     Ok(StudyDetail {
         study,
         architecture: None,
+        reading: None,
+        website: None,
+        turns: Vec::new(),
     })
 }
 
@@ -203,6 +270,9 @@ pub async fn learn_get_study(
         Ok(StudyDetail {
             study: store.load(&study_id)?,
             architecture: store.architecture(&study_id)?,
+            reading: store.read_json(&study_id, "reading.json")?,
+            website: store.read_json(&study_id, "website.json")?,
+            turns: super::tutor::history(&store, &study_id)?,
         })
     })
     .await
@@ -244,7 +314,20 @@ pub async fn learn_generate(
         let (store, study_id) = (store.clone(), study_id.clone());
         blocking(move || store.load(&study_id)).await?
     };
-    start(&app, store, &study, &stage, None).await
+    start(&app, store, &study, &stage, None, None).await
+}
+
+#[tauri::command]
+pub async fn learn_ask(
+    app: AppHandle,
+    window: WebviewWindow,
+    study_id: String,
+    input: TutorQuestion,
+) -> Result<String, String> {
+    let store = store(&app, &window)?;
+    let storage = store.clone();
+    let study = blocking(move || storage.load(&study_id)).await?;
+    start(&app, store, &study, "tutor", None, Some(input)).await
 }
 
 #[tauri::command]
