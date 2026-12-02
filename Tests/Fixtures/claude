@@ -1,0 +1,42 @@
+#!/usr/bin/python3
+"""Offline peer for testing the host's Claude stream-json protocol."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+def out(**frame):
+    print(json.dumps(frame), flush=True)
+
+def block(**event):
+    out(type="stream_event", event=event, session_id="offline-session")
+
+for line in sys.stdin:
+    msg = json.loads(line)
+    if msg["type"] == "control_request":
+        out(type="control_response", response={"subtype":"success","request_id":msg["request_id"]})
+        if msg["request"]["subtype"] == "interrupt":
+            sys.exit(0)
+        continue
+    prompt = msg["message"]["content"]
+    if prompt.splitlines()[-1] == "WAIT":
+        child = subprocess.Popen(["/bin/sleep","90"])
+        Path(os.environ["LOOM_TEST_CHILD"]).write_text(str(child.pid))
+        time.sleep(90)
+    if prompt.endswith("RETRY"):
+        marker = Path(os.environ["LOOM_TEST_CHILD"] + ".retry")
+        if not marker.exists():
+            marker.touch()
+            out(type="result",subtype="error",is_error=True,result="fixture failure")
+            continue
+    if "Return a Markdown report" in prompt:
+        text = "The limit is 37. [Definition](loom-src:Config.swift#L2-L2)"
+    else:
+        text = "Native resume." if "--resume" in sys.argv else "First answer."
+    block(type="message_start")
+    block(type="content_block_delta", delta={"type":"text_delta","text":text})
+    out(type="assistant",message={"content":[{"type":"text","text":text},{"type":"tool_use","name":"Read","id":"tool1"}]})
+    out(type="user",message={"content":[{"type":"tool_result","tool_use_id":"tool1"}]})
+    out(type="result",subtype="success",result=text,session_id="offline-session")
