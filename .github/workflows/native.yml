@@ -1,0 +1,10 @@
+name: Native Loom
+on: [push, pull_request]
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test && swift build --product loom
+      - run: python3 scripts/smoke.py "$(swift build --show-bin-path)/loom"
+      - run: xcodebuild -quiet -project LoomDesktop.xcodeproj -scheme Loom -destination 'platform=macOS' -parallel-testing-enabled NO test

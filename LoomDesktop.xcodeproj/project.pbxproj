@@ -1,0 +1,586 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0647CA9788DC787DC0BB2357 /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3D5AB4274082ADFCE72AF9C9 /* LoomCore */; };
+		1A5AB0D71E21DC636BEB1AD9 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF161D0A01D333FCEE90233 /* main.swift */; };
+		20624D081D9EE6FB1C510D61 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC82E61E5EC8049886EEB3A6 /* Workspace.swift */; };
+		387085A2ED91A233029AD23D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B0FFB7488C642A3912E1573 /* main.swift */; };
+		3D1C170C3418F59A222DFE81 /* WorkspaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */; };
+		66C5ACA41811E87DC8A6BBF6 /* claude in Resources */ = {isa = PBXBuildFile; fileRef = EB4EB0ADDE20D5270CA06604 /* claude */; };
+		7EF5336160758B0FF57C97FE /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 48B56149CF52F85EF4D6F9E1 /* LoomCore */; };
+		C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66C7DAF8442DC47C428C756 /* AnswerText.swift */; };
+		C1F07911F193DB2F00C98E4C /* ReferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA1C514F6299D3814F058F9 /* ReferenceView.swift */; };
+		E52236471CA85E061B30B16E /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9E233C14A07453D71EE45FD /* WorkspaceView.swift */; };
+		F503EA6962BD4415274AC61E /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7406C265842A48D8DC410499 /* LoomCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8E760568C7A7284A00EC8770 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EADEC88272EF9E2231665DE4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9038212A72A54A9C6553F951;
+			remoteInfo = LoomDesktop;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0BF161D0A01D333FCEE90233 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LoomUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2B0FFB7488C642A3912E1573 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		4AA1C514F6299D3814F058F9 /* ReferenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceView.swift; sourceTree = "<group>"; };
+		963C9562E58022F6638B9A90 /* Loom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Loom.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A66C7DAF8442DC47C428C756 /* AnswerText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerText.swift; sourceTree = "<group>"; };
+		C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceTests.swift; sourceTree = "<group>"; };
+		D6DED50231A3D73A7728A9CF /* loom */ = {isa = PBXFileReference; includeInIndex = 0; path = loom; sourceTree = BUILT_PRODUCTS_DIR; };
+		E369B324C4114A056730FD50 /* nixie */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nixie; path = .; sourceTree = SOURCE_ROOT; };
+		E9E233C14A07453D71EE45FD /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
+		EB4EB0ADDE20D5270CA06604 /* claude */ = {isa = PBXFileReference; path = claude; sourceTree = "<group>"; };
+		EC82E61E5EC8049886EEB3A6 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0B78FFF01D009ADA27B1D1E8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F503EA6962BD4415274AC61E /* LoomCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4304D43920F6B372548DA619 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0647CA9788DC787DC0BB2357 /* LoomCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F886CF45AD2C1FF98DD83AF1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7EF5336160758B0FF57C97FE /* LoomCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		090DA5F3F5A54D15284D91A0 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A66C7DAF8442DC47C428C756 /* AnswerText.swift */,
+				2B0FFB7488C642A3912E1573 /* main.swift */,
+				4AA1C514F6299D3814F058F9 /* ReferenceView.swift */,
+				EC82E61E5EC8049886EEB3A6 /* Workspace.swift */,
+				E9E233C14A07453D71EE45FD /* WorkspaceView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		753CD03CCDDF5021CA2DB91B /* LoomCLI */ = {
+			isa = PBXGroup;
+			children = (
+				0BF161D0A01D333FCEE90233 /* main.swift */,
+			);
+			name = LoomCLI;
+			path = Sources/LoomCLI;
+			sourceTree = "<group>";
+		};
+		7CC0F36114125A754F7D2530 = {
+			isa = PBXGroup;
+			children = (
+				090DA5F3F5A54D15284D91A0 /* App */,
+				9D6C12AC9AD4CF2290D1DA4A /* Fixtures */,
+				753CD03CCDDF5021CA2DB91B /* LoomCLI */,
+				89620B965B4D1BD52277B30C /* LoomUITests */,
+				966E296766036EA2FF676EA5 /* Packages */,
+				9E36BCB38C06636714548028 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		89620B965B4D1BD52277B30C /* LoomUITests */ = {
+			isa = PBXGroup;
+			children = (
+				C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */,
+			);
+			name = LoomUITests;
+			path = Tests/LoomUITests;
+			sourceTree = "<group>";
+		};
+		966E296766036EA2FF676EA5 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				E369B324C4114A056730FD50 /* nixie */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		9D6C12AC9AD4CF2290D1DA4A /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				EB4EB0ADDE20D5270CA06604 /* claude */,
+			);
+			name = Fixtures;
+			path = Tests/Fixtures;
+			sourceTree = "<group>";
+		};
+		9E36BCB38C06636714548028 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D6DED50231A3D73A7728A9CF /* loom */,
+				963C9562E58022F6638B9A90 /* Loom.app */,
+				1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0D03B6D3CAD38D5BE31EFF4D /* LoomUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1107D69CB0F7BEF20159237 /* Build configuration list for PBXNativeTarget "LoomUITests" */;
+			buildPhases = (
+				192909BC2A95E32C08CF3A89 /* Sources */,
+				BAC30384F7CCE2568178AAE1 /* Resources */,
+				0B78FFF01D009ADA27B1D1E8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				03A23AC3E3AD89F2B6B2918B /* PBXTargetDependency */,
+			);
+			name = LoomUITests;
+			packageProductDependencies = (
+				7406C265842A48D8DC410499 /* LoomCore */,
+			);
+			productName = LoomUITests;
+			productReference = 1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		9038212A72A54A9C6553F951 /* LoomDesktop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC6CA056E1AD2AC1649A167F /* Build configuration list for PBXNativeTarget "LoomDesktop" */;
+			buildPhases = (
+				0CBA9544E4E9E5A5040AFCDF /* Sources */,
+				4304D43920F6B372548DA619 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LoomDesktop;
+			packageProductDependencies = (
+				3D5AB4274082ADFCE72AF9C9 /* LoomCore */,
+			);
+			productName = LoomDesktop;
+			productReference = 963C9562E58022F6638B9A90 /* Loom.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C7783FACC53A1BE77585EEA8 /* LoomCommand */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E16B3EA26FFA345AEBF62A9D /* Build configuration list for PBXNativeTarget "LoomCommand" */;
+			buildPhases = (
+				B0CD45AAFDDB1337DE900B41 /* Sources */,
+				F886CF45AD2C1FF98DD83AF1 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LoomCommand;
+			packageProductDependencies = (
+				48B56149CF52F85EF4D6F9E1 /* LoomCore */,
+			);
+			productName = LoomCommand;
+			productReference = D6DED50231A3D73A7728A9CF /* loom */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EADEC88272EF9E2231665DE4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					0D03B6D3CAD38D5BE31EFF4D = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 9038212A72A54A9C6553F951;
+					};
+					9038212A72A54A9C6553F951 = {
+						ProvisioningStyle = Automatic;
+					};
+					C7783FACC53A1BE77585EEA8 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 6BD92D6CB7613DB4E08CDEB8 /* Build configuration list for PBXProject "LoomDesktop" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7CC0F36114125A754F7D2530;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BED54A77C963BD308D840483 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C7783FACC53A1BE77585EEA8 /* LoomCommand */,
+				9038212A72A54A9C6553F951 /* LoomDesktop */,
+				0D03B6D3CAD38D5BE31EFF4D /* LoomUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BAC30384F7CCE2568178AAE1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				66C5ACA41811E87DC8A6BBF6 /* claude in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0CBA9544E4E9E5A5040AFCDF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */,
+				C1F07911F193DB2F00C98E4C /* ReferenceView.swift in Sources */,
+				20624D081D9EE6FB1C510D61 /* Workspace.swift in Sources */,
+				E52236471CA85E061B30B16E /* WorkspaceView.swift in Sources */,
+				387085A2ED91A233029AD23D /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		192909BC2A95E32C08CF3A89 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D1C170C3418F59A222DFE81 /* WorkspaceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0CD45AAFDDB1337DE900B41 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1A5AB0D71E21DC636BEB1AD9 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		03A23AC3E3AD89F2B6B2918B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9038212A72A54A9C6553F951 /* LoomDesktop */;
+			targetProxy = 8E760568C7A7284A00EC8770 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		362E6CCC83366A445640B459 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native.uitests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = LoomDesktop;
+			};
+			name = Debug;
+		};
+		60FCDB4B9E371E1DACEDB212 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native;
+				PRODUCT_NAME = Loom;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		7277582A661F6EC2B3BE7B42 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native;
+				PRODUCT_NAME = Loom;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		D7767103D931415DBF217482 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native.uitests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = LoomDesktop;
+			};
+			name = Release;
+		};
+		DAA839E8D6C9B716D982E83A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DEAE4155F7B57B5FFB67DF2A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = loom;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		E312E856B3B8B4D6EDE87DED /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = loom;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		F03D18792D32D22C32325D9E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6BD92D6CB7613DB4E08CDEB8 /* Build configuration list for PBXProject "LoomDesktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F03D18792D32D22C32325D9E /* Debug */,
+				DAA839E8D6C9B716D982E83A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B1107D69CB0F7BEF20159237 /* Build configuration list for PBXNativeTarget "LoomUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				362E6CCC83366A445640B459 /* Debug */,
+				D7767103D931415DBF217482 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E16B3EA26FFA345AEBF62A9D /* Build configuration list for PBXNativeTarget "LoomCommand" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DEAE4155F7B57B5FFB67DF2A /* Debug */,
+				E312E856B3B8B4D6EDE87DED /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EC6CA056E1AD2AC1649A167F /* Build configuration list for PBXNativeTarget "LoomDesktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7277582A661F6EC2B3BE7B42 /* Debug */,
+				60FCDB4B9E371E1DACEDB212 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		BED54A77C963BD308D840483 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3D5AB4274082ADFCE72AF9C9 /* LoomCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoomCore;
+		};
+		48B56149CF52F85EF4D6F9E1 /* LoomCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoomCore;
+		};
+		7406C265842A48D8DC410499 /* LoomCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoomCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = EADEC88272EF9E2231665DE4 /* Project object */;
+}

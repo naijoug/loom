@@ -1,0 +1,63 @@
+name: LoomDesktop
+options:
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  NativeCore:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  LoomDesktop:
+    productName: Loom
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: NativeCore
+        product: LoomCore
+    settings:
+      base:
+        PRODUCT_NAME: Loom
+        PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        ENABLE_APP_SANDBOX: NO
+  LoomCommand:
+    type: tool
+    platform: macOS
+    productName: loom
+    sources: [Sources/LoomCLI]
+    settings:
+      base:
+        PRODUCT_NAME: loom
+    dependencies:
+      - package: NativeCore
+        product: LoomCore
+  LoomUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/LoomUITests
+      - path: Tests/Fixtures/claude
+        buildPhase: resources
+    dependencies:
+      - target: LoomDesktop
+      - package: NativeCore
+        product: LoomCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LoomDesktop
+schemes:
+  Loom:
+    build:
+      targets:
+        LoomDesktop: all
+        LoomCommand: all
+    test:
+      targets: [LoomUITests]
