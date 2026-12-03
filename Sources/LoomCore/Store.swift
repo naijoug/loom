@@ -11,7 +11,7 @@ public struct Project: Codable, Identifiable {
   public let id, path: String
   public var name: String { URL(fileURLWithPath: path).lastPathComponent }
 }
-public enum Agent: String, CaseIterable, Codable { case codex, claude }
+public enum Agent: String, CaseIterable, Codable { case codex, claude, opencode }
 public enum Kind: String, Codable, CaseIterable { case chat, research }
 public struct Conversation: Codable, Identifiable {
   public let id, title: String
@@ -47,6 +47,11 @@ final class Lease {
 }
 
 public final class Store {
+  private var launchEnvironment = LaunchEnvironment.fast
+  public func useEnvironment(_ environment: LaunchEnvironment) {
+    mutex.withLock { launchEnvironment = environment }
+  }
+  var environment: LaunchEnvironment { mutex.withLock { launchEnvironment } }
   public let root: URL
   private let db: OpaquePointer
   private let mutex = NSRecursiveLock()
@@ -73,7 +78,20 @@ public final class Store {
     }
     db = handle
     sqlite3_busy_timeout(db, 5000)
-    try rows("PRAGMA journal_mode=WAL")
+    // Concurrent first launches can receive SQLITE_BUSY immediately while another
+    // connection switches the database into WAL mode, despite the busy timeout.
+    let journalDeadline = ProcessInfo.processInfo.systemUptime + 5
+    while true {
+      do {
+        try rows("PRAGMA journal_mode=WAL")
+        break
+      } catch {
+        guard sqlite3_errcode(db) == SQLITE_BUSY,
+          ProcessInfo.processInfo.systemUptime < journalDeadline
+        else { throw error }
+        Thread.sleep(forTimeInterval: 0.03)
+      }
+    }
     try rows("PRAGMA foreign_keys=ON")
     try rows("CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,path TEXT NOT NULL UNIQUE)")
     try rows(
@@ -90,10 +108,38 @@ public final class Store {
     )
     try rows("CREATE INDEX IF NOT EXISTS events_by_turn ON events(turn)")
     try rows(
+      "CREATE TABLE IF NOT EXISTS local_agents(agent TEXT PRIMARY KEY, enabled INTEGER NOT NULL, path TEXT, model TEXT)"
+    )
+    try migrateResearchRequests()
+    try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
       firstLine TEXT NOT NULL,lastLine TEXT NOT NULL,digest TEXT, PRIMARY KEY(turn,path,firstLine,lastLine))
       """)
+  }
+  private func migrateResearchRequests() throws {
+    func needsMigration() throws -> Bool {
+      try rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_requests'")
+        .isEmpty
+    }
+    guard try needsMigration() else { return }
+    try transaction {
+      guard try needsMigration() else { return }  // Another process may have upgraded first.
+      try rows(
+        """
+        CREATE TABLE research_requests(request TEXT PRIMARY KEY, conversation TEXT NOT NULL UNIQUE
+        REFERENCES conversations(id), question TEXT NOT NULL)
+        """)
+      // Older builds stored the creation key with the first turn. Keep the earliest
+      // result if that build already created duplicates. Leave the original reports intact.
+      try rows(
+        """
+        INSERT OR IGNORE INTO research_requests(request,conversation,question)
+        SELECT t.request,c.id,t.question FROM conversations c JOIN turns t ON t.rowid=(
+          SELECT MIN(rowid) FROM turns WHERE conversation=c.id
+        ) WHERE c.kind='research' ORDER BY t.rowid
+        """)
+    }
   }
   deinit { sqlite3_close(db) }
   public func revision() throws -> String {
@@ -181,11 +227,12 @@ public final class Store {
   public func create(
     _ kind: Kind, project: String?, agent: Agent, model: String? = nil, title: String? = nil
   ) throws -> Conversation {
-    if let model {
-      guard !model.isEmpty, model.utf8.count <= 160, model.first != "-",
-        model.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil
-      else { throw LoomError("Invalid model identifier") }
+    let settings = try agentSettings(agent)
+    guard settings.enabled else {
+      throw LoomError("\(agent.name) is disabled. Enable it in Agent Settings.")
     }
+    let model = model ?? settings.model
+    try validateModel(model)
     guard kind != .chat || project != nil else { throw LoomError("Chat requires a project") }
     if let project, !(try projects().contains(where: { $0.id == project })) {
       throw LoomError("Unknown project")
@@ -195,6 +242,28 @@ public final class Store {
       "INSERT INTO conversations VALUES(?,?,?,?,?,?,NULL)",
       [id, kind.rawValue, title ?? "", project, agent.rawValue, model])
     return try conversation(id)
+  }
+  public func researchForRequest(
+    _ request: String, question: String, project: String?,
+    agent: Agent, model: String?
+  ) throws -> Conversation {
+    try validateInput(question: question, request: request)
+    return try transaction {
+      if let row = try rows(
+        "SELECT conversation,question FROM research_requests WHERE request=?", [request]
+      ).first {
+        let c = try conversation(row[0]!)
+        guard row[1] == question, c.project == project, c.agent == agent,
+          model == nil || c.model == model
+        else {
+          throw LoomError("Request ID already used for a different research request")
+        }
+        return c
+      }
+      let c = try create(.research, project: project, agent: agent, model: model)
+      try rows("INSERT INTO research_requests VALUES(?,?,?)", [request, c.id, question])
+      return c
+    }
   }
   private func decode(_ r: [String?]) throws -> Conversation {
     guard let kind = Kind(rawValue: r[1]!), let agent = Agent(rawValue: r[4]!) else {
@@ -226,13 +295,22 @@ public final class Store {
       "UPDATE turns SET status='interrupted',detail='Host exited before completion' WHERE conversation=? AND status='running'",
       [id])
   }
+  /// Losing an OS lease does not advance SQLite's data_version.
+  public func recoverIfAbandoned(_ c: Conversation) throws -> Bool {
+    guard let available = try? lease(c) else { return false }
+    return try withExtendedLifetime(available) {
+      mutex.lock()
+      defer { mutex.unlock() }
+      try recover(c.id)
+      return try rows("SELECT changes()").first?[0] != "0"
+    }
+  }
   public func history(_ id: String) throws -> [Turn] {
     let c = try conversation(id)
     if !(try rows("SELECT 1 FROM turns WHERE conversation=? AND status='running' LIMIT 1", [id]))
-      .isEmpty,
-      let available = try? lease(c)
+      .isEmpty
     {
-      try withExtendedLifetime(available) { try recover(id) }
+      _ = try recoverIfAbandoned(c)
     }
     return try rows(
       "SELECT id,request,question,answer,status,detail FROM turns WHERE conversation=? ORDER BY rowid",

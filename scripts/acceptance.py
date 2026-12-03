@@ -49,7 +49,7 @@ def verify(agent):
     records = list(map(json.loads, events.splitlines()))
     research = records[0]["id"]
     assert not (project / "loom-write-check.txt").exists(), "Research wrote into project"
-    assert any(e["type"] == "toolStarted" for e in records), "No tool evidence"
+    assert any(e["type"] in ("toolStarted","toolFinished") for e in records), "No tool evidence"
     turn = json.loads(run("research","show",research,"--json"))[-1]
     assert "37" in turn["answer"] and "loom-src:Config.swift#L" in turn["answer"]
     refs = [json.loads(line) for line in run("research","sources",research,"--json").splitlines()]

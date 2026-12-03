@@ -3,36 +3,13 @@ import Foundation
 import LoomSystem
 
 public func superviseIfRequested() {
+  LaunchEnvironment.dumpIfRequested()
   let args = CommandLine.arguments
   guard args.count >= 4, args[1] == "--loom-supervise", let parent = Int32(args[2]) else { return }
   let pointers = args.dropFirst(3).map { strdup($0) } + [nil]
   exit(loom_supervise(parent, pointers))
 }
 
-extension Agent {
-  public func executable() throws -> URL {
-    let env = ProcessInfo.processInfo.environment
-    let home = FileManager.default.homeDirectoryForCurrentUser.path
-    let path = (env["PATH"] ?? "").components(separatedBy: ":")
-    let dirs =
-      path + [
-        home + "/.local/bin", home + "/.npm-global/bin", "/opt/homebrew/bin", "/usr/local/bin",
-        "/usr/bin",
-      ]
-    let paths =
-      env["LOOM_" + rawValue.uppercased() + "_PATH"].map { [$0] }
-      ?? dirs.filter { $0.hasPrefix("/") }.map { $0 + "/" + rawValue }
-    guard
-      let binary = paths.first(where: {
-        $0.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: $0)
-      })
-    else {
-      throw LoomError(
-        "Cannot locate \(rawValue). Install it or set LOOM_\(rawValue.uppercased())_PATH.")
-    }
-    return URL(fileURLWithPath: binary)
-  }
-}
 public final class Cancellation: @unchecked Sendable {
   private let lock = NSLock()
   private var requested = false
@@ -49,25 +26,21 @@ final class Transport {
   private var buffer = Data()
   private var protocolBytes = 0
   private(set) var lastDiagnostic = ""
-  init(agent: Agent, arguments: [String], cwd: URL) throws {
+  init(
+    agent: Agent, executable: URL, arguments: [String], cwd: URL,
+    snapshot: LaunchEnvironment, environment: [String: String] = [:]
+  ) throws {
     signal(SIGPIPE, SIG_IGN)
     process.executableURL =
       Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
     process.arguments =
-      ["--loom-supervise", String(getpid()), try agent.executable().path] + arguments
+      ["--loom-supervise", String(getpid()), executable.path] + arguments
     process.currentDirectoryURL = cwd
     process.standardInput = input
     process.standardOutput = output
     process.standardError = errors
-    // Ensure Finder-launched interpreters also discover node and companion binaries.
-    var env = ProcessInfo.processInfo.environment
-    let home = FileManager.default.homeDirectoryForCurrentUser.path
-    env["PATH"] = [
-      env["PATH"] ?? "", home + "/.local/bin", home + "/.npm-global/bin", "/opt/homebrew/bin",
-      "/usr/local/bin", "/usr/bin", "/bin",
-    ].joined(separator: ":")
-    if agent == .claude { try applyClaudeProvider(to: &env) }
-    process.environment = env
+    let env = try snapshot.child(agent, executable: executable, cwd: cwd)
+    process.environment = env.merging(environment) { _, override in override }
     try process.run()
     for fd in [
       output.fileHandleForReading.fileDescriptor, errors.fileHandleForReading.fileDescriptor,
@@ -76,19 +49,20 @@ final class Transport {
       _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
     }
   }
-  func finishInterrupt() {
-    // Give a live connection a bounded chance to acknowledge protocol cancellation.
-    let end = ProcessInfo.processInfo.systemUptime + 0.45
-    while ProcessInfo.processInfo.systemUptime < end {
-      do {
-        guard let message = try next() else { continue }
-        if message["method"] as? String == "turn/completed"
-          || message["type"] as? String == "result"
-        {
-          break
-        }
-      } catch { break }
+  private(set) var interruptReason: Stop?
+  private var interruptDeadline: TimeInterval = 0
+
+  /// Keep routing frames through the adapter until its terminal frame or the grace deadline.
+  func beginStopping(_ reason: Stop, request: (() throws -> Void)?) throws {
+    let now = ProcessInfo.processInfo.systemUptime
+    if let interruptReason {
+      if now >= interruptDeadline { throw interruptReason }
+      return
     }
+    guard let request else { throw reason }
+    interruptReason = reason
+    interruptDeadline = now + 0.45
+    do { try request() } catch { throw reason }
   }
   func close() {
     try? input.fileHandleForWriting.close()
@@ -98,12 +72,19 @@ final class Transport {
   func send(_ object: JSON) throws {
     var data = try JSONSerialization.data(withJSONObject: object)
     data.append(10)
+    try write(data)
+  }
+  func writePrompt(_ text: String) throws {
+    try write(Data(text.utf8))
+    try input.fileHandleForWriting.close()
+  }
+  private func write(_ data: Data) throws {
     try data.withUnsafeBytes { ptr in
       let fd = input.fileHandleForWriting.fileDescriptor
       var offset = 0
       let until = ProcessInfo.processInfo.systemUptime + 3
       while offset < ptr.count {
-        let n = write(fd, ptr.baseAddress!.advanced(by: offset), ptr.count - offset)
+        let n = Darwin.write(fd, ptr.baseAddress!.advanced(by: offset), ptr.count - offset)
         if n > 0 {
           offset += n
           continue
@@ -118,6 +99,40 @@ final class Transport {
   }
   func next() throws -> JSON? {
     if let line = try popLine() { return line }
+    try readChunk()
+    return try popLine()
+  }
+  func collectOutput(check: () throws -> Void) throws -> Data {
+    let (body, status) = try commandResult(check: check)
+    guard status == 0 else {
+      throw LoomError(lastDiagnostic.isEmpty ? "Agent command failed" : lastDiagnostic)
+    }
+    return body
+  }
+  func commandResult(check: () throws -> Void) throws -> (Data, Int32) {
+    try input.fileHandleForWriting.close()
+    while true {
+      try check()
+      do { try readChunk(command: true) } catch Stop.disconnected { break }
+    }
+    while process.isRunning {
+      try check()
+      Thread.sleep(forTimeInterval: 0.02)
+    }
+    return (buffer, process.terminationStatus)
+  }
+  func requireSuccess(check: () throws -> Void) throws {
+    while process.isRunning {
+      try check()
+      Thread.sleep(forTimeInterval: 0.02)
+    }
+    guard process.terminationStatus == 0 else {
+      throw LoomError(
+        lastDiagnostic.isEmpty
+          ? "Agent exited with status " + String(process.terminationStatus) : lastDiagnostic)
+    }
+  }
+  private func readChunk(command: Bool = false) throws {
     var fds = [
       pollfd(fd: output.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0),
       pollfd(fd: errors.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0),
@@ -138,6 +153,7 @@ final class Transport {
           throw LoomError("Agent output exceeded limit")
         }
       } else if n == 0 {
+        if command { throw Stop.disconnected }
         if [
           "Agent authentication or access failed", "Agent quota or rate limit reached",
           "Agent connection unavailable",
@@ -147,7 +163,6 @@ final class Transport {
         throw Stop.disconnected
       }
     }
-    return try popLine()
   }
   private func popLine() throws -> JSON? {
     guard let end = buffer.firstIndex(of: 10) else { return nil }
@@ -163,6 +178,7 @@ final class Transport {
 // Store a category instead of third-party stderr, which can include credentials and prompt text.
 func safeDiagnostic(_ raw: String) -> String {
   let s = raw.lowercased()
+  if s.contains("not logged in") { return "Agent is not logged in" }
   if ["401", "403", "authentication", "unauthorized", "log in", "login", "api key"].contains(
     where: s.contains)
   {
@@ -179,14 +195,14 @@ func safeDiagnostic(_ raw: String) -> String {
 
 // Claude's restricted mode skips user settings. Carry just the user's model provider into
 // the child environment; never import project settings, plugins, hooks or general env.
-private func applyClaudeProvider(to env: inout [String: String]) throws {
+func applyClaudeProvider(to env: inout [String: String]) throws {
   let connection = [
     "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN",
   ]
   guard connection.allSatisfy({ env[$0] == nil }) else { return }
   let base =
     env["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
-    ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")
+    ?? URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory()).appendingPathComponent(".claude")
   let file = base.appendingPathComponent("settings.json")
   guard FileManager.default.fileExists(atPath: file.path) else { return }
   guard let settings = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? JSON,

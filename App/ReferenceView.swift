@@ -11,11 +11,7 @@ struct ReferenceView: View {
     VStack(alignment: .leading, spacing: 5) {
       if !turn.answer.isEmpty {
         AnswerText(text: turn.answer) { url in
-          let key = String(url.absoluteString.dropFirst("loom-src:".count)).removingPercentEncoding
-          if let ref = refs.first(where: {
-            $0.id == key
-              || ($0.firstLine == $0.lastLine && $0.path + "#L" + String($0.firstLine) == key)
-          }) {
+          if let ref = refs.first(where: { $0.matches(url) }) {
             open(ref)
           } else {
             title = "Source"

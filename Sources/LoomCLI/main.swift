@@ -5,8 +5,9 @@ import LoomCore
 let help = """
   Loom · native local agents
     loom project add PATH | project list
-    loom agent doctor [codex|claude]
-    loom chat new --project ID [--agent codex|claude] [--model NAME]
+    loom agent list | agent doctor [codex|claude|opencode] [--test-model]
+    --terminal-env uses explicitly exported terminal provider settings for this command.
+    loom chat new --project ID [--agent codex|claude|opencode] [--model NAME]
     loom chat send ID --stdin|--question TEXT [--allow-write] [--request-id ID]
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
     loom research ask ID --question TEXT | research retry ID
@@ -26,7 +27,7 @@ struct Args {
     while i < input.count {
       let key = input[i]
       i += 1
-      if ["--json", "--stdin", "--allow-write"].contains(key) {
+      if ["--json", "--stdin", "--allow-write", "--terminal-env", "--test-model"].contains(key) {
         flags.insert(key)
       } else if [
         "--project", "--agent", "--model", "--question", "--request-id", "--turn", "--index",
@@ -71,7 +72,7 @@ func json<T: Encodable>(_ value: T) throws -> String {
   encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
   return String(decoding: try encoder.encode(value), as: UTF8.self)
 }
-func main() throws -> Int32 {
+func main() async throws -> Int32 {
   let raw = Array(CommandLine.arguments.dropFirst())
   if raw.isEmpty || raw.contains("--help") || raw == ["-h"] {
     writeLine(help)
@@ -81,28 +82,65 @@ func main() throws -> Int32 {
   let w = a.words
   let machine = a.flags.contains("--json")
   guard w.count >= 2 else { throw Usage(help) }
+  let db = try Store()
+  if ["agent", "chat", "research"].contains(w[0])
+    && ["list", "new", "doctor", "send", "ask", "retry"].contains(w[1])
+  {
+    db.useEnvironment(
+      await ShellEnvironment.shared.snapshot(terminal: a.flags.contains("--terminal-env")))
+  }
+  if w == ["agent", "list"] {
+    for config in try db.localAgents() {
+      let row = [
+        "agent": config.agent.rawValue, "enabled": String(config.enabled),
+        "executable": config.resolvedPath ?? "", "model": config.model ?? "",
+      ]
+      writeLine(
+        machine
+          ? try json(row)
+          : "\(config.agent.name)  \(config.enabled ? "enabled":"disabled")  \(config.resolvedPath ?? "not found")"
+      )
+    }
+    return 0
+  }
   if w[0] == "agent" && w[1] == "doctor" {
-    let agents = w.count == 3 ? Agent.allCases.filter { $0.rawValue == w[2] } : Agent.allCases
-    guard !agents.isEmpty else { throw Usage("Unknown agent") }
+    guard w.count == 2 || w.count == 3 else { throw Usage("Expected agent doctor [AGENT]") }
+    if a.flags.contains("--test-model") && w.count != 3 {
+      throw Usage("Choose one AGENT for --test-model")
+    }
+    let agents =
+      w.count == 3
+      ? Agent.allCases.filter { $0.rawValue == (w[2] == "claude-code" ? "claude" : w[2]) }
+      : try db.localAgents().filter(\.enabled).map(\.agent)
+    guard !agents.isEmpty else { throw Usage("No matching enabled agent. Open Agent Settings.") }
     var failed = false
     for agent in agents {
-      do {
-        let path = try agent.diagnose()
+      let config = try db.agentSettings(agent)
+      var report = config.diagnostics()
+      if a.flags.contains("--test-model"), report["protocol"] == "ready" {
+        do {
+          report["testedModel"] = try config.testModel()
+          report["modelAccess"] = "verified"
+        } catch {
+          report["modelAccess"] = "failed"
+          report["error"] = error.localizedDescription
+        }
+      }
+      failed = failed || report["error"] != nil
+      if machine {
+        writeLine(try json(report))
+      } else {
         writeLine(
-          machine
-            ? try json(["agent": agent.rawValue, "executable": path, "protocol": "ready"])
-            : "\(agent.rawValue)  ready  \(path)")
-      } catch {
-        failed = true
-        writeLine(
-          machine
-            ? try json(["agent": agent.rawValue, "error": error.localizedDescription])
-            : "\(agent.rawValue)  \(error.localizedDescription)")
+          [
+            agent.name, report["executable"] ?? "unavailable", config.environmentSource,
+            "protocol=" + (report["protocol"] ?? ""), "auth=" + (report["authentication"] ?? ""),
+            "model=" + (report["modelAccess"] ?? ""),
+            report["error"] ?? config.environmentWarning ?? "",
+          ].joined(separator: "  "))
       }
     }
     return failed ? 1 : 0
   }
-  let db = try Store()
   if w == ["project", "list"] {
     let list = try db.projects()
     writeLine(
@@ -129,19 +167,32 @@ func main() throws -> Int32 {
     throw Usage("Timeout must be 1–1200 seconds")
   }
   let c: Conversation
+  let request = a.options["--request-id"] ?? UUID().uuidString
   var retryOf: String?
   var question: String
   if w == [kind.rawValue, "new"] {
-    guard let agent = Agent(rawValue: a.options["--agent"] ?? "codex") else {
-      throw Usage("Unknown agent")
+    let agent: Agent
+    if let name = a.options["--agent"] {
+      guard let chosen = Agent(rawValue: name == "claude-code" ? "claude" : name) else {
+        throw Usage("Unknown agent")
+      }
+      agent = chosen
+    } else {
+      guard let first = try db.localAgents().first(where: \.available) else {
+        throw LoomError("No local agent is available. Open Agent Settings in Loom.")
+      }
+      agent = first.agent
     }
     question = kind == .research ? try a.question() : ""
-    c = try db.create(
-      kind, project: a.options["--project"], agent: agent, model: a.options["--model"])
     if kind == .chat {
+      c = try db.create(
+        kind, project: a.options["--project"], agent: agent, model: a.options["--model"])
       writeLine(machine ? try json(c) : c.id)
       return 0
     }
+    c = try db.researchForRequest(
+      request, question: question, project: a.options["--project"], agent: agent,
+      model: a.options["--model"])
     writeLine(
       machine ? try json(["type": "researchCreated", "id": c.id]) : c.id,
       to: machine ? .standardOutput : .standardError)
@@ -213,11 +264,13 @@ func main() throws -> Int32 {
   signalSource.setEventHandler { stop.cancel() }
   signalSource.resume()
   defer { signalSource.cancel() }
+  var reused = false
   let turn = try db.send(
-    c.id, question: question, request: a.options["--request-id"] ?? UUID().uuidString,
+    c.id, question: question, request: request,
     allowWrite: a.flags.contains("--allow-write"), cancellation: stop, timeout: Double(seconds),
     retryOf: retryOf
   ) { event in
+    if event.type == "existing" { reused = true }
     if machine {
       if let line = try? json(event) { writeLine(line) }
     } else if event.type == "textDelta" {
@@ -227,13 +280,13 @@ func main() throws -> Int32 {
     }
   }
   if !machine {
-    writeLine("")
+    writeLine(reused ? turn.answer : "")
     if !turn.detail.isEmpty { writeLine(turn.detail, to: .standardError) }
   }
-  return ["completed": 0, "cancelled": 130, "timedOut": 124][turn.status] ?? 1
+  return ["completed": 0, "interrupted": 3, "cancelled": 130, "timedOut": 124][turn.status] ?? 1
 }
 superviseIfRequested()
-do { exit(try main()) } catch let error as Usage {
+do { exit(try await main()) } catch let error as Usage {
   writeLine(error.message, to: .standardError)
   exit(2)
 } catch {

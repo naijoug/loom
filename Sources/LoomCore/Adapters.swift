@@ -1,13 +1,18 @@
 import Foundation
 
 enum Update {
+  case model(String)
+  case replay(String)
   case text(String)
   case tool(String, String)
 }
 struct AgentCall {
   let c: Conversation
+  let snapshot: LaunchEnvironment
+  let executable: URL
   let directory: URL
   let prompt: String
+  let replayPrompt: () -> String
   let writeAccess: Bool
   let resume: String?
   let cancellation: Cancellation
@@ -19,21 +24,25 @@ struct AgentCall {
     switch c.agent {
     case .codex: return try codex()
     case .claude: return try claude()
+    case .opencode: return try openCode()
     }
   }
-  private func step(_ pipe: Transport, interrupt: () -> Void = {}) throws -> JSON? {
+  private func step(_ pipe: Transport, interrupt: (() throws -> Void)? = nil) throws -> JSON? {
     if cancellation.isCancelled || ProcessInfo.processInfo.systemUptime >= deadline {
-      interrupt()
-      pipe.finishInterrupt()
-      throw cancellation.isCancelled ? Stop.cancelled : Stop.timeout
+      try pipe.beginStopping(cancellation.isCancelled ? .cancelled : .timeout, request: interrupt)
     }
     try tick()
-    return try pipe.next()
+    do { return try pipe.next() } catch {
+      if let reason = pipe.interruptReason { throw reason }
+      throw error
+    }
   }
   private func codex() throws -> String {
     let args = Agent.codex.arguments(writeAccess: writeAccess)
-    var pipe = try Transport(agent: .codex, arguments: args, cwd: directory)
+    var pipe = try Transport(
+      agent: .codex, executable: executable, arguments: args, cwd: directory, snapshot: snapshot)
     defer { pipe.close() }
+    enum ResumeError: Error { case missingThread }
     func request(_ id: Int, _ method: String, _ params: JSON) throws -> JSON {
       try pipe.send(["id": id, "method": method, "params": params])
       while true {
@@ -44,6 +53,12 @@ struct AgentCall {
         }
         guard obj["id"] as? Int == id else { continue }
         guard let result = obj["result"] as? JSON else {
+          if method == "thread/resume", let resume, let error = obj["error"] as? JSON,
+            error["code"] as? Int == -32600,
+            error["message"] as? String == "no rollout found for thread id " + resume
+          {
+            throw ResumeError.missingThread
+          }
           throw LoomError("\(method): " + safeDiagnostic(String(describing: obj["error"])))
         }
         return result
@@ -72,7 +87,9 @@ struct AgentCall {
         isolated += ["-c", "mcp_servers.\(name).enabled=false"]
       }
       pipe.close()
-      pipe = try Transport(agent: .codex, arguments: isolated, cwd: directory)
+      pipe = try Transport(
+        agent: .codex, executable: executable, arguments: isolated, cwd: directory,
+        snapshot: snapshot)
       guard try handshake().isEmpty else {
         throw LoomError("Cannot isolate configured MCP servers")
       }
@@ -83,14 +100,25 @@ struct AgentCall {
     ]
     if let model = c.model { params["model"] = model }
     if let resume { params["threadId"] = resume }
-    let info = try request(3, resume == nil ? "thread/start" : "thread/resume", params)
+    var input = prompt
+    let info: JSON
+    do {
+      info = try request(3, resume == nil ? "thread/start" : "thread/resume", params)
+    } catch ResumeError.missingThread {
+      // The resume request was rejected before turn/start. No model work has been submitted.
+      try publish(.replay("The Codex thread is unavailable. Continuing with bounded Loom history."))
+      input = replayPrompt()
+      params.removeValue(forKey: "threadId")
+      info = try request(6, "thread/start", params)
+    }
     guard let thread = (info["thread"] as? JSON)?["id"] as? String,
       info["approvalPolicy"] as? String == "never",
       (info["sandbox"] as? JSON)?["type"] as? String
         == (writeAccess ? "workspaceWrite" : "readOnly")
     else { throw LoomError("Codex did not grant the requested sandbox") }
+    if let name = info["model"] as? String { try publish(.model(name)) }
     let started = try request(
-      4, "turn/start", ["threadId": thread, "input": [["type": "text", "text": prompt]]])
+      4, "turn/start", ["threadId": thread, "input": [["type": "text", "text": input]]])
     guard let turn = (started["turn"] as? JSON)?["id"] as? String else {
       throw LoomError("Missing Codex turn id")
     }
@@ -100,7 +128,7 @@ struct AgentCall {
         let obj = try step(
           pipe,
           interrupt: {
-            try? pipe.send([
+            try pipe.send([
               "id": 5, "method": "turn/interrupt", "params": ["threadId": thread, "turnId": turn],
             ])
           })
@@ -131,6 +159,7 @@ struct AgentCall {
         }
       case "turn/completed":
         guard let result = p["turn"] as? JSON, result["id"] as? String == turn else { continue }
+        if let reason = pipe.interruptReason { throw reason }
         guard result["status"] as? String == "completed" else {
           throw LoomError(safeDiagnostic(String(describing: result["error"])))
         }
@@ -148,11 +177,13 @@ struct AgentCall {
     var args = Agent.claude.arguments(writeAccess: writeAccess)
     if let resume { args += ["--resume", resume] }
     if let model = c.model { args += ["--model", model] }
-    let pipe = try Transport(agent: .claude, arguments: args, cwd: directory)
+    let pipe = try Transport(
+      agent: .claude, executable: executable, arguments: args, cwd: directory, snapshot: snapshot)
     defer { pipe.close() }
     try pipe.send([
       "type": "control_request", "request_id": "init", "request": ["subtype": "initialize"],
     ])
+    var submitted = false
     var session = ""
     var streamedBlocks = [Int: String]()
     var hasText = false
@@ -160,11 +191,13 @@ struct AgentCall {
       guard
         let obj = try step(
           pipe,
-          interrupt: {
-            try? pipe.send([
-              "type": "control_request", "request_id": "stop", "request": ["subtype": "interrupt"],
-            ])
-          })
+          interrupt: submitted
+            ? {
+              try pipe.send([
+                "type": "control_request", "request_id": "stop",
+                "request": ["subtype": "interrupt"],
+              ])
+            } : nil)
       else { continue }
       if let id = obj["session_id"] as? String { session = id }
       switch obj["type"] as? String {
@@ -174,6 +207,7 @@ struct AgentCall {
           guard r?["subtype"] as? String == "success" else {
             throw LoomError("Claude initialization failed")
           }
+          submitted = true
           try pipe.send([
             "type": "user", "parent_tool_use_id": NSNull(),
             "message": ["role": "user", "content": prompt],
@@ -198,6 +232,7 @@ struct AgentCall {
           try publish(.text(text))
         }
       case "assistant", "user":
+        if let name = (obj["message"] as? JSON)?["model"] as? String { try publish(.model(name)) }
         let blocks = (obj["message"] as? JSON)?["content"] as? [JSON] ?? []
         for (index, block) in blocks.enumerated() {
           switch block["type"] as? String {
@@ -226,6 +261,12 @@ struct AgentCall {
         }
       case "result":
         let result = obj["result"] as? String ?? ""
+        if let reason = pipe.interruptReason {
+          if !hasText && obj["subtype"] as? String == "success" && !result.isEmpty {
+            try publish(.text(result))
+          }
+          throw reason
+        }
         guard obj["subtype"] as? String == "success", obj["is_error"] as? Bool != true else {
           throw LoomError(safeDiagnostic(result))
         }
@@ -241,6 +282,7 @@ struct AgentCall {
 extension Agent {
   func arguments(writeAccess: Bool) -> [String] {
     switch self {
+    case .opencode: return ["run", "--standalone", "--format", "json", "--agent", OpenCode.profile]
     case .codex:
       return [
         "app-server", "--listen", "stdio://", "--disable", "hooks", "--disable", "plugins",
@@ -256,11 +298,26 @@ extension Agent {
     }
   }
   /// Verify executable discovery and the actual protocol handshake without sending a model prompt.
-  public func diagnose() throws -> String {
+  public func diagnose(executable: URL) throws -> String {
+    try diagnose(executable: executable, snapshot: .fast)
+  }
+  func diagnose(executable: URL, snapshot: LaunchEnvironment) throws -> String {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
-    let pipe = try Transport(agent: self, arguments: arguments(writeAccess: false), cwd: root)
+    if self == .opencode {
+      let deadline = ProcessInfo.processInfo.systemUptime + 12
+      try OpenCode.verify(executable: executable, cwd: root, snapshot: snapshot, writeAccess: false)
+      {
+        if ProcessInfo.processInfo.systemUptime > deadline {
+          throw LoomError("OpenCode connection check timed out")
+        }
+      }
+      return executable.path
+    }
+    let pipe = try Transport(
+      agent: self, executable: executable, arguments: arguments(writeAccess: false), cwd: root,
+      snapshot: snapshot)
     defer { pipe.close() }
     let initMessage: JSON =
       self == .codex
@@ -276,13 +333,13 @@ extension Agent {
         guard let obj = try pipe.next() else { continue }
         if self == .codex, obj["id"] as? Int == 1, obj["result"] is JSON {
           try pipe.send(["method": "initialized"])
-          return try executable().path
+          return executable.path
         }
         if self == .claude, let response = obj["response"] as? JSON,
           response["request_id"] as? String == "doctor",
           response["subtype"] as? String == "success"
         {
-          return try executable().path
+          return executable.path
         }
       } catch Stop.disconnected {
         throw LoomError("Agent closed the connection during initialization")

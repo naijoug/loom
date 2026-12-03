@@ -9,5 +9,6 @@ struct LoomApp: App {
   var body: some Scene {
     WindowGroup("Loom") { WorkspaceView(workspace: workspace).frame(minWidth: 740, minHeight: 480) }
       .defaultSize(width: 1080, height: 720)
+    Settings { AgentSettingsView(workspace: workspace) }
   }
 }

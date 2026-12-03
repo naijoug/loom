@@ -9,6 +9,7 @@ import SwiftUI
   @Published var kind = Kind.chat
   @Published var selected: String?
   @Published var project: String?
+  @Published var localAgents = [LocalAgentSettings]()
   @Published var agent = Agent.codex
   @Published var model = ""
   @Published var drafts = [String: String]()
@@ -18,25 +19,75 @@ import SwiftUI
   var db: Store?
   private var stops = [String: Cancellation]()
   private var timer: Timer?
+  private var hydration: Task<Void, Never>?
+  private var generation = 0
+  @Published var environmentWarning: String?
   private var revision = ""
+  private var draftEdits = [String: UInt64]()
   var item: Conversation? { items.first { $0.id == selected } }
   var draftKey: String { selected ?? "new-" + kind.rawValue }
   var draft: String {
     get { drafts[draftKey, default: ""] }
-    set { drafts[draftKey] = newValue }
+    set {
+      drafts[draftKey] = newValue
+      draftEdits[draftKey, default: 0] += 1
+    }
   }
   init() {
     do {
       db = try Store()
+      refreshAgents()
+      hydrateEnvironment()
       reload()
     } catch { self.error = error.localizedDescription }
     timer = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.refreshIfChanged() }
     }
   }
+  var availableAgents: [LocalAgentSettings] { localAgents.filter(\.available) }
+  var selectedAgent: LocalAgentSettings? {
+    localAgents.first { $0.agent == (item?.agent ?? agent) }
+  }
+  func hydrateEnvironment(refresh: Bool = false) {
+    generation += 1
+    let token = generation
+    hydration = Task {
+      let snapshot = await ShellEnvironment.shared.snapshot(refresh: refresh)
+      guard generation == token else { return }
+      db?.useEnvironment(snapshot)
+      environmentWarning = snapshot.warning
+      refreshAgents()
+    }
+  }
+  func readySettings(_ agent: Agent) async throws -> LocalAgentSettings {
+    await hydration?.value
+    guard let db else { throw LoomError("资料库不可用。") }
+    db.useEnvironment(await ShellEnvironment.shared.snapshot())
+    return try db.agentSettings(agent)
+  }
+  func refreshAgents() {
+    guard let db else { return }
+    do {
+      let settings = try db.localAgents()
+      if settings != localAgents { localAgents = settings }
+      if !availableAgents.contains(where: { $0.agent == agent }), let first = availableAgents.first
+      {
+        agent = first.agent
+        model = ""
+      }
+    } catch { self.error = error.localizedDescription }
+  }
   func refreshIfChanged() {
-    guard let db, (try? db.revision()) != revision else { return }
-    reload()
+    guard let db else { return }
+    do {
+      if try db.revision() != revision {
+        reload()
+      } else if let item, turns.last?.status == "running", !active.contains(item.id),
+        try db.recoverIfAbandoned(item)
+      {
+        reload()
+      }
+    } catch { self.error = error.localizedDescription }
   }
   func reload() {
     guard let db else { return }
@@ -84,11 +135,14 @@ import SwiftUI
       let token = Cancellation()
       stops[id] = token
       active.insert(id)
-      drafts[oldKey] = ""
+      let submittedDraft = drafts[oldKey]
+      let editAtSubmission = draftEdits[id, default: 0]
+      if retry == nil { drafts[oldKey] = "" }
       selected = id
       reload()
       Task {
         do {
+          _ = try await readySettings(c.agent)
           let result = try await Task.detached(priority: .userInitiated) {
             try db.send(
               id, question: question, allowWrite: writable, cancellation: token, retryOf: retry?.id)
@@ -96,7 +150,11 @@ import SwiftUI
           if result.status == "failed" { error = result.detail }
         } catch {
           self.error = error.localizedDescription
-          drafts[id] = question
+          if retry == nil, draftEdits[id, default: 0] == editAtSubmission,
+            drafts[id, default: ""].isEmpty
+          {
+            drafts[id] = submittedDraft
+          }
         }
         active.remove(id)
         stops[id] = nil

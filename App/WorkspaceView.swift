@@ -26,6 +26,16 @@ struct WorkspaceView: View {
         }
         historySection("No project", items: workspace.items.filter { $0.project == nil })
       }
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        VStack(spacing: 0) {
+          Divider()
+          SettingsLink {
+            Label("Agent 设置…", systemImage: "gearshape").frame(
+              maxWidth: .infinity, alignment: .leading)
+          }
+          .buttonStyle(.plain).padding(14).accessibilityIdentifier("agent-settings")
+        }
+      }
       .navigationSplitViewColumnWidth(min: 190, ideal: 240, max: 320)
       .toolbar {
         Button {
@@ -45,7 +55,7 @@ struct WorkspaceView: View {
             .font(.title2.bold()).lineLimit(2)
             if let c = workspace.item {
               Text(
-                c.agent.rawValue + " · "
+                c.agent.name + " · "
                   + (workspace.projects.first(where: { $0.id == c.project })?.name ?? "No project")
               ).font(.caption).foregroundStyle(.secondary)
             }
@@ -63,23 +73,24 @@ struct WorkspaceView: View {
             } label: {
               Image(systemName: "folder.badge.plus")
             }.help("Open project")
-            Picker("Agent", selection: $workspace.agent) {
-              ForEach(Agent.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            if !workspace.availableAgents.isEmpty {
+              Picker("Agent", selection: $workspace.agent) {
+                ForEach(workspace.availableAgents) { Text($0.agent.name).tag($0.agent) }
+              }.onChange(of: workspace.agent) { _, _ in workspace.model = "" }
+              TextField(workspace.selectedAgent?.model ?? "Default model", text: $workspace.model)
+                .frame(maxWidth: 160)
             }
-            Button {
-              let agent = workspace.agent
-              Task {
-                do {
-                  workspace.error =
-                    try await Task.detached { try agent.diagnose() }.value
-                    + "\nProtocol handshake succeeded."
-                } catch { workspace.error = error.localizedDescription }
-              }
-            } label: {
-              Image(systemName: "stethoscope")
-            }.help("Check agent connection")
-            TextField("Default model", text: $workspace.model).frame(maxWidth: 140)
+
           }.padding(.horizontal, 20).padding(.bottom, 12)
+        }
+        if workspace.selectedAgent?.available != true {
+          HStack {
+            Label(
+              workspace.selected == nil ? "请先启用一个已安装的本机 Agent。" : "此会话的 Agent 已停用或找不到可执行文件。",
+              systemImage: "info.circle")
+            Spacer()
+            SettingsLink { Text("打开 Agent 设置") }
+          }.font(.callout).padding(.horizontal, 20).padding(.vertical, 8)
         }
         Divider()
         if workspace.turns.isEmpty {
@@ -108,6 +119,9 @@ struct WorkspaceView: View {
                       maxWidth: .infinity, alignment: .leading)
                   }
                   if workspace.kind == .research { ReferenceView(workspace: workspace, turn: t) }
+                  if t.status == "completed" && !t.detail.isEmpty {
+                    Text(t.detail).font(.caption).foregroundStyle(.secondary)
+                  }
                   if t.status != "completed" {
                     HStack {
                       Text(t.status + (t.detail.isEmpty ? "" : " · " + t.detail)).font(.caption)
@@ -148,12 +162,15 @@ struct WorkspaceView: View {
                 workspace.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                   || (workspace.selected == nil && workspace.kind == .chat
                     && workspace.project == nil)
+                  || workspace.selectedAgent?.available != true
                   || workspace.turns.last?.status == "running")
             }
           }
         }.padding(14)
       }
     }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in workspace.hydrateEnvironment() }
     .confirmationDialog(
       "Allow this agent to edit the project for one turn?", isPresented: $confirmWrite
     ) {
