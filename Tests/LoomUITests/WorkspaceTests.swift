@@ -216,6 +216,47 @@ final class WorkspaceTests: XCTestCase {
     }
   }
 
+  func testOneShotApprovalFromOwningWindow() throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let db = try Store(root: temp)
+    let project = try db.register(temp.path)
+    let c = try db.create(.chat, project: project.id, agent: .claude, title: "Approval test")
+    let fixture = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let app = XCUIApplication()
+    app.launchEnvironment = ["LOOM_DATA_DIR": temp.path, "LOOM_CLAUDE_PATH": fixture.path]
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launch()
+    defer { app.terminate() }
+    app.buttons["conversation-" + c.id].click()
+    for allow in [false, true] {
+      let editor = app.textViews.firstMatch
+      editor.click()
+      editor.typeText("APPROVAL")
+      app.checkBoxes["turn-write"].click()
+      app.buttons["Send"].click()
+      app.buttons["turn-confirm"].click()
+      let decision = app.buttons[allow ? "approval-allow" : "approval-deny"]
+      XCTAssertTrue(decision.waitForExistence(timeout: 8))
+      decision.click()
+      XCTAssertTrue(app.staticTexts[allow ? "approved" : "denied"].waitForExistence(timeout: 8))
+      let t = try XCTUnwrap(db.history(c.id).last)
+      XCTAssertEqual(t.status, "completed")
+      let events = try db.diagnostics(t.id)
+      XCTAssertTrue(
+        events.contains {
+          $0.type == "approval"
+            && $0.value.hasSuffix(allow ? "delivered · allow" : "delivered · deny")
+        })
+    }
+    let runtime = try db.history(c.id).compactMap {
+      try db.diagnostics($0.id).first { $0.type == "runtime" }?.value
+    }
+    XCTAssertEqual(runtime.count, 2)
+    XCTAssertEqual(runtime.last, runtime.first?.replacingOccurrences(of: "opened", with: "reused"))
+  }
+
   func testRealCodexContinuesCLIHistory() throws {
     let env = ProcessInfo.processInfo.environment
     guard let data = env["LOOM_UI_ACCEPTANCE_DATA"], let chat = env["LOOM_UI_ACCEPTANCE_CHAT"],

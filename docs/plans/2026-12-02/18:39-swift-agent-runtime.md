@@ -1,6 +1,6 @@
 # Loom 原生 Agent 运行时：常驻守护进程、用户环境与双运行时
 
-2026-12-02 修订。P0 已实现，实测记录见第 9 节。P1–P4 为待实施计划。基线为 `orca/swiftui-native-rewrite-chat` 分支的 `6b51757` **加当前工作树改动**。此前的 Chat、Research、Agent 自动检测与设置页已进入试用。[前序实施及验收记录](04:58-swift-native-chat-research.md) · [三项目源码调研](../../research/local-agent-discovery.md)
+2026-12-02 修订。P0 已推送；P1 已在工作树实现。实测记录见第 9、10 节。P2–P4 为待实施计划。基线为 `orca/swiftui-native-rewrite-chat` 分支的 `6b51757` **加当前工作树改动**。此前的 Chat、Research、Agent 自动检测与设置页已进入试用。[前序实施及验收记录](04:58-swift-native-chat-research.md) · [三项目源码调研](../../research/local-agent-discovery.md)
 
 **本轮交付 P0。** 同一台 Mac 上，用户从 Finder、普通终端或另一个 Agent 的终端打开 Loom，都应当能选中自己已经装好、登录并启用的 Agent，直接发送第一个问题。设置页保留名称、状态和即时生效的开关。后台接续、交互审批、终端和通用协议分别验收，均不阻塞这次环境修复。
 
@@ -105,3 +105,19 @@
 - **交付边界。** CLI `--terminal-env` 仅对本条命令明确选择当前环境的允许字段；测试模型命令需指定一个 Agent。Claude 自定义端点缺少同一来源的认证信息时报告配置问题。App 预览通过 Launch Services 启动，开发 profile 与普通用户资料隔离。macOS 14 仍为部署目标，本轮未作最低版本实机、Developer ID 签名、公证或远端发布验收。
 
 最终 Release 构建的 CLI 摘要前缀为 `503a7cf3`。一次中间构建的桌面复测中，OpenCode Research 超过原 UI 用例的 165 秒等待上限，测试中止时运行仍在进行。桌面用例已按实际回合超时等待，并在切换会话后逐一检查持久终态；最终产物的 12 格均通过。真实模型探测按钮的确认流程另用原生 UI + 测试协议进程验证。
+
+## 10. P1 实施与验收
+
+P0 基线提交为 `affecf7`。P1 的所有者是当前宿主内的 Store。Codex / Claude 成功回合结束后把进程归还到会话池（最多 12 个空闲会话，五分钟回收）；已提交的上轮 ID、原生句柄和有效配置必须匹配才能复用。Codex 有用户 MCP 配置时，初次隔离检查可能额外启动一个短命探测进程；三轮复用指完成问答的执行进程。OpenCode 保留原有独立服务。退出宿主后继续运行属于 P2。[会话运行时](../../../Sources/LoomCore/Runtime.swift) · [异步管道与背压](../../../Sources/LoomCore/PipeInbox.swift)
+
+本机 Codex 接受 on-request 策略，回合可写时仅为当前 thread 和 turn 的命令／文件改动请求返回单次决策。Claude Code 2.1.333 实测还需要指定 stdio permission prompt tool 才会将写入请求交给宿主。审批采用不可变身份，拒绝过大或不可显示的预览；正常操作通过 journal 记录 requested、decided、deliveryUnknown、delivered，最后一项表示已写入管道。已撤回或过期的请求不能授权；崩溃后保留结果未知的记录。[协议路由](../../../Sources/LoomCore/Adapters.swift) · [审批及审计](../../../Sources/LoomCore/Permissions.swift)
+
+| 验收 | 证据 |
+|---|---|
+| Codex 0.172.0 | 真实三轮问答 37 → 38 → 39 复用同一执行进程。前台终端对临时项目中的 `/bin/pwd` 请求分别拒绝和允许，两轮均收到终态及对应的投递记录。 |
+| Claude Code 2.1.333 | 真实三轮问答复用同一执行进程；真实 Write 拒绝后测试文件不存在，仅允许一次后文件内容为 `verified`。有一次模型自行选择了不同的测试内容，验收程序按设计拒绝；固定工具输入后通过。 |
+| OpenCode 2.4.3 | 原有真实三轮 Chat、停止后再发、Research、引用及追问通过。能力字段为 per-turn / turn-only。 |
+| UI、CLI 与恢复 | 原生窗口依次拒绝、允许同一会话的不同请求；前台 PTY 允许／拒绝，JSON 输入与只读请求默认拒绝。离线双宿主、权限切换、失效线程、取消保留尾部、超时及宿主强退回收继续回归。 |
+| 状态与资源 | 并发相反答复只有一次成功；同答复幂等；审批到期、撤回、旧 attempt、管道发送出错及孤主恢复有测试。stdout 背压时 stderr 仍可排空。单测加 [P1 验收脚本](../../../scripts/p1-acceptance.py) 可复跑。 |
+
+本阶段只允许发起该运行的 App 或前台 CLI 作答。跨客户端 `loom permit`、常驻 daemon 和关闭 App 后接管活动回合仍按 P2 实施。

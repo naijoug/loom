@@ -22,6 +22,8 @@ public struct LocalAgentSettings: Identifiable, Equatable {
 }
 
 extension Agent {
+  public var supportsToolApproval: Bool { self != .opencode }
+  public var supportsLiveSession: Bool { self != .opencode }
   public func executable() throws -> URL { try Store().agentSettings(self).executable() }
   public func diagnose() throws -> String { try diagnose(executable: executable()) }
 
@@ -127,6 +129,8 @@ extension LocalAgentSettings {
       "authentication": "unverified", "modelAccess": "untested",
       "capturedAt": ISO8601DateFormatter().string(from: environment.capturedAt),
     ]
+    report["toolApproval"] = agent.supportsToolApproval ? "host" : "turn-only"
+    report["sessionLifecycle"] = agent.supportsLiveSession ? "reusable" : "per-turn"
     report["environmentWarning"] = environment.warning
     do {
       let binary = try executable()

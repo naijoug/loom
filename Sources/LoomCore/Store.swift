@@ -11,7 +11,7 @@ public struct Project: Codable, Identifiable {
   public let id, path: String
   public var name: String { URL(fileURLWithPath: path).lastPathComponent }
 }
-public enum Agent: String, CaseIterable, Codable { case codex, claude, opencode }
+public enum Agent: String, CaseIterable, Codable, Sendable { case codex, claude, opencode }
 public enum Kind: String, Codable, CaseIterable { case chat, research }
 public struct Conversation: Codable, Identifiable {
   public let id, title: String
@@ -47,6 +47,7 @@ final class Lease {
 }
 
 public final class Store {
+  let runtime = AgentRuntime()
   private var launchEnvironment = LaunchEnvironment.fast
   public func useEnvironment(_ environment: LaunchEnvironment) {
     mutex.withLock { launchEnvironment = environment }
@@ -106,6 +107,12 @@ public final class Store {
     try rows(
       "CREATE TABLE IF NOT EXISTS events(turn TEXT NOT NULL REFERENCES turns(id),type TEXT NOT NULL,value TEXT NOT NULL)"
     )
+    try rows(
+      """
+      CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY,turn TEXT NOT NULL REFERENCES turns(id),
+      attempt TEXT NOT NULL,providerRequest TEXT NOT NULL,tool TEXT NOT NULL,delivery TEXT NOT NULL,decision TEXT,
+      UNIQUE(turn,attempt,providerRequest))
+      """)
     try rows("CREATE INDEX IF NOT EXISTS events_by_turn ON events(turn)")
     try rows(
       "CREATE TABLE IF NOT EXISTS local_agents(agent TEXT PRIMARY KEY, enabled INTEGER NOT NULL, path TEXT, model TEXT)"
@@ -291,9 +298,16 @@ public final class Store {
     return try Lease(root.appendingPathComponent("locks/").appendingPathComponent(c.id))
   }
   func recover(_ id: String) throws {
-    try rows(
-      "UPDATE turns SET status='interrupted',detail='Host exited before completion' WHERE conversation=? AND status='running'",
-      [id])
+    try transaction {
+      try rows(
+        """
+        UPDATE approvals SET delivery='expired' WHERE delivery IN ('requested','decided') AND turn IN
+        (SELECT id FROM turns WHERE conversation=? AND status='running')
+        """, [id])
+      try rows(
+        "UPDATE turns SET status='interrupted',detail='Host exited before completion' WHERE conversation=? AND status='running'",
+        [id])
+    }
   }
   /// Losing an OS lease does not advance SQLite's data_version.
   public func recoverIfAbandoned(_ c: Conversation) throws -> Bool {

@@ -25,7 +25,12 @@ final class Transport {
   private let process = Process(), input = Pipe(), output = Pipe(), errors = Pipe()
   private var buffer = Data()
   private var protocolBytes = 0
-  private(set) var lastDiagnostic = ""
+  private var inbox: PipeInbox!
+  private var closed = false
+  var lastDiagnostic: String { inbox.lastDiagnostic }
+  var isAlive: Bool { !closed && process.isRunning && inbox.connected }
+  var pid: Int32 { process.processIdentifier }
+  func resetBudget() { protocolBytes = buffer.count }
   init(
     agent: Agent, executable: URL, arguments: [String], cwd: URL,
     snapshot: LaunchEnvironment, environment: [String: String] = [:]
@@ -48,6 +53,9 @@ final class Transport {
     ] {
       _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
     }
+    inbox = PipeInbox(
+      output: output.fileHandleForReading.fileDescriptor,
+      errors: errors.fileHandleForReading.fileDescriptor)
   }
   private(set) var interruptReason: Stop?
   private var interruptDeadline: TimeInterval = 0
@@ -65,6 +73,9 @@ final class Transport {
     do { try request() } catch { throw reason }
   }
   func close() {
+    guard !closed else { return }
+    closed = true
+    inbox.close()
     try? input.fileHandleForWriting.close()
     if process.isRunning { process.terminate() }
     process.waitUntilExit()
@@ -133,35 +144,23 @@ final class Transport {
     }
   }
   private func readChunk(command: Bool = false) throws {
-    var fds = [
-      pollfd(fd: output.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0),
-      pollfd(fd: errors.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0),
-    ]
-    let ready = poll(&fds, 2, 75)
-    if ready < 0 && errno != EINTR { throw Stop.disconnected }
-    var bytes = [UInt8](repeating: 0, count: 32768)
-    if fds[1].revents != 0 {
-      let n = read(fds[1].fd, &bytes, bytes.count)
-      if n > 0 { lastDiagnostic = safeDiagnostic(String(decoding: bytes.prefix(n), as: UTF8.self)) }
-    }
-    if fds[0].revents != 0 {
-      let n = read(fds[0].fd, &bytes, bytes.count)
-      if n > 0 {
-        buffer.append(contentsOf: bytes.prefix(n))
-        protocolBytes += n
-        guard buffer.count <= 8_388_608, protocolBytes <= 64 * 1024 * 1024 else {
-          throw LoomError("Agent output exceeded limit")
-        }
-      } else if n == 0 {
-        if command { throw Stop.disconnected }
-        if [
+    do {
+      let chunk = try inbox.take(command: command)
+      protocolBytes += chunk.count
+      buffer.append(chunk)
+      guard buffer.count <= 8_388_608, protocolBytes <= 64 * 1024 * 1024 else {
+        throw LoomError("Agent output exceeded limit")
+      }
+    } catch Stop.disconnected {
+      if !command
+        && [
           "Agent authentication or access failed", "Agent quota or rate limit reached",
           "Agent connection unavailable",
-        ].contains(lastDiagnostic) {
-          throw LoomError(lastDiagnostic)
-        }
-        throw Stop.disconnected
+        ].contains(lastDiagnostic)
+      {
+        throw LoomError(lastDiagnostic)
       }
+      throw Stop.disconnected
     }
   }
   private func popLine() throws -> JSON? {

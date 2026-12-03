@@ -14,6 +14,15 @@ import SwiftUI
   @Published var model = ""
   @Published var drafts = [String: String]()
   @Published var error: String?
+  let approvals = PermissionBroker()
+  @Published var permission: PermissionRequest?
+  func syncPermissions() { permission = approvals.pending.first }
+  func answer(_ request: PermissionRequest, allow: Bool) {
+    if db?.answerPermission(request, allow: allow) == .storageFailure {
+      error = "无法保存审批结果，本次操作已拒绝。"
+    }
+    syncPermissions()
+  }
   @Published var active = Set<String>()
   @Published var writeAccess = false
   var db: Store?
@@ -40,6 +49,7 @@ import SwiftUI
       hydrateEnvironment()
       reload()
     } catch { self.error = error.localizedDescription }
+    approvals.onPresent { [weak self] _ in Task { @MainActor in self?.syncPermissions() } }
     timer = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.refreshIfChanged() }
     }
@@ -78,6 +88,7 @@ import SwiftUI
     } catch { self.error = error.localizedDescription }
   }
   func refreshIfChanged() {
+    if permission != nil { syncPermissions() }
     guard let db else { return }
     do {
       if try db.revision() != revision {
@@ -119,7 +130,12 @@ import SwiftUI
       reload()
     } catch { self.error = error.localizedDescription }
   }
-  func stop() { if let selected { stops[selected]?.cancel() } }
+  func stop() {
+    if let selected {
+      stops[selected]?.cancel()
+      db?.interruptSession(selected)
+    }
+  }
   func send(retry: Turn? = nil) {
     guard let db else { return }
     let question = retry?.question ?? draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -143,9 +159,11 @@ import SwiftUI
       Task {
         do {
           _ = try await readySettings(c.agent)
+          let broker = approvals
           let result = try await Task.detached(priority: .userInitiated) {
             try db.send(
-              id, question: question, allowWrite: writable, cancellation: token, retryOf: retry?.id)
+              id, question: question, allowWrite: writable, cancellation: token, approvals: broker,
+              retryOf: retry?.id)
           }.value
           if result.status == "failed" { error = result.detail }
         } catch {

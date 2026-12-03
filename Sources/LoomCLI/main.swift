@@ -72,6 +72,48 @@ func json<T: Encodable>(_ value: T) throws -> String {
   encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
   return String(decoding: try encoder.encode(value), as: UTF8.self)
 }
+/// A foreground TTY owns its own approvals. Piped input, JSON mode and detached
+/// processes never steal input from the caller or wait for an invisible prompt.
+private func terminalBroker(machine: Bool, writable: Bool) -> PermissionBroker? {
+  guard writable, !machine, isatty(STDIN_FILENO) == 1, isatty(STDERR_FILENO) == 1,
+    tcgetpgrp(STDIN_FILENO) == getpgrp()
+  else { return nil }
+  let queue = DispatchQueue(label: "loom.cli.approvals")
+  let broker = PermissionBroker()
+  broker.onPresent { [weak broker] request in
+    queue.async { [weak broker] in
+      guard broker?.pending.contains(request) == true else { return }
+      let fd = open("/dev/tty", O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+      guard fd >= 0 else {
+        broker?.answer(request, allow: false)
+        return
+      }
+      defer { close(fd) }
+      _ = tcflush(fd, TCIFLUSH)
+      writeLine(
+        "\(request.agent.name) requests \(request.tool) for this turn:\n\(request.detail)\nAllow once? [y/N]",
+        to: .standardError)
+      while broker?.pending.contains(request) == true {
+        guard tcgetpgrp(fd) == getpgrp() else { break }
+        var bytes = [UInt8](repeating: 0, count: 256)
+        let count = read(fd, &bytes, bytes.count)
+        if count < 0 && (errno == EAGAIN || errno == EINTR) {
+          Thread.sleep(forTimeInterval: 0.05)
+          continue
+        }
+        let line =
+          count > 0
+          ? String(decoding: bytes.prefix(count), as: UTF8.self).trimmingCharacters(
+            in: .whitespacesAndNewlines
+          ).lowercased() : ""
+        broker?.answer(request, allow: ["y", "yes"].contains(line))
+        return
+      }
+      broker?.answer(request, allow: false)
+    }
+  }
+  return broker
+}
 func main() async throws -> Int32 {
   let raw = Array(CommandLine.arguments.dropFirst())
   if raw.isEmpty || raw.contains("--help") || raw == ["-h"] {
@@ -268,6 +310,7 @@ func main() async throws -> Int32 {
   let turn = try db.send(
     c.id, question: question, request: request,
     allowWrite: a.flags.contains("--allow-write"), cancellation: stop, timeout: Double(seconds),
+    approvals: terminalBroker(machine: machine, writable: a.flags.contains("--allow-write")),
     retryOf: retryOf
   ) { event in
     if event.type == "existing" { reused = true }

@@ -1,6 +1,8 @@
+import CryptoKit
 import Foundation
 
 enum Update {
+  case runtime(String)
   case model(String)
   case replay(String)
   case text(String)
@@ -17,17 +19,19 @@ struct AgentCall {
   let resume: String?
   let cancellation: Cancellation
   let deadline: TimeInterval
+  var permissions: TurnPermissions? = nil
   let tick: () throws -> Void
   let publish: (Update) throws -> Void
 
-  func execute() throws -> String {
+  func execute(session: RuntimeSession = RuntimeSession()) throws -> String {
     switch c.agent {
-    case .codex: return try codex()
-    case .claude: return try claude()
+    case .codex: return try codex(session)
+    case .claude: return try claude(session)
     case .opencode: return try openCode()
     }
   }
   private func step(_ pipe: Transport, interrupt: (() throws -> Void)? = nil) throws -> JSON? {
+    try permissions?.pump()
     if cancellation.isCancelled || ProcessInfo.processInfo.systemUptime >= deadline {
       try pipe.beginStopping(cancellation.isCancelled ? .cancelled : .timeout, request: interrupt)
     }
@@ -37,18 +41,30 @@ struct AgentCall {
       throw error
     }
   }
-  private func codex() throws -> String {
+  private func codex(_ session: RuntimeSession) throws -> String {
     let args = Agent.codex.arguments(writeAccess: writeAccess)
-    var pipe = try Transport(
-      agent: .codex, executable: executable, arguments: args, cwd: directory, snapshot: snapshot)
-    defer { pipe.close() }
+    var pipe =
+      try session.pipe
+      ?? Transport(
+        agent: .codex, executable: executable, arguments: args, cwd: directory, snapshot: snapshot)
+    session.pipe = pipe
+    var early = [JSON]()
     enum ResumeError: Error { case missingThread }
     func request(_ id: Int, _ method: String, _ params: JSON) throws -> JSON {
       try pipe.send(["id": id, "method": method, "params": params])
       while true {
         guard let obj = try step(pipe) else { continue }
         if obj["method"] != nil {
-          try rejectRequest(obj, pipe)
+          if method == "turn/start",
+            (obj["params"] as? JSON)?["threadId"] as? String == session.nativeID
+          {
+            guard early.count < 128 else {
+              throw LoomError("Too many events before turn acknowledgement")
+            }
+            early.append(obj)
+          } else {
+            try rejectRequest(obj, pipe)
+          }
           continue
         }
         guard obj["id"] as? Int == id else { continue }
@@ -77,64 +93,114 @@ struct AgentCall {
       }
       return servers.filter { ($0.value as? JSON)?["enabled"] as? Bool != false }
     }
-    let servers = try handshake()
-    if !servers.isEmpty {
-      var isolated = args
-      for name in servers.keys.sorted() {
-        guard name.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else {
-          throw LoomError("Unsupported MCP configuration key")
-        }
-        isolated += ["-c", "mcp_servers.\(name).enabled=false"]
-      }
-      pipe.close()
-      pipe = try Transport(
-        agent: .codex, executable: executable, arguments: isolated, cwd: directory,
-        snapshot: snapshot)
-      guard try handshake().isEmpty else {
-        throw LoomError("Cannot isolate configured MCP servers")
-      }
-    }
-    var params: JSON = [
-      "cwd": directory.path, "approvalPolicy": "never",
-      "sandbox": writeAccess ? "workspace-write" : "read-only",
-    ]
-    if let model = c.model { params["model"] = model }
-    if let resume { params["threadId"] = resume }
     var input = prompt
-    let info: JSON
-    do {
-      info = try request(3, resume == nil ? "thread/start" : "thread/resume", params)
-    } catch ResumeError.missingThread {
-      // The resume request was rejected before turn/start. No model work has been submitted.
-      try publish(.replay("The Codex thread is unavailable. Continuing with bounded Loom history."))
-      input = replayPrompt()
-      params.removeValue(forKey: "threadId")
-      info = try request(6, "thread/start", params)
+    let policy = writeAccess ? "on-request" : "never"
+    if session.nativeID == nil {
+      let servers = try handshake()
+      if !servers.isEmpty {
+        var isolated = args
+        for name in servers.keys.sorted() {
+          guard name.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else {
+            throw LoomError("Unsupported MCP configuration key")
+          }
+          isolated += ["-c", "mcp_servers.\(name).enabled=false"]
+        }
+        pipe.close()
+        pipe = try Transport(
+          agent: .codex, executable: executable, arguments: isolated, cwd: directory,
+          snapshot: snapshot)
+        session.pipe = pipe
+        guard try handshake().isEmpty else {
+          throw LoomError("Cannot isolate configured MCP servers")
+        }
+      }
+      var params: JSON = [
+        "cwd": directory.path, "approvalPolicy": policy,
+        "sandbox": writeAccess ? "workspace-write" : "read-only",
+      ]
+      if let model = c.model { params["model"] = model }
+      if let resume { params["threadId"] = resume }
+      let info: JSON
+      do {
+        info = try request(3, resume == nil ? "thread/start" : "thread/resume", params)
+      } catch ResumeError.missingThread {
+        // The resume request was rejected before turn/start. No model work has been submitted.
+        try publish(
+          .replay("The Codex thread is unavailable. Continuing with bounded Loom history."))
+        input = replayPrompt()
+        params.removeValue(forKey: "threadId")
+        info = try request(6, "thread/start", params)
+      }
+      guard let thread = (info["thread"] as? JSON)?["id"] as? String,
+        info["approvalPolicy"] as? String == policy,
+        (info["sandbox"] as? JSON)?["type"] as? String
+          == (writeAccess ? "workspaceWrite" : "readOnly")
+      else { throw LoomError("Codex did not grant the requested sandbox") }
+      if let name = info["model"] as? String { try publish(.model(name)) }
+      session.nativeID = thread
+      try publish(.runtime("opened pid=\(pipe.pid)"))
+    } else {
+      try publish(.runtime("reused pid=\(pipe.pid)"))
     }
-    guard let thread = (info["thread"] as? JSON)?["id"] as? String,
-      info["approvalPolicy"] as? String == "never",
-      (info["sandbox"] as? JSON)?["type"] as? String
-        == (writeAccess ? "workspaceWrite" : "readOnly")
-    else { throw LoomError("Codex did not grant the requested sandbox") }
-    if let name = info["model"] as? String { try publish(.model(name)) }
+    guard let thread = session.nativeID else { throw LoomError("Missing Codex thread") }
     let started = try request(
-      4, "turn/start", ["threadId": thread, "input": [["type": "text", "text": input]]])
+      session.rpcID(), "turn/start",
+      ["threadId": thread, "input": [["type": "text", "text": input]]])
     guard let turn = (started["turn"] as? JSON)?["id"] as? String else {
       throw LoomError("Missing Codex turn id")
     }
     var streamed = Set<String>()
+    var fileChanges = [String: Any]()
     while true {
       guard
-        let obj = try step(
-          pipe,
-          interrupt: {
-            try pipe.send([
-              "id": 5, "method": "turn/interrupt", "params": ["threadId": thread, "turnId": turn],
-            ])
-          })
+        let obj = try early.isEmpty
+          ? step(
+            pipe,
+            interrupt: {
+              try pipe.send([
+                "id": session.rpcID(), "method": "turn/interrupt",
+                "params": ["threadId": thread, "turnId": turn],
+              ])
+            }) : early.removeFirst()
       else { continue }
-      try rejectRequest(obj, pipe)
+      if obj["method"] as? String == "serverRequest/resolved", let params = obj["params"] as? JSON,
+        params["threadId"] as? String == thread, let id = params["requestId"]
+      {
+        try permissions?.withdraw(key: permissionKey(id))
+        continue
+      }
+      if let id = obj["id"], let method = obj["method"] as? String {
+        let command = method == "item/commandExecution/requestApproval"
+        let changes = method == "item/fileChange/requestApproval"
+        if command || changes {
+          let p = obj["params"] as? JSON ?? [:]
+          var details: JSON?
+          if p["threadId"] as? String == thread, p["turnId"] as? String == turn,
+            let item = p["itemId"] as? String
+          {
+            if command, let cmd = p["command"] as? String, !cmd.isEmpty {
+              details = [
+                "command": cmd, "cwd": p["cwd"] ?? directory.path,
+                "reason": p["reason"] ?? NSNull(),
+                "kind": p["kind"] ?? "command", "network": p["networkApprovalContext"] ?? NSNull(),
+              ]
+            }
+            if changes, p["grantRoot"] == nil || p["grantRoot"] is NSNull,
+              let preview = fileChanges[item]
+            {
+              details = ["cwd": directory.path, "changes": preview]
+            }
+          }
+          try ask(id: id, tool: command ? "command" : "file change", details: details) { allow in
+            try pipe.send(["id": id, "result": ["decision": allow ? "accept" : "decline"]])
+          }
+        } else {
+          try rejectRequest(obj, pipe)
+        }
+        continue
+      }
       guard let p = obj["params"] as? JSON, p["threadId"] as? String == thread else { continue }
+      if let eventTurn = p["turnId"] as? String, eventTurn != turn { continue }
       switch obj["method"] as? String {
       case "item/agentMessage/delta":
         if let text = p["delta"] as? String {
@@ -146,6 +212,9 @@ struct AgentCall {
       case "item/started", "item/completed":
         guard let item = p["item"] as? JSON, let type = item["type"] as? String else { continue }
         let completed = obj["method"] as? String == "item/completed"
+        if type == "fileChange", let id = item["id"] as? String {
+          fileChanges[id] = completed ? nil : item["changes"]
+        }
         if type == "agentMessage", completed, !streamed.contains(item["id"] as? String ?? ""),
           let text = item["text"] as? String
         {
@@ -168,23 +237,64 @@ struct AgentCall {
       }
     }
   }
+  private func permissionKey(_ id: Any) throws -> String {
+    Data(SHA256.hash(data: try JSONSerialization.data(withJSONObject: [id]))).base64EncodedString()
+  }
+  private func ask(id: Any, tool: String, details: JSON?, reply: @escaping (Bool) throws -> Void)
+    throws
+  {
+    guard let permissions else {
+      try reply(false)
+      return
+    }
+    let key = try permissionKey(id)
+    var preview: String?
+    if writeAccess, c.kind == .chat, let details {
+      let bytes = try JSONSerialization.data(
+        withJSONObject: details, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+      if bytes.count <= 16_384 {
+        let text = String(decoding: bytes, as: UTF8.self)
+        if !text.unicodeScalars.contains(where: {
+          (0x7f...0x9f).contains($0.value) || (0x202a...0x202e).contains($0.value)
+            || (0x2066...0x2069).contains($0.value)
+        }) {
+          preview = text
+        }
+      }
+    }
+    try permissions.request(key: key, tool: tool, detail: preview, reply: reply)
+  }
   private func rejectRequest(_ obj: JSON, _ pipe: Transport) throws {
     if obj["method"] != nil, let id = obj["id"] {
       try pipe.send(["id": id, "error": ["code": -32601, "message": "Host operation unavailable"]])
     }
   }
-  private func claude() throws -> String {
+  private func claude(_ sessionState: RuntimeSession) throws -> String {
     var args = Agent.claude.arguments(writeAccess: writeAccess)
     if let resume { args += ["--resume", resume] }
     if let model = c.model { args += ["--model", model] }
-    let pipe = try Transport(
-      agent: .claude, executable: executable, arguments: args, cwd: directory, snapshot: snapshot)
-    defer { pipe.close() }
-    try pipe.send([
-      "type": "control_request", "request_id": "init", "request": ["subtype": "initialize"],
-    ])
-    var submitted = false
-    var session = ""
+    let pipe =
+      try sessionState.pipe
+      ?? Transport(
+        agent: .claude, executable: executable, arguments: args, cwd: directory, snapshot: snapshot)
+    sessionState.pipe = pipe
+    let messageID = UUID().uuidString
+    func submit() throws {
+      try pipe.send([
+        "type": "user", "uuid": messageID, "parent_tool_use_id": NSNull(),
+        "message": ["role": "user", "content": prompt],
+      ])
+    }
+    var submitted = sessionState.nativeID != nil
+    if submitted {
+      try submit()
+    } else {
+      try pipe.send([
+        "type": "control_request", "request_id": "init", "request": ["subtype": "initialize"],
+      ])
+    }
+    try publish(.runtime("\(submitted ? "reused":"opened") pid=\(pipe.pid)"))
+    var session = sessionState.nativeID ?? ""
     var streamedBlocks = [Int: String]()
     var hasText = false
     while true {
@@ -203,17 +313,47 @@ struct AgentCall {
       switch obj["type"] as? String {
       case "control_response":
         let r = obj["response"] as? JSON
-        if r?["request_id"] as? String == "init" {
+        if !submitted, r?["request_id"] as? String == "init" {
           guard r?["subtype"] as? String == "success" else {
             throw LoomError("Claude initialization failed")
           }
           submitted = true
-          try pipe.send([
-            "type": "user", "parent_tool_use_id": NSNull(),
-            "message": ["role": "user", "content": prompt],
-          ])
+          try submit()
+        }
+      case "control_cancel_request":
+        if let id = obj["request_id"] as? String {
+          try permissions?.withdraw(key: permissionKey(id))
         }
       case "control_request":
+        if let id = obj["request_id"] as? String, let req = obj["request"] as? JSON,
+          req["subtype"] as? String == "can_use_tool"
+        {
+          let tool = req["tool_name"] as? String ?? "unknown"
+          let input = req["input"] as? JSON
+          let scoped =
+            submitted
+            && (obj["session_id"] as? String == nil || sessionState.nativeID == nil
+              || obj["session_id"] as? String == sessionState.nativeID)
+          let target =
+            tool == "Bash" ? input?["command"] as? String : input?["file_path"] as? String
+          let details: JSON? =
+            scoped && target?.isEmpty == false && ["Write", "Edit", "Bash"].contains(tool)
+            ? ["cwd": directory.path, "input": input ?? [:]] : nil
+          try ask(
+            id: id, tool: ["Edit", "Write", "Bash"].contains(tool) ? tool : "unsupported tool",
+            details: details
+          ) { allow in
+            let response: JSON =
+              allow
+              ? ["behavior": "allow", "updatedInput": input ?? [:]]
+              : ["behavior": "deny", "message": "Host denied this operation"]
+            try pipe.send([
+              "type": "control_response",
+              "response": ["subtype": "success", "request_id": id, "response": response],
+            ])
+          }
+          continue
+        }
         try pipe.send([
           "type": "control_response",
           "response": [
@@ -289,12 +429,14 @@ extension Agent {
         "--disable", "apps", "--disable", "multi_agent", "--disable", "multi_agent_v2",
       ]
     case .claude:
-      let tools = writeAccess ? "Read,Glob,Grep,Edit,Write" : "Read,Glob,Grep"
+      let tools = writeAccess ? "Read,Glob,Grep,Edit,Write,Bash" : "Read,Glob,Grep"
       return [
         "-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
         "--include-partial-messages", "--restricted", "--safe-mode", "--strict-mcp-config",
-        "--tools", tools, "--allowedTools", tools, "--permission-mode", "dontAsk",
-      ]
+        "--tools", tools, "--allowedTools", "Read,Glob,Grep", "--permission-mode",
+        writeAccess ? "manual" : "dontAsk",
+        "--permission-prompts", writeAccess ? "host" : "none",
+      ] + (writeAccess ? ["--permission-prompt-tool", "stdio"] : [])
     }
   }
   /// Verify executable discovery and the actual protocol handshake without sending a model prompt.

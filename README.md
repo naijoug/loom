@@ -52,6 +52,12 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 
 桌面与 CLI 可交替使用同一个会话，同时写入会返回 busy。Ctrl-C 停止前台运行。进程退出或通信中断时保留已写入的回答；下一次发送可以回放有预算的历史。以相同的 `--request-id` 重试 `research new` 时，CLI 复用研究 ID 和首轮执行，同时检查项目、Agent、模型和问题是否一致。用 `--timeout-seconds` 设定时间上限。运行状态的退出码为成功 0、执行失败 1、用法错误 2、Agent 断连或运行已中断 3、超时 124、用户停止 130。
 
+### 会话复用与审批
+
+同一个桌面进程中的 Codex、Claude Code 会复用兼容的运行进程。空闲五分钟后回收；切换权限、程序、工作目录或模型来源时重新建立运行时。另一宿主推进过会话时，当前宿主重新打开数据库中的最新上下文。独立启动的 CLI 仍可使用持久化历史续聊。OpenCode 每回合使用独立进程。可从 `loom chat logs ID` 查看运行进程的 opened / reused 记录，`agent doctor --json` 提供各适配器的 sessionLifecycle 和 toolApproval 能力。
+
+可写 Chat 需要先授权回合。Codex 或 Claude 随后向 Loom 请求审批时，桌面会显示命令或编辑参数、目标和本轮允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --allow-write --question TEXT` 可回答 y 或 n；JSON 模式、重定向输入、只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 保留回合授权与自身受限工具集。审批记录保存决策、投递阶段及请求标识，正文和完整工具参数只在当前宿主展示。投递结果未知时不会自动重复授权。
+
 ## Research
 
 ```sh
@@ -76,3 +82,5 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 [实施方案与验收记录](docs/plans/2026-12-02/04:58-swift-native-chat-research.md)
 
 P0 的三种 CLI 启动场景可用 `python3 scripts/p0-matrix.py <loom>` 复跑；Launch Services 桌面场景使用 `python3 scripts/p0-desktop-matrix.py <loom> <Loom.app>`。两项都会请求真实模型。两回环服务的认证隔离测试为 `python3 scripts/p0-provider-check.py <loom>`。详见[运行时阶段记录](docs/plans/2026-12-02/18:39-swift-agent-runtime.md)。
+
+P1 离线验收使用 `python3 scripts/p1-acceptance.py "$(swift build --show-bin-path)/loom"`。添加 `--live codex` 或 `--live claude` 会运行同宿主三轮真实模型问答及前台审批，消耗模型额度。测试只允许预先核对的临时项目操作。
