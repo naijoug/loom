@@ -11,7 +11,37 @@ public struct Project: Codable, Identifiable {
   public let id, path: String
   public var name: String { URL(fileURLWithPath: path).lastPathComponent }
 }
-public enum Agent: String, CaseIterable, Codable, Sendable { case codex, claude, opencode }
+public enum Agent: RawRepresentable, Codable, Hashable, Sendable {
+  case codex, claude, opencode
+  case acp(String)
+  @available(*, deprecated, renamed: "builtIns")
+  public static var allCases: [Agent] { builtIns }
+  public static let builtIns: [Agent] = [.codex, .claude, .opencode]
+  public init?(rawValue: String) {
+    switch rawValue {
+    case "codex": self = .codex
+    case "claude": self = .claude
+    case "opencode": self = .opencode
+    default:
+      guard
+        rawValue.range(of: #"^acp\.[a-z0-9][a-z0-9-]{0,47}\z"#, options: .regularExpression) != nil
+      else { return nil }
+      self = .acp(String(rawValue.dropFirst(4)))
+    }
+  }
+  public var rawValue: String {
+    switch self {
+    case .codex: return "codex"
+    case .claude: return "claude"
+    case .opencode: return "opencode"
+    case .acp(let key): return "acp." + key
+    }
+  }
+  public var isCustomACP: Bool {
+    if case .acp = self { return true }
+    return false
+  }
+}
 public enum Kind: String, Codable, CaseIterable { case chat, research }
 public struct Conversation: Codable, Identifiable {
   public let id, title: String
@@ -35,12 +65,12 @@ public struct RunEvent: Codable {
 }
 final class Lease {
   let descriptor: Int32
-  init(_ url: URL) throws {
+  init(_ url: URL, busy: String = "This conversation already has an active run") throws {
     descriptor = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
     guard descriptor >= 0 else { throw LoomError("Cannot open run lock") }
     guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
       close(descriptor)
-      throw LoomError("This conversation already has an active run")
+      throw LoomError(busy)
     }
   }
   deinit { close(descriptor) }
@@ -56,7 +86,12 @@ public final class Store {
   public let root: URL
   private let db: OpaquePointer
   private let mutex = NSRecursiveLock()
-  public init(root custom: URL? = nil) throws {
+  let recordsRunJournal: Bool
+  public convenience init(root: URL? = nil) throws {
+    try self.init(root: root, databaseName: "loom.sqlite")
+  }
+  init(root custom: URL?, databaseName: String) throws {
+    recordsRunJournal = databaseName == "runtime.sqlite"
     let fm = FileManager.default
     let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let env = ProcessInfo.processInfo.environment["LOOM_DATA_DIR"]
@@ -70,7 +105,7 @@ public final class Store {
     var handle: OpaquePointer?
     guard
       sqlite3_open_v2(
-        root.appendingPathComponent("loom.sqlite").path, &handle,
+        root.appendingPathComponent(databaseName).path, &handle,
         SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
       let handle
     else {
@@ -79,6 +114,12 @@ public final class Store {
     }
     db = handle
     sqlite3_busy_timeout(db, 5000)
+    if recordsRunJournal {
+      let version = try rows("PRAGMA user_version").first?[0]
+      guard version == "0" || version == "2" else {
+        throw LoomError("Update Loom to open this runtime profile.")
+      }
+    }
     // Concurrent first launches can receive SQLITE_BUSY immediately while another
     // connection switches the database into WAL mode, despite the busy timeout.
     let journalDeadline = ProcessInfo.processInfo.systemUptime + 5
@@ -117,12 +158,18 @@ public final class Store {
     try rows(
       "CREATE TABLE IF NOT EXISTS local_agents(agent TEXT PRIMARY KEY, enabled INTEGER NOT NULL, path TEXT, model TEXT)"
     )
+    try rows(
+      "CREATE TABLE IF NOT EXISTS acp_agents(id TEXT PRIMARY KEY, launcher TEXT NOT NULL, arguments TEXT NOT NULL, capabilities TEXT NOT NULL)"
+    )
+    try rows(
+      "CREATE TABLE IF NOT EXISTS agent_backends(agent TEXT PRIMARY KEY, backend TEXT NOT NULL)")
     try migrateResearchRequests()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
       firstLine TEXT NOT NULL,lastLine TEXT NOT NULL,digest TEXT, PRIMARY KEY(turn,path,firstLine,lastLine))
       """)
+    if recordsRunJournal { try installRuntimeJournal() }
   }
   private func migrateResearchRequests() throws {
     func needsMigration() throws -> Bool {
@@ -202,6 +249,7 @@ public final class Store {
   @discardableResult func transaction<T>(_ body: () throws -> T) throws -> T {
     mutex.lock()
     defer { mutex.unlock() }
+    if sqlite3_get_autocommit(db) == 0 { return try body() }
     try rows("BEGIN IMMEDIATE")
     do {
       let result = try body()
@@ -235,6 +283,9 @@ public final class Store {
     _ kind: Kind, project: String?, agent: Agent, model: String? = nil, title: String? = nil
   ) throws -> Conversation {
     let settings = try agentSettings(agent)
+    if kind == .research && agent.isCustomACP {
+      throw LoomError("此 ACP 启动器尚未验证只读能力，请选择支持 Research 的 Agent。")
+    }
     guard settings.enabled else {
       throw LoomError("\(agent.name) is disabled. Enable it in Agent Settings.")
     }
@@ -299,6 +350,14 @@ public final class Store {
   }
   func recover(_ id: String) throws {
     try transaction {
+      if recordsRunJournal {
+        try rows(
+          """
+          INSERT INTO events SELECT a.turn,'approval',a.id||' · '||a.tool||' · expired'
+          FROM approvals a JOIN turns t ON t.id=a.turn
+          WHERE t.conversation=? AND t.status='running' AND a.delivery IN ('requested','decided')
+          """, [id])
+      }
       try rows(
         """
         UPDATE approvals SET delivery='expired' WHERE delivery IN ('requested','decided') AND turn IN
@@ -326,9 +385,13 @@ public final class Store {
     {
       _ = try recoverIfAbandoned(c)
     }
-    return try rows(
-      "SELECT id,request,question,answer,status,detail FROM turns WHERE conversation=? ORDER BY rowid",
-      [id]
+    return try turnSlice(id, offset: 0, limit: -1)
+  }
+
+  func turnSlice(_ id: String, offset: Int, limit: Int) throws -> [Turn] {
+    try rows(
+      "SELECT id,request,question,answer,status,detail FROM turns WHERE conversation=? ORDER BY rowid LIMIT ? OFFSET ?",
+      [id, String(limit), String(offset)]
     ).map { r in
       let tools = try rows(
         "SELECT value FROM events WHERE turn=? AND type IN ('toolStarted','toolFinished') ORDER BY rowid",

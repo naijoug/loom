@@ -22,14 +22,20 @@ key = run("project","add",str(project))
 cases = []
 # A new empty research is a supported Core entity; seed the same state that the
 # desktop's new form creates so that every agent/model gets the same UI flow.
-import sqlite3
-db = sqlite3.connect(root/"data/loom.sqlite")
+import socket
+endpoint = json.loads(run("runtime","info"))["socket"]
+def research_session(params):
+    with socket.socket(socket.AF_UNIX) as sock, sock.makefile("rb") as reader:
+        sock.connect(endpoint)
+        for method, fields in [("hello", {"major":"1","frameLimit":str(16 << 20)}), ("conversation.new",params)]:
+            sock.sendall(json.dumps(dict(jsonrpc="2.0",id=1,method=method,params=fields)).encode()+b"\n")
+            result = json.loads(reader.readline())["result"]
+        return result["id"]
 for agent in agents:
     model = {"codex":"gpt-6.2-sol","opencode":"opencode/deepseek-v4.1-flash-free"}.get(agent)
     c = run("chat","new","--agent",agent,"--project",key,*(["--model",model] if model else []))
-    r = str(uuid.uuid4())
-    with db:
-        db.execute("INSERT INTO conversations(id,kind,title,project,agent,model) VALUES(?,?,?,?,?,?)",(r,"research",agent+" QA",key,agent,model))
+    r = research_session(dict(kind="research", project=key, agent=agent, request=str(uuid.uuid4()),
+                              **({"model":model} if model else {})))
     cases.append(dict(agent=agent,chat=c,research=r))
 ids = json.dumps(cases)
 env.update(TEST_RUNNER_LOOM_P0_MATRIX_IDS=ids,TEST_RUNNER_LOOM_P0_MATRIX_APP=str(app))

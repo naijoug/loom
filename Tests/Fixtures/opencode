@@ -5,6 +5,9 @@ import os
 import sys
 
 args = sys.argv[1:]
+if args == ["acp"]:
+    peer=os.path.join(os.path.dirname(__file__), "acp-peer")
+    os.execv(peer,[peer])
 assert "--standalone" in args
 config = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
 rules = config["agents"]["loom-local"]["permissions"]

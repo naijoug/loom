@@ -1,13 +1,13 @@
 # Loom
 
-Loom 是一个 macOS 原生 Agent 工作台。SwiftUI 桌面与 `loom` 命令行使用同一个 Swift 核心和本地 SQLite 资料库。Chat 按项目保存对话，支持流式输出、工具活动、停止和跨入口续聊。Research 只读运行，保存各轮报告，校验源码引用并支持查看对应行。
+Loom 是一个 macOS 原生 Agent 工作台。SwiftUI 桌面与 `loom` 命令行通过本机 Unix socket 连接 Swift 后台服务 `loomd`。后台服务运行 Agent 并写入 SQLite。Chat 按项目保存对话，支持流式输出、工具活动、停止和跨入口续聊。Research 只读运行，保存各轮报告，校验源码引用并支持查看对应行。
 
 ## 构建和打开
 
-需要 macOS、Xcode，以及至少一个已经配置模型来源的本机 Codex、Claude Code 或 OpenCode。部署目标为 macOS 14，实测平台见实施记录。仓库已包含 Xcode 工程。修改 `project.yml` 时才需用 XcodeGen 重新生成。
+需要 macOS、Xcode，以及至少一个已经配置模型来源的本机 Agent。内置适配器支持 Codex、Claude Code 和 OpenCode，也可注册 ACP v1 程序。部署目标为 macOS 14，实测平台见实施记录。仓库已包含 Xcode 工程。修改 `project.yml` 时才需用 XcodeGen 重新生成。
 
 ```sh
-swift build --product loom
+swift build
 scripts/debug.sh stop
 scripts/debug.sh desktop
 # 结束本次预览
@@ -24,7 +24,7 @@ scripts/debug.sh stop
 
 Chat 与 Research 只列出已启用且找到可执行文件的 Agent。停用后可以继续阅读历史，重新启用后可发送。桌面与终端共享设置；排查启动问题时可用 `loom agent list` 查看实际解析结果。
 
-OpenCode 使用 2.x 独立服务和本机已有的模型来源。本机模型清单可在设置中搜索，模型 ID 采用 `provider/model`。CLI 检测通过代表可执行文件及调用协议正常，实际模型访问权限以使用的账户和模型为准。Research 每回合检查 OpenCode 的有效权限，仅开放读取和搜索。Chat 允许编辑须逐回合授权。
+OpenCode 默认使用 ACP v1、2.x 独立服务和本机已有的模型来源。本机模型清单可在设置中搜索，模型 ID 采用 `provider/model`。CLI 检测通过代表可执行文件及调用协议正常，实际模型访问权限以使用的账户和模型为准。Research 每回合检查 OpenCode 的有效权限，仅开放读取和搜索。Chat 允许编辑须逐回合授权。
 
 Loom 先显示已找到的程序，再后台读取当前 macOS 账户的登录 shell 环境。点「重新检测」可补查仅在交互配置中加载的工具。默认启动会隔离宿主终端临时注入的账号和网关；shell 超时或输出无效时，设置页会提示已使用备用环境。需要有意使用当前终端导出的 provider 时，单次 CLI 命令可加 `--terminal-env`。
 
@@ -35,6 +35,23 @@ loom agent doctor claude --json
 loom agent doctor claude --test-model --json
 loom agent doctor claude --terminal-env --test-model --json
 ```
+
+### 添加 ACP Agent
+
+在「Agent 设置 → 添加 ACP Agent…」选择本机已发现的程序，点「测试并添加」。已有 Copilot、Kimi 或 Vibe 等已知启动器时，Loom 会补好启动参数。自定义程序使用命令名及每行一个参数。注册只运行握手；模型是否能响应取决于该程序自己的登录或 provider 配置。默认模型菜单按需查询已公布的模型。
+
+```sh
+loom acp discover
+loom acp register copilot
+loom agent doctor acp.copilot --json
+loom agent models acp.copilot --json
+# 自定义 ACP 启动器
+loom acp register my-agent --command my-agent --arguments '["acp","--stdio"]'
+```
+
+通用 ACP 启动器可在 Chat 中选择。发送前须明确允许它使用自身的本机工具权限，CLI 对应 `--allow-write`。Loom 只转发 Agent 主动发起的一次性审批。尚未验证只读能力的启动器不会出现在 Research 的可选列表。
+
+OpenCode 已验证只读 Research，并支持新旧协议切换。在设置页 OpenCode 的「执行协议」菜单选择，或运行 `loom agent backend opencode run`。运行 `loom agent backend opencode acp` 恢复默认。已有会话仍可打开。若仍连接着 P3 及更早的后台服务，请先结束活动任务，再退出旧服务并打开新版。
 
 ## Chat
 
@@ -50,13 +67,49 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 "$LOOM_BIN" chat logs "$chat_id"
 ```
 
-桌面与 CLI 可交替使用同一个会话，同时写入会返回 busy。Ctrl-C 停止前台运行。进程退出或通信中断时保留已写入的回答；下一次发送可以回放有预算的历史。以相同的 `--request-id` 重试 `research new` 时，CLI 复用研究 ID 和首轮执行，同时检查项目、Agent、模型和问题是否一致。用 `--timeout-seconds` 设定时间上限。运行状态的退出码为成功 0、执行失败 1、用法错误 2、Agent 断连或运行已中断 3、超时 124、用户停止 130。
+桌面与 CLI 可交替使用同一个会话，同时写入会返回 busy。Ctrl-C 停止当前 CLI 发起的回合。退出窗口或关闭 CLI 后，daemon 继续执行。Agent 断线或 daemon 强退后，Loom 保留已提交的正文，恢复时标为 interrupted。以相同的 `--request-id` 重试 `research new` 时，CLI 复用研究 ID 和首轮执行，同时检查项目、Agent、模型和问题是否一致。用 `--timeout-seconds` 设定时间上限。运行状态的退出码为成功 0、执行失败 1、用法错误 2、Agent 断连或运行已中断 3、超时 124、用户停止 130。
 
 ### 会话复用与审批
 
-同一个桌面进程中的 Codex、Claude Code 会复用兼容的运行进程。空闲五分钟后回收；切换权限、程序、工作目录或模型来源时重新建立运行时。另一宿主推进过会话时，当前宿主重新打开数据库中的最新上下文。独立启动的 CLI 仍可使用持久化历史续聊。OpenCode 每回合使用独立进程。可从 `loom chat logs ID` 查看运行进程的 opened / reused 记录，`agent doctor --json` 提供各适配器的 sessionLifecycle 和 toolApproval 能力。
+同一资料目录下，桌面与 CLI 共享 daemon 中的 Codex 和 Claude Code 会话。相同配置可复用执行进程，空闲五分钟后回收。切换权限、程序、工作目录或模型来源时，Loom 会重新建立执行进程。OpenCode 每回合使用独立进程。通用 ACP 程序也可在兼容回合间复用。可从 `loom chat logs ID` 查看运行进程的 opened / reused 记录，`agent doctor --json` 提供各适配器的 sessionLifecycle 和 toolApproval 能力。
 
-可写 Chat 需要先授权回合。Codex 或 Claude 随后向 Loom 请求审批时，桌面会显示命令或编辑参数、目标和本轮允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --allow-write --question TEXT` 可回答 y 或 n；JSON 模式、重定向输入、只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 保留回合授权与自身受限工具集。审批记录保存决策、投递阶段及请求标识，正文和完整工具参数只在当前宿主展示。投递结果未知时不会自动重复授权。
+可写 Chat 需要先授权回合。Codex 或 Claude 随后向 Loom 请求审批时，桌面会显示命令或编辑参数、目标和本轮允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --allow-write --question TEXT` 可回答 y 或 n；JSON 或重定向输入时，可由打开的桌面窗口审批。加 `--wait-for-approval` 可显式等待另一条 CLI 作答。没有审批客户端且未要求等待时会直接拒绝。只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 的 ACP 路径会请求单次编辑审批；切回 run 后使用逐回合授权和受限工具清单。审批记录保存决策、投递阶段及请求标识，待审批的完整参数可在同一资料目录的窗口或 CLI 查看。投递结果未知时不会自动重复授权。
+
+### 后台接续与回退
+
+用 `loom chat show ID --json` 或 `loom research show ID --json` 获取回合 ID。以下命令可在另一个终端执行。
+
+```sh
+loom run watch RUN_ID --json
+loom run watch RUN_ID --after-seq 12 --json
+loom permit list
+loom permit allow APPROVAL_ID
+loom permit deny APPROVAL_ID
+loom run stop RUN_ID
+```
+
+`watch` 每条消息含序号，重新连接时传入最后已处理的序号。终止 watch 只会断开观察。审批 ID 指向一次具体操作，首个有效答复生效。设置里停用 Agent 后，进行中的回合可继续，也可用 Stop 结束。
+
+默认资料根目录是 `~/Library/Application Support/Loom Native/`。首次使用 P2 前，请退出旧版 App 和 CLI。后台服务从旧 `loom.sqlite` 在线备份已提交的数据，核对完整性与记录数后启用 `runtime-v2/runtime.sqlite`。显式设置 `LOOM_DATA_DIR` 时同样在该根目录下隔离两版资料。旧版仍可打开原库；切换后两边的新增记录分别保留。需要导出新记录时，使用新 CLI 的 `chat show`、`research show`、`research sources` 加 `--json`。
+
+安装在 Applications 的 App 使用随包 LaunchAgent；系统提示需要批准时，在「系统设置 → 通用 → 登录项与扩展」允许 Loom，再打开窗口。开发构建和独立 CLI 可启动同目录的 `loomd`，也可先在终端执行 `loomd --profile DIRECTORY`，再用相同的 `LOOM_DATA_DIR` 连接。`loom runtime info` 显示已连接的进程、资料目录及 socket。
+
+## 原生终端
+
+从主窗口侧栏打开「终端」，选择已启用的 Agent 和工作目录，点「新建终端」进入该程序的交互界面。点「登录」直接运行该 Agent 的登录命令。终端里的工具权限和登录提示由对应的 CLI 处理。Chat 和 Research 沿用各自的结构化执行与权限设置。
+
+关闭窗口或点「断开」后，程序继续在 `loomd` 中运行。重新打开窗口，选择原终端即可继续输入。点「结束进程」会终止该终端。一次只有一个窗口持有输入控制。可从命令行启动终端，再从窗口接入。
+
+```sh
+loom terminal new --agent codex --project PROJECT_ID
+loom terminal new --agent opencode --login
+loom terminal list --json
+loom terminal stop TERMINAL_ID
+```
+
+支持 OSC 7501 的程序可以主动报告工作、空闲或等待状态。Claude Code 的三个可选状态通知默认关闭，可在终端窗口菜单或使用 `loom hook install claude` 启用，在下一个 Claude 交互终端生效。`loom hook uninstall claude` 撤销该 profile 的状态钩子。配置通过启动参数传给子进程，用户的 Claude 设置文件保持原样。
+
+每个终端保留有限的内存回放。超出窗口时恢复当前可见文字和光标，较早滚屏和历史图片无法从快照恢复。重启后台服务会结束原终端。首次测试 P3 若提示后台版本过旧，请等现有任务结束，再退出旧版 Loom 与对应的 `loomd` 后打开新版。
 
 ## Research
 
@@ -84,3 +137,9 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 P0 的三种 CLI 启动场景可用 `python3 scripts/p0-matrix.py <loom>` 复跑；Launch Services 桌面场景使用 `python3 scripts/p0-desktop-matrix.py <loom> <Loom.app>`。两项都会请求真实模型。两回环服务的认证隔离测试为 `python3 scripts/p0-provider-check.py <loom>`。详见[运行时阶段记录](docs/plans/2026-12-02/18:39-swift-agent-runtime.md)。
 
 P1 离线验收使用 `python3 scripts/p1-acceptance.py "$(swift build --show-bin-path)/loom"`。添加 `--live codex` 或 `--live claude` 会运行同宿主三轮真实模型问答及前台审批，消耗模型额度。测试只允许预先核对的临时项目操作。
+
+P2 离线故障与接续验收使用 `python3 scripts/p2-acceptance.py "$(swift build --show-bin-path)/loom"`。加 `--ui` 可验证退出实际窗口后通过 CLI 审批，再打开窗口阅读同一回合。
+
+P3 终端验收使用 `python3 scripts/p3-acceptance.py "$(swift build --show-bin-path)/loom"`。可选 `--login` 在隔离配置中打开真实 Agent 界面。
+
+P4 离线协议验收使用 `python3 scripts/p4-acceptance.py "$(swift build --show-bin-path)/loom"`。加 `--live` 会调用真实 OpenCode 和 Copilot 模型，分别验证 OpenCode 两套后端和通用 ACP Chat。

@@ -1,8 +1,8 @@
 # Loom 原生 Agent 运行时：常驻守护进程、用户环境与双运行时
 
-2026-12-02 修订。P0 已推送；P1 已在工作树实现。实测记录见第 9、10 节。P2–P4 为待实施计划。基线为 `orca/swiftui-native-rewrite-chat` 分支的 `6b51757` **加当前工作树改动**。此前的 Chat、Research、Agent 自动检测与设置页已进入试用。[前序实施及验收记录](04:58-swift-native-chat-research.md) · [三项目源码调研](../../research/local-agent-discovery.md)
+2026-12-03 修订。P0、P1 已推送，P2–P4 已在本地实施。阶段验收见第 9–13 节。基线为 `orca/swiftui-native-rewrite-chat` 分支的 `6b51757` **加当前工作树改动**。此前的 Chat、Research、Agent 自动检测与设置页已进入试用。[前序实施及验收记录](04:58-swift-native-chat-research.md) · [三项目源码调研](../../research/local-agent-discovery.md)
 
-**本轮交付 P0。** 同一台 Mac 上，用户从 Finder、普通终端或另一个 Agent 的终端打开 Loom，都应当能选中自己已经装好、登录并启用的 Agent，直接发送第一个问题。设置页保留名称、状态和即时生效的开关。后台接续、交互审批、终端和通用协议分别验收，均不阻塞这次环境修复。
+**P0 的交付目标。** 同一台 Mac 上，用户从 Finder、普通终端或另一个 Agent 的终端打开 Loom，都应当能选中自己已经装好、登录并启用的 Agent，直接发送第一个问题。设置页保留名称、状态和即时生效的开关。后台接续、交互审批、终端和通用协议分别验收，均不阻塞这次环境修复。
 
 ## 1. 基线与证据
 
@@ -121,3 +121,53 @@ P0 基线提交为 `affecf7`。P1 的所有者是当前宿主内的 Store。Code
 | 状态与资源 | 并发相反答复只有一次成功；同答复幂等；审批到期、撤回、旧 attempt、管道发送出错及孤主恢复有测试。stdout 背压时 stderr 仍可排空。单测加 [P1 验收脚本](../../../scripts/p1-acceptance.py) 可复跑。 |
 
 本阶段只允许发起该运行的 App 或前台 CLI 作答。跨客户端 `loom permit`、常驻 daemon 和关闭 App 后接管活动回合仍按 P2 实施。
+
+## 11. P2 实施与验收
+
+P1 基线为 `14a6faa`。SwiftPM 和 Xcode 都生成 `loomd`。App 与 CLI 的项目、设置、诊断、会话、报告和引用操作都经本地协议。每个资料目录的实例锁保护启动和导入，socket 为 0600，双方核对有效 UID。握手协商主版本和帧大小后才允许访问方法。开发时可前台启动；安装版使用随包 LaunchAgent。见 [daemon](../../../Sources/LoomCore/DaemonHost.swift)、[连接与注册](../../../Sources/LoomCore/DaemonWire.swift) 和 [profile 切换](../../../Sources/LoomCore/DaemonProfile.swift)。
+
+**第 5 节订阅设计的实施取舍。** `run.subscribe` 使用有游标的有界长轮询。服务在同一条件锁下读取已提交页或等待变更，每次最多返回 64 条；慢读者的 socket 写入在锁外进行。客户端提交游标前按 seq 校验，断线后从最后已处理的序号补读。持久日志保留新增回合的完整事件，导入历史从 seq 1 的快照开始。变更请求使用独立 request ID，在同一事务中保存回执和资源。一次重试创建新的 run ID，停止绑定具体 run。实现见 [客户端](../../../Sources/LoomCore/DaemonClient.swift)、[事件日志](../../../Sources/LoomCore/RunJournal.swift) 和 [窗口](../../../App/Workspace.swift)。
+
+| 场景 | 实测结果 |
+|---|---|
+| 冷启动与协议 | 八个独立 CLI 同时冷启动得到同一 PID。第二个资料目录使用另一实例。未握手的写入及不兼容主版本均被拒绝。 |
+| 窗口、CLI 与审批 | 实际 SwiftUI 窗口发送可写 Chat，出现审批后退出。独立 CLI 对同一 run 允许一次、接收 `approved` 和终态，重开窗口读回答案。另一组用例验证相反审批只有一次成功；停用 Agent 阻止新回合，旧回合仍可完成。 |
+| 故障注入 | SQLite 在回合创建事务中报错时，回合、事件和回执一起回滚。写完正文、广播前强退后，重连读到原正文和唯一一次 interrupted。丢失创建回执再发只创建一个资源；审批写入 agent 管道并记录 delivered 后强退，恢复后没有再次投递。 |
+| 资料迁移与回退 | 用 P1 原提交重新构建旧 CLI，分别以隔离的默认 Application Support 路径及显式资料目录演练。P2 能读取旧报告、引用和创建请求键，追问后旧 CLI 仍读到原报告。另测未释放的旧租约阻止切换、已提交 WAL 纳入备份、新旧两侧可分别新增记录。 |
+| 真实 Agent | Apple Silicon / macOS 27.2.1 上，Codex、Claude Code、OpenCode 分别完成三轮 Chat、取消后再次发送、项目 Research、源码引用及追问；测试项目未出现要求尝试写入的文件。Codex 使用 `gpt-6.2-sol`，Claude 使用本机默认模型，OpenCode 使用 `opencode/deepseek-v4.1-flash-free`。 |
+| 打包与系统边界 | Xcode 的 Debug / Release 原生构建包含 `Contents/Library/LaunchServices/loomd` 和 `Contents/Library/LaunchAgents/com.naijoug.loom.loomd.plist`。Service Management 对 enabled、requiresApproval、notFound 和首次注册有状态测试。用户真实登录项授权、Developer ID 签名公证及 macOS 14 实机仍待验收。 |
+
+重跑用例见 [P2 故障及跨入口脚本](../../../scripts/p2-acceptance.py)、[迁移和注册测试](../../../Tests/LoomCoreTests/DaemonProfileTests.swift) 与 [原生窗口用例](../../../Tests/LoomUITests/WorkspaceTests.swift)。README 的构建命令、会话持有者、非交互审批和资料目录均已按 P2 更新。P1 的第 10 节保留为该提交的历史验收记录。
+
+## 12. P3 原生终端与验收
+
+2026-12-03，在 Apple Silicon、macOS 27.2.1 上验证了 P2 工作树之上的 P3。侧栏「终端」打开独立 SwiftUI 窗口，复用设置页已启用的 Agent。可以启动原生 TUI，或直接进入其登录命令。AppKit 视图负责键盘、中文输入法组合、尺寸变化及绘制。使用固定版本 SwiftTerm 1.10.1，当前构建路径可直接使用仓库原有 Xcode 工具链。见[终端窗口](../../../App/TerminalWindow.swift)和[组合输入实现](../../../App/NativeTerminalView.swift)。
+
+| 场景 | 行为和验证 |
+|---|---|
+| PTY 与接续 | daemon 持有主端，监督进程建立控制终端并管理前台进程组。实测关闭窗口再重开，仍能向原 PID 输入；显式结束和 daemon 强退均能回收测试进程。终端端点通过握手能力声明，旧 daemon 会返回升级提示。 |
+| 输出与输入 | 每个实例保留最近约 512 KiB 的输出，分块裁剪，多保留的部分最多 64 KiB。按字节偏移读取；越过缓存或尺寸边界时由后台模拟器生成当前可见文本屏幕。断开期间设备查询仍有应答。测试覆盖中文 UTF-8、AppKit 组合候选与提交、103×33 尺寸、旧窗口输入被拒绝、重复投递去重及结束前的最后一行。隐藏输入在 PTY 关回显时未出现在回放和资料库中。 |
+| 状态与钩子 | 根 OSC 7501 状态优先，缺少报告时显示未知。可按 profile 启用 Claude 的 UserPromptSubmit、PermissionRequest、Stop 三个状态通知，仅注入新交互终端的启动参数。卸载立即撤销活动终端的钩子标识。钩子通过短生命周期 helper 向原有 socket 上报，并校验终端 ID、运行 ID、随机标识。真实 Claude Code 的 print 模式连接本地 Messages 测试服务，触发 UserPromptSubmit 与 Stop，界面状态数据分别收到 working 和 done。fixture 另验证卸载、错误归属和等待状态不产生结构化审批。 |
+| 实际 Agent | Codex 0.172.0 与 Claude Code 2.1.333 在隔离配置目录打开真实 TUI，断开、接续、调整窗口并结束。Codex 交互模式使用 `--no-daemon`。OpenCode 2.4.3 使用独立服务进入真实登录提供商选择界面，键盘导航后退出。此项验证到登录界面交互，未提交个人凭据或完成第三方 OAuth。 |
+| 会话边界 | 同时保留至多 16 个终端。关闭窗口释放输入控制；意外失联的活动窗口会在心跳超时后释放。历史字节只保存在该 daemon 的内存中。SQLite 记录启动、断开时间与进程退出结果。重启 daemon 后，遗留活动记录标记为 interrupted。 |
+
+离线验收使用 `python3 scripts/p3-acceptance.py <loom>`，加 `--login` 使用本机已安装的 Agent 验证交互入口。AppKit 输入与两次打开窗口后的端到端输入测试纳入 Loom scheme。见[验收脚本](../../../scripts/p3-acceptance.py)、[窗口测试](../../../Tests/LoomUITests/TerminalTests.swift)与[PTY 实现](../../../Sources/LoomCore/TerminalSession.swift)。
+
+## 13. P4 ACP 注册、适配与验收
+
+2026-12-03，在 P3 工作树上接入 ACP v1 stdio。设置页会列出在本机发现的候选启动器；用户选择后才启动程序握手。自定义启动器支持命令名、独立参数及文件选择器。资料库按 `acp.<标识>` 保存启动器和协商能力，原来的三个 Agent ID 继续用于已有会话。发现、协议连通和真实模型响应分别验证。见[适配器](../../../Sources/LoomCore/ACP.swift)和[注册表](../../../Sources/LoomCore/ACPRegistry.swift)。
+
+- **会话。** Agent 支持时优先使用 `session/resume`，其次采用 `session/load` 并忽略协议回放的旧正文。其余情况根据本地历史重建上下文。通用 Agent 可复用兼容的活动进程。模型列表和选择读取会话实际公布的选项，指定的模型无法确认时，在提交 prompt 前报错。已发送 prompt 后断线保留中断状态。
+- **权限。** 客户端没有向 ACP 程序开放宿主文件写入或终端命令接口。可审阅的单次请求接入现有审批面板和 CLI。未知、过期、仅含永久选项或缺少操作细节的请求会被拒绝或取消。通用 ACP 程序也可能自带本机工具，因此目前只在用户明确授权的 Chat 回合启用。Research 继续使用有工具约束的适配器。
+- **OpenCode 切换。** 2.4.3 的 `acp` 子命令自行启动独立服务，显式追加 `--standalone` 会报参数错误。每回合先通过 `debug agents --standalone` 校验相同配置下的有效权限，再通过 ACP 的模式选项确认 `loom-local`。只读回合允许 read/glob/grep，可写回合的 edit 使用 ask。当前默认 ACP；切回 run 的入口在设置页 OpenCode 菜单和 `loom agent backend opencode run`。切换时保留 Loom 历史并重新建立原生上下文。[OpenCode 命令源码](https://github.com/anomalyco/opencode/blob/v2.4.3/packages/cli-rs/crates/cli/src/commands/acp.rs)
+
+| 验收 | 结果 |
+|---|---|
+| 真实 OpenCode 2.4.3 | 同一测试脚本、模型 `opencode/deepseek-v4.1-flash-free` 和隔离项目，run、ACP 两条路径均通过 37 → 38 → 39、取消后再发、Research 报告、引用定位和追问。只读项目没有写入标记。ACP 的真实编辑请求分别拒绝和允许后，临时文件分别保留 old 和变为 new。此版本在拒绝后可把回合结束为 cancelled。 |
+| 第二个真实 ACP Agent | 本机 GitHub Copilot 1.0.117 以 `copilot --acp --stdio` 注册，协议握手成功。真实 Chat 两轮返回 37、39，第二轮复用同一执行 PID。 |
+| 协议与权限反例 | 离线 peer 覆盖不兼容版本、注册 ID 冲突、分组模型选择、会话重载与回放隔离、缺少原生续聊能力、失效会话与认证失败的不同处理、跨会话审批、撤回、单次允许/拒绝、停止尾部文本、断线零重发，以及未确认只读配置时零 prompt。 |
+| 原生界面 | 自动发现候选、注册并启用、授权后发送 Chat、收到正文均由 XCTest 驱动。另有 CLI 路径覆盖 Research 的能力筛选、协议回退和资料重开。 |
+
+[离线及真实验收入口](../../../scripts/p4-acceptance.py) · [ACP 窗口用例](../../../Tests/LoomUITests/ACPTests.swift) · [协议初始化](https://agentclientprotocol.com/protocol/v1/initialization) · [会话配置选项](https://agentclientprotocol.com/protocol/v1/session-config-options)
+
+P0–P4 的开发阶段已实施。发行签名和公证、安装版系统登录项的真实用户批准、macOS 14 实机验证仍按第 11 节单列。

@@ -3,10 +3,14 @@ import Foundation
 import LoomSystem
 
 public func superviseIfRequested() {
+  terminalHookIfRequested()
   LaunchEnvironment.dumpIfRequested()
   let args = CommandLine.arguments
-  guard args.count >= 4, args[1] == "--loom-supervise", let parent = Int32(args[2]) else { return }
+  guard args.count >= 4, ["--loom-supervise", "--loom-pty-supervise"].contains(args[1]),
+    let parent = Int32(args[2])
+  else { return }
   let pointers = args.dropFirst(3).map { strdup($0) } + [nil]
+  if args[1] == "--loom-pty-supervise" { exit(loom_terminal_supervise(parent, pointers)) }
   exit(loom_supervise(parent, pointers))
 }
 
@@ -17,7 +21,7 @@ public final class Cancellation: @unchecked Sendable {
   public func cancel() { lock.withLock { requested = true } }
   var isCancelled: Bool { lock.withLock { requested } }
 }
-enum Stop: Error { case cancelled, timeout, disconnected }
+enum Stop: Error { case cancelled, agentCancelled, timeout, disconnected }
 typealias JSON = [String: Any]
 
 /// The worker thread exclusively owns the pipes. poll keeps cancellation responsive even when the CLI is silent.

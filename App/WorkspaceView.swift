@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WorkspaceView: View {
   @ObservedObject var workspace: Workspace
+  @Environment(\.openWindow) private var openWindow
   @State private var confirmWrite = false
   var body: some View {
     NavigationSplitView {
@@ -29,9 +30,17 @@ struct WorkspaceView: View {
       .safeAreaInset(edge: .bottom, spacing: 0) {
         VStack(spacing: 0) {
           Divider()
+          Button {
+            openWindow(id: "terminals")
+          } label: {
+            Label("终端", systemImage: "terminal").frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+          }.buttonStyle(.plain).padding(.horizontal, 14).padding(.top, 10).accessibilityIdentifier(
+            "open-terminals")
           SettingsLink {
             Label("Agent 设置…", systemImage: "gearshape").frame(
-              maxWidth: .infinity, alignment: .leading)
+              maxWidth: .infinity, alignment: .leading
+            ).contentShape(Rectangle())
           }
           .buttonStyle(.plain).padding(14).accessibilityIdentifier("agent-settings")
         }
@@ -73,9 +82,9 @@ struct WorkspaceView: View {
             } label: {
               Image(systemName: "folder.badge.plus")
             }.help("Open project")
-            if !workspace.availableAgents.isEmpty {
+            if !workspace.composers.isEmpty {
               Picker("Agent", selection: $workspace.agent) {
-                ForEach(workspace.availableAgents) { Text($0.agent.name).tag($0.agent) }
+                ForEach(workspace.composers) { Text($0.agent.name).tag($0.agent) }
               }.onChange(of: workspace.agent) { _, _ in workspace.model = "" }
               TextField(workspace.selectedAgent?.model ?? "Default model", text: $workspace.model)
                 .frame(maxWidth: 160)
@@ -86,7 +95,10 @@ struct WorkspaceView: View {
         if workspace.selectedAgent?.available != true {
           HStack {
             Label(
-              workspace.selected == nil ? "请先启用一个已安装的本机 Agent。" : "此会话的 Agent 已停用或找不到可执行文件。",
+              workspace.selected == nil
+                ? (workspace.kind == .research
+                  ? "请先启用支持只读 Research 的 Agent。" : "请先启用一个已安装的本机 Agent。")
+                : "此会话的 Agent 已停用或找不到可执行文件。",
               systemImage: "info.circle")
             Spacer()
             SettingsLink { Text("打开 Agent 设置") }
@@ -145,12 +157,18 @@ struct WorkspaceView: View {
             .font(.body).frame(minHeight: 50, maxHeight: 76).accessibilityLabel("Message")
           HStack {
             if workspace.kind == .chat {
-              Toggle("Allow project edits this turn", isOn: $workspace.writeAccess).toggleStyle(
+              Toggle(
+                workspace.selectedAgent?.agent.isCustomACP == true
+                  ? "使用此 ACP 程序的本机权限" : "Allow project edits this turn",
+                isOn: $workspace.writeAccess
+              ).toggleStyle(
                 .checkbox
               ).accessibilityIdentifier("turn-write")
               if workspace.writeAccess {
                 Text(
-                  workspace.selectedAgent?.agent.supportsToolApproval == true ? "按请求逐项审批" : "仅回合授权"
+                  workspace.selectedAgent?.agent.isCustomACP == true
+                    ? "审批由 Agent 发起"
+                    : workspace.selectedAgent?.toolApprovals == true ? "按请求逐项审批" : "仅回合授权"
                 )
                 .font(.caption).foregroundStyle(.secondary)
               }
@@ -158,7 +176,7 @@ struct WorkspaceView: View {
               Label("Read-only", systemImage: "lock").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if workspace.selected.map(workspace.active.contains) == true {
+            if workspace.turns.last?.status == "running" {
               Button("Stop") { workspace.stop() }
             } else {
               Button("Send") {
@@ -169,8 +187,9 @@ struct WorkspaceView: View {
                 workspace.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                   || (workspace.selected == nil && workspace.kind == .chat
                     && workspace.project == nil)
+                  || (workspace.selectedAgent?.agent.isCustomACP == true && !workspace.writeAccess)
                   || workspace.selectedAgent?.available != true
-                  || workspace.turns.last?.status == "running")
+                  || workspace.selected.map(workspace.active.contains) == true)
             }
           }
         }.padding(14)
@@ -179,7 +198,9 @@ struct WorkspaceView: View {
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in workspace.hydrateEnvironment() }
     .confirmationDialog(
-      "Allow this agent to edit the project for one turn?", isPresented: $confirmWrite
+      workspace.selectedAgent?.agent.isCustomACP == true
+        ? "此 ACP 程序使用自身的本机工具权限，允许它执行本回合？" : "Allow this agent to edit the project for one turn?",
+      isPresented: $confirmWrite
     ) {
       Button("Allow and send") {
         workspace.send()
@@ -201,7 +222,7 @@ struct WorkspaceView: View {
         HStack {
           Spacer()
           Button("停止回合") {
-            workspace.db?.interruptSession(request.conversation, runID: request.runID)
+            workspace.stop(request.runID)
           }
           Button("拒绝") { workspace.answer(request, allow: false) }.keyboardShortcut(.cancelAction)
             .accessibilityIdentifier("approval-deny")
@@ -230,6 +251,8 @@ struct WorkspaceView: View {
           } label: {
             Text(item.title.isEmpty ? "Untitled" : item.title)
               .lineLimit(2)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
               .foregroundStyle(item.id == workspace.selected ? Color.accentColor : .primary)
           }.buttonStyle(.plain).accessibilityIdentifier("conversation-" + item.id)
         }

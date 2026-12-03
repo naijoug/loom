@@ -69,12 +69,16 @@ final class ShellEnvironmentTests: XCTestCase {
   }
   func testTimeoutBoundAndDescendantCleanup() throws {
     let marker = root.appendingPathComponent("pid")
-    let shell = try script("bash", #"sleep 30 & echo $! > "$HOME/pid"; wait"#)
+    // Use the system shell so first-launch checks on a freshly written executable
+    // cannot consume the timeout before the descendant fixture has started.
+    try #"sleep 30 & echo $! > "$HOME/pid"; wait"#.write(
+      to: root.appendingPathComponent(".zprofile"), atomically: true, encoding: .utf8)
     var seed = LaunchEnvironment.seed
     seed["HOME"] = root.path
+    seed["ZDOTDIR"] = root.path
     let start = ProcessInfo.processInfo.systemUptime
     let snapshot = ShellEnvironment.capture(
-      shell: shell.path, seed: seed, helper: shell, budget: 0.35)
+      shell: "/bin/zsh", seed: seed, helper: URL(fileURLWithPath: "/usr/bin/true"), budget: 0.75)
     XCTAssertEqual(snapshot.source, "fallback")
     XCTAssertNotNil(snapshot.warning)
     XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 2)

@@ -13,11 +13,16 @@ extension Store {
     _ id: String, question: String, request: String = UUID().uuidString,
     allowWrite: Bool = false, cancellation: Cancellation = Cancellation(),
     timeout: TimeInterval = 300, approvals: PermissionBroker? = nil, retryOf: String? = nil,
+    environmentOverride: LaunchEnvironment? = nil, runID: String = UUID().uuidString,
+    onStarted: ((String) throws -> Void)? = nil,
     emit: @escaping (RunEvent) -> Void = { _ in }
   ) throws -> Turn {
     let c = try conversation(id)
     try validateInput(question: question, request: request)
     guard c.kind == .chat || !allowWrite else { throw LoomError("Research is read-only") }
+    if c.agent.isCustomACP && (!allowWrite || c.kind != .chat) {
+      throw LoomError("通用 ACP 启动器使用自己的工具权限。请在 Chat 中明确允许本回合编辑。")
+    }
     func existing() throws -> Turn? {
       guard let found = try self.history(id).first(where: { $0.request == request }) else {
         return nil
@@ -38,10 +43,10 @@ extension Store {
       try recover(id)
       if let found = try existing() { return found }
       let current = try conversation(id)
-      let settings = try agentSettings(current.agent)
+      let settings = try agentSettings(current.agent, snapshot: environmentOverride)
       let executable = try settings.executable()
       let cwd = try directory(current)
-      let run = UUID().uuidString
+      let run = runID
       let prior = try history(id)
       if let retryOf {
         guard current.kind == .research, let last = prior.last, last.id == retryOf,
@@ -52,11 +57,12 @@ extension Store {
       let permission = allowWrite ? "write:" : "read:"
       let configuration = try RuntimeConfiguration(
         conversation: current, directory: cwd, executable: executable,
-        snapshot: settings.environment, writable: allowWrite)
+        snapshot: settings.environment, writable: allowWrite, acp: settings.acp)
       let mode = configuration.binding
       let oldMode = permission + Data(executable.path.utf8).base64EncodedString() + ":"
       let native = current.native.flatMap {
         if $0.hasPrefix(mode) { return String($0.dropFirst(mode.count)) }
+        guard settings.acp == nil else { return nil }
         if $0.hasPrefix(oldMode) { return String($0.dropFirst(oldMode.count)) }
         // Existing unbound handles predate configurable paths. Keep them for auto-discovery only.
         if settings.path == nil && $0.hasPrefix(permission) {
@@ -87,6 +93,7 @@ extension Store {
         try rows(
           "INSERT INTO turns(id,conversation,request,question,status) VALUES(?,?,?,?,'running')",
           [run, id, request, question])
+        try onStarted?(run)
         try rows(
           "INSERT INTO events VALUES(?,?,?)",
           [
@@ -113,7 +120,14 @@ extension Store {
       var lastFlush = ProcessInfo.processInfo.systemUptime
       func flush() throws {
         guard !pending.isEmpty else { return }
-        try rows("UPDATE turns SET answer=answer||? WHERE id=?", [pending, run])
+        try transaction {
+          try rows("UPDATE turns SET answer=answer||? WHERE id=?", [pending, run])
+          if recordsRunJournal {
+            try rows(
+              "INSERT INTO journal SELECT ?,COALESCE(MAX(seq),0)+1,'textDelta',? FROM journal WHERE run=?",
+              [run, pending, run])
+          }
+        }
         emit(RunEvent("textDelta", run, pending))
         pending = ""
         lastFlush = ProcessInfo.processInfo.systemUptime
@@ -123,10 +137,10 @@ extension Store {
         run: run, conversation: current, broker: allowWrite ? approvals : nil,
         cancellation: cancellation, deadline: deadline
       ) { request, state, allow in
+        if state != "decided" { try flush() }
         try self.recordApproval(request, state, allow)
         // User answers may arrive on another thread; all stream callbacks run on the protocol worker.
         if state != "decided" {
-          try flush()
           emit(
             RunEvent(
               "approval", run,
@@ -140,6 +154,7 @@ extension Store {
           prompt: preparedPrompt(replay: resume == nil),
           replayPrompt: { preparedPrompt(replay: true) }, writeAccess: allowWrite, resume: resume,
           cancellation: cancellation, deadline: deadline, permissions: channel,
+          acpLauncher: settings.acp,
           tick: { if ProcessInfo.processInfo.systemUptime - lastFlush >= 0.06 { try flush() } }
         ) { update in
           switch update {
@@ -174,6 +189,9 @@ extension Store {
       } catch Stop.cancelled {
         state = "cancelled"
         detail = "Stopped by user"
+      } catch Stop.agentCancelled {
+        state = "cancelled"
+        detail = "Agent cancelled the turn"
       } catch Stop.timeout {
         state = "timedOut"
         detail = "Run timed out"

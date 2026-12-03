@@ -25,6 +25,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert result.returncode == status,(args,result.returncode,result.stderr)
         return result.stdout.strip()
 
+    def restart_runtime():
+        pid = int(json.loads(run("runtime","info"))["pid"])
+        os.kill(pid, signal.SIGKILL)
+        time.sleep(.15)
+
     project = run("project","add",str(repo))
     chat = run("chat","new","--project",project,"--agent","claude")
     assert run("chat","send",chat,"--question","one","--request-id","r1") == "First answer."
@@ -38,7 +43,13 @@ with tempfile.TemporaryDirectory() as tmp:
         while not child_file.exists() and time.monotonic()<deadline: time.sleep(.03)
         child = int(child_file.read_text())
         run("chat","send",chat,"--question","busy",status=1)
-        p.send_signal(sig)
+        if sig == signal.SIGKILL:
+            # Losing a client leaves the run alive. Only killing the owner interrupts it.
+            p.kill()
+            assert json.loads(run("chat","show",chat,"--json"))[-1]["status"] == "running"
+            restart_runtime()
+        else:
+            p.send_signal(sig)
         p.wait(timeout=5)
         assert json.loads(run("chat","show",chat,"--json"))[-1]["status"] == expected
         for attempt in range(100):
@@ -78,10 +89,12 @@ with tempfile.TemporaryDirectory() as tmp:
     trace = root / "rpc.log"
     env.update(LOOM_CODEX_PATH=str(fixture.with_name("codex")), LOOM_TEST_CODEX_TRACE=str(trace))
     for mode in ("missing","denied","failed"):
+        restart_runtime()
         env["LOOM_TEST_CODEX_CASE"] = ""
         cid = run("chat","new","--project",project,"--agent","codex")
         run("chat","send",cid,"--question","original question")
         trace.write_text("")
+        restart_runtime()
         env["LOOM_TEST_CODEX_CASE"] = mode
         events = run("chat","send",cid,"--question","follow up","--json",status=0 if mode == "missing" else 1)
         calls = [json.loads(line) for line in trace.read_text().splitlines()]
@@ -95,6 +108,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert all(c["method"]!="thread/start" for c in calls)
             assert len(starts)==(1 if mode=="failed" else 0)
 
+    restart_runtime()
     env["LOOM_TEST_CODEX_CASE"] = "tail"
     for agent in ("codex","claude"):
         cid = run("chat","new","--project",project,"--agent",agent)
@@ -107,12 +121,15 @@ with tempfile.TemporaryDirectory() as tmp:
         turn = json.loads(run("chat","show",cid,"--json"))[-1]
         assert proc.returncode==130 and turn["status"]=="cancelled"
         assert turn["answer"]=="first tail" and len(turn["tools"])==1, turn
+    restart_runtime()
     env["LOOM_OPENCODE_PATH"] = str(fixture.with_name("opencode"))
+    run("agent","backend","opencode","run")
     assert json.loads(run("agent","doctor","opencode","--json"))["protocol"] == "ready"
     oc = run("chat","new","--agent","opencode","--model","fixture/model","--project",project)
     assert run("chat","send",oc,"--question","first") == "Chat OK"
     assert run("chat","send",oc,"--question","more") == "Resume OK"
     assert "Limit 37" in run("research","new","--agent","opencode","--model","fixture/model","--project",project,"--question","limit?")
+    restart_runtime()
     env["LOOM_TEST_UNSAFE_PROFILE"] = "1"
     run("chat","send",oc,"--question","blocked",status=1)
     assert "工具权限" in json.loads(run("chat","show",oc,"--json"))[-1]["detail"]
