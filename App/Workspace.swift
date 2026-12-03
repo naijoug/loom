@@ -14,19 +14,22 @@ import SwiftUI
   @Published var model = ""
   @Published var drafts = [String: String]()
   @Published var error: String?
-  let approvals = PermissionBroker()
+  private let clientID = UUID().uuidString
   @Published var permission: PermissionRequest?
-  func syncPermissions() { permission = approvals.pending.first }
   func answer(_ request: PermissionRequest, allow: Bool) {
-    if db?.answerPermission(request, allow: allow) == .storageFailure {
-      error = "无法保存审批结果，本次操作已拒绝。"
-    }
-    syncPermissions()
+    do {
+      let result = try db?.answer(request.id.uuidString, allow: allow)
+      if result == .conflict || result == .expired { error = "此审批已处理或已过期。" }
+      permission = try db?.pending(client: clientID).first
+    } catch { self.error = error.localizedDescription }
   }
   @Published var active = Set<String>()
   @Published var writeAccess = false
-  var db: Store?
-  private var stops = [String: Cancellation]()
+  var db: DaemonClient?
+  private var polling = false
+  private var connected = false
+  private var followingRun: String?
+  private var followTask: Task<Void, Never>?
   private var timer: Timer?
   private var hydration: Task<Void, Never>?
   private var generation = 0
@@ -44,19 +47,22 @@ import SwiftUI
   }
   init() {
     do {
-      db = try Store()
-      refreshAgents()
+      db = try DaemonClient()
       hydrateEnvironment()
-      reload()
+      refreshIfChanged()
     } catch { self.error = error.localizedDescription }
-    approvals.onPresent { [weak self] _ in Task { @MainActor in self?.syncPermissions() } }
     timer = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.refreshIfChanged() }
     }
   }
   var availableAgents: [LocalAgentSettings] { localAgents.filter(\.available) }
+  var composers: [LocalAgentSettings] {
+    availableAgents.filter { kind == .chat || !$0.agent.isCustomACP }
+  }
+  var terminalAgents: [LocalAgentSettings] { availableAgents.filter { !$0.agent.isCustomACP } }
   var selectedAgent: LocalAgentSettings? {
-    localAgents.first { $0.agent == (item?.agent ?? agent) }
+    if item == nil && kind == .research && agent.isCustomACP { return nil }
+    return localAgents.first { $0.agent == (item?.agent ?? agent) }
   }
   func hydrateEnvironment(refresh: Bool = false) {
     generation += 1
@@ -76,29 +82,63 @@ import SwiftUI
     return try db.agentSettings(agent)
   }
   func refreshAgents() {
-    guard let db else { return }
+    guard connected, let db else { return }
     do {
       let settings = try db.localAgents()
       if settings != localAgents { localAgents = settings }
-      if !availableAgents.contains(where: { $0.agent == agent }), let first = availableAgents.first
-      {
+      if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
         agent = first.agent
         model = ""
       }
     } catch { self.error = error.localizedDescription }
   }
   func refreshIfChanged() {
-    if permission != nil { syncPermissions() }
-    guard let db else { return }
-    do {
-      if try db.revision() != revision {
-        reload()
-      } else if let item, turns.last?.status == "running", !active.contains(item.id),
-        try db.recoverIfAbandoned(item)
-      {
-        reload()
+    guard !polling, let db else { return }
+    polling = true
+    let client = clientID
+    Task {
+      defer { polling = false }
+      do {
+        let (latest, pending) = try await Task.detached {
+          (try db.revision(), try db.pending(client: client))
+        }.value
+        connected = true
+        permission = pending.first
+        if latest != revision {
+          reload()
+          refreshAgents()
+        }
+      } catch { self.error = error.localizedDescription }
+    }
+  }
+  private func followSelection() {
+    let run = turns.last.flatMap { $0.status == "running" ? $0.id : nil }
+    guard followingRun != run else { return }
+    followTask?.cancel()
+    followingRun = run
+    guard let run, let db else { return }
+    followTask = Task.detached { [weak self] in
+      do {
+        try db.follow(
+          run, tick: { try Task.checkCancellation() },
+          onPage: { [weak self] in
+            Task { @MainActor in
+              guard let self, self.followingRun == run else { return }
+              self.reload()
+            }
+          }
+        ) { _ in }
+        if !Task.isCancelled { await self?.reload() }
+      } catch {
+        if !Task.isCancelled { await self?.subscriptionFailed(run) }
       }
-    } catch { self.error = error.localizedDescription }
+    }
+  }
+  private func subscriptionFailed(_ run: String) {
+    if followingRun == run {
+      followingRun = nil
+      revision = ""
+    }
   }
   func reload() {
     guard let db else { return }
@@ -108,6 +148,7 @@ import SwiftUI
       if project == nil && kind == .chat { project = projects.first?.id }
       items = try db.conversations(kind)
       turns = try selected.map(db.history) ?? []
+      followSelection()
     } catch { self.error = error.localizedDescription }
   }
   func select(_ id: String?) {
@@ -117,6 +158,10 @@ import SwiftUI
   }
   func change(_ newKind: Kind) {
     kind = newKind
+    if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
+      agent = first.agent
+      model = ""
+    }
     select(nil)
   }
   func addProject() {
@@ -130,11 +175,11 @@ import SwiftUI
       reload()
     } catch { self.error = error.localizedDescription }
   }
-  func stop() {
-    if let selected {
-      stops[selected]?.cancel()
-      db?.interruptSession(selected)
+  func stop(_ runID: String? = nil) {
+    guard let run = runID ?? turns.last.flatMap({ $0.status == "running" ? $0.id : nil }) else {
+      return
     }
+    do { try db?.stop(run) } catch { self.error = error.localizedDescription }
   }
   func send(retry: Turn? = nil) {
     guard let db else { return }
@@ -142,14 +187,13 @@ import SwiftUI
     guard !question.isEmpty else { return }
     do {
       let oldKey = draftKey
+      guard selected == nil || item != nil else { throw LoomError("请重新选择要继续的会话。") }
       let c =
         try item
         ?? db.create(kind, project: project, agent: agent, model: model.isEmpty ? nil : model)
       let id = c.id
       guard !active.contains(id) else { return }
       let writable = writeAccess && c.kind == .chat
-      let token = Cancellation()
-      stops[id] = token
       active.insert(id)
       let submittedDraft = drafts[oldKey]
       let editAtSubmission = draftEdits[id, default: 0]
@@ -159,13 +203,10 @@ import SwiftUI
       Task {
         do {
           _ = try await readySettings(c.agent)
-          let broker = approvals
-          let result = try await Task.detached(priority: .userInitiated) {
-            try db.send(
-              id, question: question, allowWrite: writable, cancellation: token, approvals: broker,
-              retryOf: retry?.id)
+          _ = try await Task.detached(priority: .userInitiated) {
+            try db.start(
+              id, question: question, allowWrite: writable, interactive: true, retryOf: retry?.id)
           }.value
-          if result.status == "failed" { error = result.detail }
         } catch {
           self.error = error.localizedDescription
           if retry == nil, draftEdits[id, default: 0] == editAtSubmission,
@@ -175,7 +216,6 @@ import SwiftUI
           }
         }
         active.remove(id)
-        stops[id] = nil
         reload()
       }
     } catch { self.error = error.localizedDescription }

@@ -20,17 +20,20 @@ struct AgentCall {
   let cancellation: Cancellation
   let deadline: TimeInterval
   var permissions: TurnPermissions? = nil
+  var acpLauncher: ACPLauncher? = nil
   let tick: () throws -> Void
   let publish: (Update) throws -> Void
 
   func execute(session: RuntimeSession = RuntimeSession()) throws -> String {
+    if let acpLauncher { return try runACP(acpLauncher, session: session) }
     switch c.agent {
+    case .acp: throw LoomError("ACP 启动器未注册。")
     case .codex: return try codex(session)
     case .claude: return try claude(session)
     case .opencode: return try openCode()
     }
   }
-  private func step(_ pipe: Transport, interrupt: (() throws -> Void)? = nil) throws -> JSON? {
+  func step(_ pipe: Transport, interrupt: (() throws -> Void)? = nil) throws -> JSON? {
     try permissions?.pump()
     if cancellation.isCancelled || ProcessInfo.processInfo.systemUptime >= deadline {
       try pipe.beginStopping(cancellation.isCancelled ? .cancelled : .timeout, request: interrupt)
@@ -237,10 +240,10 @@ struct AgentCall {
       }
     }
   }
-  private func permissionKey(_ id: Any) throws -> String {
+  func permissionKey(_ id: Any) throws -> String {
     Data(SHA256.hash(data: try JSONSerialization.data(withJSONObject: [id]))).base64EncodedString()
   }
-  private func ask(id: Any, tool: String, details: JSON?, reply: @escaping (Bool) throws -> Void)
+  func ask(id: Any, tool: String, details: JSON?, reply: @escaping (Bool) throws -> Void)
     throws
   {
     guard let permissions else {
@@ -422,6 +425,7 @@ struct AgentCall {
 extension Agent {
   func arguments(writeAccess: Bool) -> [String] {
     switch self {
+    case .acp: return []
     case .opencode: return ["run", "--standalone", "--format", "json", "--agent", OpenCode.profile]
     case .codex:
       return [
@@ -441,7 +445,14 @@ extension Agent {
   }
   /// Verify executable discovery and the actual protocol handshake without sending a model prompt.
   public func diagnose(executable: URL) throws -> String {
-    try diagnose(executable: executable, snapshot: .fast)
+    if self == .codex || self == .claude {
+      return try diagnose(executable: executable, snapshot: .fast)
+    }
+    if let acp = try DaemonClient().agentSettings(self).acp {
+      _ = try acp.probe(agent: self, executable: executable, snapshot: .fast)
+      return executable.path
+    }
+    return try diagnose(executable: executable, snapshot: .fast)
   }
   func diagnose(executable: URL, snapshot: LaunchEnvironment) throws -> String {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

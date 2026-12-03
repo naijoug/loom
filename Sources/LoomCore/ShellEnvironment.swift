@@ -4,7 +4,7 @@ import LoomSystem
 
 /// In-memory only. The default capture starts with account identity, not the
 /// credentials or configuration directories of the GUI that launched Loom.
-public struct LaunchEnvironment: Equatable, Sendable {
+public struct LaunchEnvironment: Codable, Equatable, Sendable {
   public let source: String
   public let capturedAt: Date
   public let warning: String?
@@ -33,6 +33,26 @@ public struct LaunchEnvironment: Equatable, Sendable {
   static let providerKeys = claudeKeys.union(openAI).union(openCodeKeys)
   static let allKeys = general.union(providerKeys)
   static let parent = ProcessInfo.processInfo.environment
+  static let fixtureKeys = [
+    "LOOM_TEST_CHILD", "LOOM_TEST_CODEX_TRACE", "LOOM_TEST_CODEX_CASE", "LOOM_TEST_UNSAFE_PROFILE",
+  ]
+  func launcherOverride(_ agent: Agent) -> String? {
+    let key = "LOOM_" + agent.rawValue.uppercased() + "_PATH"
+    return values[key] ?? Self.parent[key]
+  }
+  // Explicit per-invocation launchers continue to work with an already running
+  // daemon. Only the isolated test profile forwards protocol-fixture controls.
+  var forDaemon: Self {
+    var fields = values
+    for agent in Agent.builtIns {
+      let key = "LOOM_" + agent.rawValue.uppercased() + "_PATH"
+      fields[key] = Self.parent[key]
+    }
+    if Self.parent["LOOM_DATA_DIR"] != nil {
+      for key in Self.fixtureKeys { fields[key] = Self.parent[key] }
+    }
+    return Self(source: source, capturedAt: capturedAt, warning: warning, values: fields)
+  }
   static var account: (home: String, user: String, shell: String) {
     var pw = passwd()
     var result: UnsafeMutablePointer<passwd>?
@@ -62,9 +82,12 @@ public struct LaunchEnvironment: Equatable, Sendable {
       source: "terminal", capturedAt: Date(), warning: nil,
       values: seed.merging(env.filter { allKeys.contains($0.key) }) { _, v in v })
   }
-  func child(_ agent: Agent, executable: URL, cwd: URL) throws -> [String: String] {
+  func child(_ agent: Agent, executable: URL, cwd: URL, login: Bool = false) throws -> [String:
+    String]
+  {
     let keys: Set<String>
     switch agent {
+    case .acp: keys = []  // Use the registered program’s own login and normal config directories.
     case .codex: keys = Self.openAI
     case .claude: keys = Self.claudeKeys
     case .opencode:
@@ -76,7 +99,7 @@ public struct LaunchEnvironment: Equatable, Sendable {
     env["PATH"] = ([executable.deletingLastPathComponent().path] + searchDirectories).joined(
       separator: ":")
     env["PWD"] = cwd.path
-    if agent == .claude {
+    if agent == .claude && !login {
       try applyClaudeProvider(to: &env)
       if env["ANTHROPIC_BASE_URL"] != nil
         && ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"].allSatisfy({ env[$0]?.isEmpty != false })
@@ -84,7 +107,7 @@ public struct LaunchEnvironment: Equatable, Sendable {
         throw LoomError("Claude 自定义网关缺少同一配置来源的凭据。请检查 Claude 的用户配置。")
       }
     }
-    if agent == .codex, env["OPENAI_BASE_URL"] != nil,
+    if agent == .codex, !login, env["OPENAI_BASE_URL"] != nil,
       ["OPENAI_API_KEY", "CODEX_API_KEY"].allSatisfy({ env[$0]?.isEmpty != false })
     {
       throw LoomError("Codex 自定义端点缺少同一配置来源的凭据。请检查 Codex 的用户配置。")
@@ -97,12 +120,9 @@ public struct LaunchEnvironment: Equatable, Sendable {
     }
     // Test controls apply only to an explicitly overridden protocol fixture in an isolated profile.
     if Self.parent["LOOM_DATA_DIR"] != nil
-      && Self.parent["LOOM_" + agent.rawValue.uppercased() + "_PATH"] == executable.path
+      && launcherOverride(agent) == executable.path
     {
-      for key in [
-        "LOOM_TEST_CHILD", "LOOM_TEST_CODEX_TRACE", "LOOM_TEST_CODEX_CASE",
-        "LOOM_TEST_UNSAFE_PROFILE",
-      ] { env[key] = Self.parent[key] }
+      for key in Self.fixtureKeys { env[key] = values[key] ?? Self.parent[key] }
     }
     return env
   }
@@ -243,7 +263,7 @@ public actor ShellEnvironment {
       if !interactive {
         best = resolved
         if forceInteractive
-          || Agent.allCases.contains(where: { $0.locate(path: nil, environment: resolved) == nil })
+          || Agent.builtIns.contains(where: { $0.locate(path: nil, environment: resolved) == nil })
         {
           continue
         }

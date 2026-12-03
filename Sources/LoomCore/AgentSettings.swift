@@ -1,6 +1,8 @@
 import Foundation
 
 public struct LocalAgentSettings: Identifiable, Equatable {
+  public internal(set) var acp: ACPLauncher? = nil
+  public var toolApprovals: Bool { acp != nil || agent.supportsToolApproval }
   let environment: LaunchEnvironment
   public let agent: Agent
   public let enabled: Bool
@@ -24,18 +26,25 @@ public struct LocalAgentSettings: Identifiable, Equatable {
 extension Agent {
   public var supportsToolApproval: Bool { self != .opencode }
   public var supportsLiveSession: Bool { self != .opencode }
-  public func executable() throws -> URL { try Store().agentSettings(self).executable() }
-  public func diagnose() throws -> String { try diagnose(executable: executable()) }
+  public func executable() throws -> URL { try DaemonClient().agentSettings(self).executable() }
+  public func diagnose() throws -> String {
+    let report = try DaemonClient().diagnose(self)
+    guard report["protocol"] == "ready", let path = report["executable"] else {
+      throw LoomError(report["error"] ?? "Agent connection failed")
+    }
+    return path
+  }
 
   public var name: String {
     switch self {
     case .codex: return "Codex"
     case .claude: return "Claude Code"
     case .opencode: return "OpenCode"
+    case .acp(let key): return key + " (ACP)"
     }
   }
 
-  func locate(path: String?, environment: LaunchEnvironment) -> String? {
+  func locate(path: String?, environment: LaunchEnvironment, command: String? = nil) -> String? {
     let fm = FileManager.default
     let env = ProcessInfo.processInfo.environment
     let home = fm.homeDirectoryForCurrentUser.path
@@ -44,7 +53,9 @@ extension Agent {
       let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
       return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
-    if let override = path ?? env["LOOM_" + rawValue.uppercased() + "_PATH"] {
+    if let override = path ?? (command?.hasPrefix("/") == true ? command : nil)
+      ?? environment.launcherOverride(self)
+    {
       return usable(override) ? override : nil
     }
     // A quick/fallback scan may recognize a launcher on the parent PATH. Only
@@ -52,31 +63,43 @@ extension Agent {
     let quick =
       environment.source == "fallback"
       ? (env["PATH"] ?? "").components(separatedBy: ":").filter { $0.hasPrefix("/") } : []
-    let directories = environment.searchDirectories + quick
-    if let match = directories.lazy.map({ $0 + "/" + self.rawValue }).first(where: usable) {
+    var directories = environment.searchDirectories + quick
+    if isCustomACP {
+      if command == "kimi" { directories.append(home + "/.kimi-code/bin") }
+      directories.append(home + "/.cargo/bin")
+    }
+    if let match = directories.lazy.map({ $0 + "/" + (command ?? self.rawValue) }).first(
+      where: usable)
+    {
       return match
     }
     let nvm = home + "/.nvm/versions/node"
     let versions = (try? fm.contentsOfDirectory(atPath: nvm)) ?? []
     return versions.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-      .lazy.map { nvm + "/" + $0 + "/bin/" + self.rawValue }.first(where: usable)
+      .lazy.map { nvm + "/" + $0 + "/bin/" + (command ?? self.rawValue) }.first(where: usable)
 
   }
 }
 
 extension Store {
-  public func agentSettings(_ agent: Agent) throws -> LocalAgentSettings {
+  public func agentSettings(_ agent: Agent, snapshot: LaunchEnvironment? = nil) throws
+    -> LocalAgentSettings
+  {
     let row = try rows(
       "SELECT enabled,path,model FROM local_agents WHERE agent=?", [agent.rawValue]
     ).first
     let path = row?[1]
-    let snapshot = environment
+    let snapshot = snapshot ?? environment
+    let launcher = try acpLauncher(agent)
     return LocalAgentSettings(
-      environment: snapshot, agent: agent, enabled: row?[0] != "0", path: path, model: row?[2],
-      resolvedPath: agent.locate(path: path, environment: snapshot))
+      acp: launcher, environment: snapshot, agent: agent, enabled: row?[0] != "0", path: path,
+      model: row?[2],
+      resolvedPath: agent.locate(path: path, environment: snapshot, command: launcher?.command))
   }
 
-  public func localAgents() throws -> [LocalAgentSettings] { try Agent.allCases.map(agentSettings) }
+  public func localAgents() throws -> [LocalAgentSettings] {
+    try registeredAgents().map { try agentSettings($0) }
+  }
 
   public func saveAgent(_ agent: Agent, enabled: Bool, path: String?, model: String?) throws {
     let path = path?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -112,8 +135,8 @@ extension LocalAgentSettings {
   public var environmentSource: String { environment.source }
   public var environmentWarning: String? { environment.warning }
   public var pathSource: String {
-    if path != nil { return "selected" }
-    if LaunchEnvironment.parent["LOOM_" + agent.rawValue.uppercased() + "_PATH"] != nil {
+    if path != nil || acp?.command.hasPrefix("/") == true { return "selected" }
+    if environment.launcherOverride(agent) != nil {
       return "override"
     }
     guard let resolvedPath else { return "missing" }
@@ -134,6 +157,16 @@ extension LocalAgentSettings {
     report["environmentWarning"] = environment.warning
     do {
       let binary = try executable()
+      if let acp {
+        let caps = try acp.probe(agent: agent, executable: binary, snapshot: environment)
+        report.merge(caps) { _, newer in newer }
+        report["protocol"] = "ready"
+        report["executable"] = binary.path
+        report["toolApproval"] = "provider-request"
+        report["readOnly"] = agent == .opencode ? "verified-profile" : "unverified"
+        report["sessionLifecycle"] = agent == .opencode ? "per-turn" : "reusable"
+        return report
+      }
       report["executable"] = try agent.diagnose(executable: binary, snapshot: environment)
       report["protocol"] = "ready"
       if agent != .opencode {
@@ -191,6 +224,7 @@ extension LocalAgentSettings {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: dir) }
+    if agent.isCustomACP { throw LoomError("此 ACP 启动器只允许在明确授权的 Chat 回合中测试模型。") }
     let c = Conversation(
       id: UUID().uuidString, title: "", kind: .chat, project: nil, agent: agent, model: model,
       native: nil)
@@ -202,7 +236,7 @@ extension LocalAgentSettings {
       replayPrompt: { prompt },
       writeAccess: false, resume: nil, cancellation: Cancellation(),
       deadline: ProcessInfo.processInfo.systemUptime + 60,
-      tick: {},
+      acpLauncher: acp, tick: {},
       publish: {
         if case .model(let name) = $0, name.utf8.count <= 160,
           name.rangeOfCharacter(from: .controlCharacters) == nil

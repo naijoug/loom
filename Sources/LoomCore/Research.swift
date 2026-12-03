@@ -25,7 +25,7 @@ public struct Citation: Codable, Identifiable {
   public let verified: Bool
   public var id: String { "\(path)#L\(firstLine)-L\(lastLine)" }
 }
-public struct SourceExcerpt {
+public struct SourceExcerpt: Codable {
   public let text: String
   public let changed: Bool
 }

@@ -4,6 +4,29 @@ import SQLite3
 import XCTest
 
 final class WorkspaceTests: XCTestCase {
+  // The sandboxed XCTest runner can inspect its own temporary profile. Actual
+  // cross-client socket assertions are driven by the standalone CLI process.
+  private func values(_ root: URL, _ query: String) throws -> [String] {
+    var db: OpaquePointer?
+    var statement: OpaquePointer?
+    defer {
+      sqlite3_finalize(statement)
+      sqlite3_close(db)
+    }
+    let path = root.appendingPathComponent("runtime-v2/runtime.sqlite").path
+    guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+      sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK
+    else { throw LoomError("Cannot inspect test database") }
+    var result = [String]()
+    while true {
+      switch sqlite3_step(statement) {
+      case SQLITE_ROW:
+        result.append(sqlite3_column_text(statement, 0).map { String(cString: $0) } ?? "")
+      case SQLITE_DONE: return result
+      default: throw LoomError("Could not read test projection")
+      }
+    }
+  }
   func testNativeWindowAndResearchComposer() throws {
     let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: data) }
@@ -33,15 +56,20 @@ final class WorkspaceTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: tmp) }
     let fixture = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
-    let db = try Store(root: tmp.appendingPathComponent("data"))
-    let project = try db.register(tmp.path)
-    let c = try db.create(.chat, project: project.id, agent: .claude, title: "Test conversation")
-    let r = try db.create(.research, project: project.id, agent: .claude, title: "Test research")
+    let legacy = try Store(root: tmp.appendingPathComponent("data"))
+    let project = try legacy.register(tmp.path)
+    let c = try legacy.create(
+      .chat, project: project.id, agent: .claude, title: "Test conversation")
+    let r = try legacy.create(
+      .research, project: project.id, agent: .claude, title: "Test research")
     try "enum Config {\n    static let limit = 37\n}".write(
       to: tmp.appendingPathComponent("Config.swift"), atomically: true, encoding: .utf8)
     let app = XCUIApplication()
     app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
-    app.launchEnvironment = ["LOOM_DATA_DIR": db.root.path, "LOOM_CLAUDE_PATH": fixture.path]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": legacy.root.path, "LOOM_CLAUDE_PATH": fixture.path,
+      "LOOM_CODEX_PATH": "/dev/null", "LOOM_OPENCODE_PATH": "/dev/null",
+    ]
     app.launch()
     let row = app.buttons["conversation-" + c.id]
     XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -51,11 +79,14 @@ final class WorkspaceTests: XCTestCase {
     editor.typeText("Desktop question")
     app.buttons["Send"].click()
     XCTAssertTrue(app.staticTexts["First answer."].waitForExistence(timeout: 12))
-    XCTAssertEqual(try db.history(c.id).last?.status, "completed")
+    XCTAssertEqual(try values(legacy.root, "SELECT status FROM turns").last, "completed")
     app.buttons["section-research"].click()
     let researchRow = app.buttons["conversation-" + r.id]
     XCTAssertTrue(researchRow.waitForExistence(timeout: 6))
     researchRow.click()
+    let heading = app.staticTexts["Test research"]
+    if !heading.waitForExistence(timeout: 2) { researchRow.click() }
+    XCTAssertTrue(heading.waitForExistence(timeout: 4))
     editor.click()
     editor.typeText("Find the limit")
     app.buttons["Send"].click()
@@ -63,61 +94,71 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertTrue(ref.waitForExistence(timeout: 12))
     ref.click()
     XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
-    let turn = try XCTUnwrap(db.history(r.id).last)
-    let citation = try XCTUnwrap(db.citations(turn.id).first)
-    XCTAssertTrue(try db.source(turn.id, citation: citation).text.contains("37"))
+    XCTAssertTrue(
+      app.staticTexts.containing(
+        NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "limit = 37", "limit = 37")
+      ).firstMatch.exists)
     app.terminate()
   }
 
-  func testAbandonedExternalRunRecoversWithoutAnotherDatabaseWrite() throws {
-    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: tmp) }
-    let db = try Store(root: tmp)
-    let c = try db.create(.research, project: nil, agent: .claude, title: "External research")
-    let fd = open(tmp.appendingPathComponent("locks/" + c.id).path, O_CREAT | O_RDWR, 0o600)
-    XCTAssertGreaterThanOrEqual(fd, 0)
-    defer { close(fd) }
-    XCTAssertEqual(flock(fd, LOCK_EX), 0)
-    var handle: OpaquePointer?
-    XCTAssertEqual(sqlite3_open(tmp.appendingPathComponent("loom.sqlite").path, &handle), SQLITE_OK)
-    defer { sqlite3_close(handle) }
-    let insert =
-      "INSERT INTO turns(id,conversation,request,question,status) VALUES('t','" + c.id
-      + "','r','Question','running')"
-    XCTAssertEqual(sqlite3_exec(handle, insert, nil, nil, nil), SQLITE_OK)
+  func testDetachedApprovalSurvivesAppExitAndReopen() throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let legacy = try Store(root: temp)
+    let project = try legacy.register(temp.path)
+    let c = try legacy.create(.chat, project: project.id, agent: .claude, title: "Background chat")
+    let fixture = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let external = ProcessInfo.processInfo.environment["LOOM_P2_UI_PROFILE"]
+    let chat = ProcessInfo.processInfo.environment["LOOM_P2_UI_CHAT"] ?? c.id
     let app = XCUIApplication()
-    app.launchEnvironment["LOOM_CLAUDE_PATH"] = try XCTUnwrap(
-      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil)
-    ).path
-    app.launchEnvironment["LOOM_DATA_DIR"] = tmp.path
-    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchArguments = ["--loom-p2-ui=" + chat]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": external ?? temp.path, "LOOM_CLAUDE_PATH": fixture.path,
+    ]
     app.launch()
-    defer { app.terminate() }
-    app.buttons["section-research"].click()
-    app.buttons["conversation-" + c.id].click()
-    XCTAssertTrue(app.staticTexts["running"].waitForExistence(timeout: 5))
-    XCTAssertEqual(flock(fd, LOCK_UN), 0)
-    XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 5))
-    XCTAssertEqual(try db.history(c.id).last?.status, "interrupted")
-    let followup = "Keep this unsent follow-up"
+    app.buttons["conversation-" + chat].click()
     let editor = app.textViews.firstMatch
     editor.click()
-    editor.typeText(followup)
-    app.buttons["Retry"].click()
-    XCTAssertTrue(
-      app.staticTexts.containing(
-        NSPredicate(
-          format: "label CONTAINS %@ OR value CONTAINS %@", "The limit is 37", "The limit is 37")
-      ).firstMatch.waitForExistence(timeout: 12))
-    XCTAssertEqual(editor.value as? String, followup)
-    XCTAssertTrue(app.buttons["Send"].isEnabled)
+    editor.typeText("APPROVAL")
+    app.checkBoxes["turn-write"].click()
+    app.buttons["Send"].click()
+    app.buttons["turn-confirm"].click()
+    XCTAssertTrue(app.buttons["approval-allow"].waitForExistence(timeout: 8))
+    app.terminate()
+    if let external {
+      // The independent CLI waits for this GUI PID to exit, approves and
+      // consumes the remaining events before the window reattaches.
+      let finished = NSPredicate { _, _ in
+        (try? self.values(URL(fileURLWithPath: external), "SELECT status FROM turns").last)
+          == "completed"
+      }
+      XCTAssertEqual(
+        XCTWaiter.wait(
+          for: [XCTNSPredicateExpectation(predicate: finished, object: nil)], timeout: 20),
+        .completed)
+    } else {
+      XCTAssertEqual(try values(temp, "SELECT status FROM turns"), ["running"])
+    }
+    app.launch()
+    defer { app.terminate() }
+    if external == nil {
+      let allow = app.buttons["approval-allow"]
+      XCTAssertTrue(allow.waitForExistence(timeout: 8))
+      allow.click()
+    }
+    app.buttons["conversation-" + chat].click()
+    XCTAssertTrue(app.staticTexts["approved"].waitForExistence(timeout: 6))
+    XCTAssertTrue(try legacy.history(c.id).isEmpty)
   }
 
   func testEnableLocalAgentInSettingsAndRunResearch() throws {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: temp) }
-    let db = try Store(root: temp)
-    for agent in Agent.allCases { try db.saveAgent(agent, enabled: false, path: nil, model: nil) }
+    let legacy = try Store(root: temp)
+    for agent in Agent.builtIns {
+      try legacy.saveAgent(agent, enabled: false, path: nil, model: nil)
+    }
     let fixture = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
     let app = XCUIApplication()
@@ -133,8 +174,9 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertTrue(enabled.waitForExistence(timeout: 8))
     XCTAssertFalse(app.textFields["agent-path"].exists)
     enabled.click()
-    XCTAssertTrue(try db.agentSettings(.claude).enabled)
-    XCTAssertNil(try db.agentSettings(.claude).path)
+    XCTAssertEqual(try values(temp, "SELECT enabled FROM local_agents WHERE agent='claude'"), ["1"])
+    XCTAssertEqual(
+      try values(temp, "SELECT path IS NULL FROM local_agents WHERE agent='claude'"), ["1"])
     let options = app.descendants(matching: .any).matching(identifier: "Claude Code 选项").firstMatch
     options.click()
     app.menuItems["测试模型…"].click()
@@ -145,7 +187,7 @@ final class WorkspaceTests: XCTestCase {
       NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", "模型已响应", "模型已响应")
     ).firstMatch
     XCTAssertTrue(verified.waitForExistence(timeout: 10))
-    XCTAssertTrue(try db.conversations(.chat).isEmpty)
+    XCTAssertEqual(try values(temp, "SELECT count(*) FROM conversations WHERE kind='chat'"), ["0"])
     app.typeKey("w", modifierFlags: .command)
     app.terminate()
     app.launch()
@@ -159,10 +201,11 @@ final class WorkspaceTests: XCTestCase {
         NSPredicate(
           format: "label CONTAINS %@ OR value CONTAINS %@", "The limit is 37", "The limit is 37")
       ).firstMatch.waitForExistence(timeout: 12))
-    let study = try XCTUnwrap(db.conversations(.research).first)
-    XCTAssertEqual(study.agent, .claude)
-    XCTAssertNil(study.model)
-    XCTAssertNil(try db.agentSettings(.claude).path)
+    XCTAssertEqual(
+      try values(temp, "SELECT agent FROM conversations WHERE kind='research' AND model IS NULL"),
+      ["claude"])
+    XCTAssertEqual(
+      try values(temp, "SELECT path IS NULL FROM local_agents WHERE agent='claude'"), ["1"])
   }
   /// The driver opens the built bundle with Launch Services before XCTest attaches.
   func testP0LaunchServicesMatrix() throws {
@@ -219,9 +262,9 @@ final class WorkspaceTests: XCTestCase {
   func testOneShotApprovalFromOwningWindow() throws {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: temp) }
-    let db = try Store(root: temp)
-    let project = try db.register(temp.path)
-    let c = try db.create(.chat, project: project.id, agent: .claude, title: "Approval test")
+    let legacy = try Store(root: temp)
+    let project = try legacy.register(temp.path)
+    let c = try legacy.create(.chat, project: project.id, agent: .claude, title: "Approval test")
     let fixture = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
     let app = XCUIApplication()
@@ -241,18 +284,12 @@ final class WorkspaceTests: XCTestCase {
       XCTAssertTrue(decision.waitForExistence(timeout: 8))
       decision.click()
       XCTAssertTrue(app.staticTexts[allow ? "approved" : "denied"].waitForExistence(timeout: 8))
-      let t = try XCTUnwrap(db.history(c.id).last)
-      XCTAssertEqual(t.status, "completed")
-      let events = try db.diagnostics(t.id)
+      XCTAssertEqual(try values(temp, "SELECT status FROM turns ORDER BY rowid").last, "completed")
+      let events = try values(temp, "SELECT value FROM events WHERE type='approval' ORDER BY rowid")
       XCTAssertTrue(
-        events.contains {
-          $0.type == "approval"
-            && $0.value.hasSuffix(allow ? "delivered · allow" : "delivered · deny")
-        })
+        events.last?.hasSuffix(allow ? "delivered · allow" : "delivered · deny") == true)
     }
-    let runtime = try db.history(c.id).compactMap {
-      try db.diagnostics($0.id).first { $0.type == "runtime" }?.value
-    }
+    let runtime = try values(temp, "SELECT value FROM events WHERE type='runtime' ORDER BY rowid")
     XCTAssertEqual(runtime.count, 2)
     XCTAssertEqual(runtime.last, runtime.first?.replacingOccurrences(of: "opened", with: "reused"))
   }

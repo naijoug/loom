@@ -8,6 +8,17 @@ func verify(_ condition: Bool, _ message: String) throws {
 }
 func main() async throws {
   let args = CommandLine.arguments
+  if args.count == 3, args[1] == "--crash-before-publish" {
+    try runDaemon { event in
+      if args[2] == event.type
+        || (args[2] == "approved" && event.type == "approval"
+          && event.value.hasSuffix("delivered · allow"))
+      {
+        _exit(76)
+      }
+    }
+    return
+  }
   guard args.count == 3, let agent = Agent(rawValue: args[1]) else {
     throw LoomError("RuntimeHost AGENT PROJECT")
   }

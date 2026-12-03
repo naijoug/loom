@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""ACP v1 deterministic peer. No network/model access."""
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+trace = args[args.index("--trace")+1] if "--trace" in args else None
+sid = "fixture-session"
+oc = os.environ.get("OPENCODE_CONFIG_CONTENT")
+mode, model = "build", "default"
+prompt_id = None
+
+def send(**obj):
+    print(json.dumps(dict(jsonrpc="2.0", **obj)), flush=True)
+
+def options():
+    return [dict(id="profile-choice",category="mode",type="select",currentValue=mode,
+                 options=[dict(value="build"),dict(value="loom-local")]),
+            dict(id="engine-choice",category="model",type="select",currentValue=model,
+                 options=[dict(group="local",options=[dict(value="fixture/model")])])]
+
+def update(event, session=sid, **fields):
+    send(method="session/update",params=dict(sessionId=session,update=dict(sessionUpdate=event,**fields)))
+
+def delta(text,session=sid):
+    update("agent_message_chunk",session=session,content=dict(type="text",text=text))
+
+def finish(text):
+    delta(text)
+    send(id=prompt_id,result=dict(stopReason="end_turn"))
+
+for line in sys.stdin:
+    msg=json.loads(line)
+    assert msg["jsonrpc"]=="2.0"
+    method=msg.get("method","reply")
+    p=msg.get("params",{})
+    if trace:
+        with open(trace,"a") as log: print(json.dumps(msg),file=log)
+    if method=="initialize":
+        assert not any(p["clientCapabilities"].values())
+        send(id=msg["id"],result=dict(protocolVersion=2 if "--wrong-version" in args else 1,
+            agentCapabilities=dict(loadSession="--no-load" not in args),agentInfo=dict(name="fixture")))
+    elif method in ("session/new","session/load"):
+        assert os.path.realpath(p["cwd"])==os.path.realpath(os.getcwd()) and p["mcpServers"]==[]
+        if method=="session/load":
+            assert p["sessionId"]==sid
+            if "--lost" in args or "--auth" in args:
+                send(id=msg["id"],error=dict(code=-32002 if "--lost" in args else -32000,message="test",data=dict(sessionId=sid)))
+                continue
+            delta("historical replay must not be appended")
+        response=dict(configOptions=options())
+        if method=="session/new":response["sessionId"]=sid
+        send(id=msg["id"],result=response)
+    elif method=="session/set_config_option":
+        assert p["sessionId"]==sid
+        if p["configId"]=="profile-choice": mode="build" if "--reject-mode" in args else p["value"]
+        elif p["configId"]=="engine-choice": model=p["value"]
+        else: raise AssertionError(p)
+        send(id=msg["id"],result=dict(configOptions=options()))
+    elif method=="session/prompt":
+        assert p["sessionId"]==sid
+        prompt_id=msg["id"]
+        prompt=p["prompt"][0]["text"]; q=prompt.splitlines()[-1]
+        if oc:
+            assert mode=="loom-local" and model=="fixture/model"
+        delta("unrelated",session="another-session")
+        if q in ("PERMIT","ALWAYS","FOREIGN","NOREVIEW","WITHDRAW"):
+            call=dict(toolCallId="tool-1",title="Edit",kind="edit")
+            if q!="NOREVIEW":call["rawInput"]=dict(path="test.txt",text="change")
+            update("tool_call",**call)
+            kinds=["allow_always","reject_always"] if q=="ALWAYS" else ["allow_always","allow_once","reject_once"]
+            send(id="perm",method="session/request_permission",
+                 params=dict(sessionId="other" if q=="FOREIGN" else sid,
+                             toolCall=dict(toolCallId="tool-1"),options=[dict(optionId=k,name=k,kind=k) for k in kinds]))
+            if q=="WITHDRAW": send(method="$/cancel_request",params=dict(requestId="perm"))
+        elif q=="HOST-FILE":
+            send(id="file",method="fs/write_text_file",params=dict(sessionId=sid,path="should-not-exist",content="no"))
+        elif q=="WAIT": delta("streaming")
+        elif q=="DISCONNECT": sys.exit(0)
+        elif "Return a Markdown report" in prompt:
+            update("tool_call",toolCallId="r1",title="Read",kind="read")
+            update("tool_call_update",toolCallId="r1",status="completed")
+            finish("Limit 37. [Config](loom-src:Config.swift#L2-L2)")
+        else: finish("ACP OK")
+    elif method=="session/cancel":
+        delta(" tail")
+        send(id=prompt_id,result=dict(stopReason="cancelled"))
+    elif msg.get("id")=="perm":
+        outcome=msg["result"]["outcome"]
+        assert outcome.get("optionId") not in ("allow_always","reject_always")
+        finish(outcome.get("optionId",outcome["outcome"]))
+    elif msg.get("id")=="file":
+        assert msg["error"]["code"]==-32601
+        finish("client file write declined")
+    else: raise AssertionError(method)

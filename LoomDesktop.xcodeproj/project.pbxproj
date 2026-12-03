@@ -7,21 +7,40 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0647CA9788DC787DC0BB2357 /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3D5AB4274082ADFCE72AF9C9 /* LoomCore */; };
+		018D73110099E911B5B4C69C /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7BCE84C87F7D17B860158646 /* LoomCore */; };
+		0647CA9788DC787DC0BB2357 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 235EB78223E35AB46454F19A /* SwiftTerm */; };
 		1A5AB0D71E21DC636BEB1AD9 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF161D0A01D333FCEE90233 /* main.swift */; };
 		20624D081D9EE6FB1C510D61 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC82E61E5EC8049886EEB3A6 /* Workspace.swift */; };
+		28318EFBB2DA7DE901DEB4DD /* NativeTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F527887637E8B145225719 /* NativeTerminalView.swift */; };
 		387085A2ED91A233029AD23D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B0FFB7488C642A3912E1573 /* main.swift */; };
 		3D1C170C3418F59A222DFE81 /* WorkspaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */; };
+		3F66F2ACF0DD3F327147B597 /* TerminalWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4523527D6AC3A7A93488CD9 /* TerminalWindow.swift */; };
+		45E8FD460999AC577D86B6B5 /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7406C265842A48D8DC410499 /* LoomCore */; };
+		608420E68F8DBBBC16BB5B45 /* ACPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CAABA1C063D15EB192EF57E /* ACPTests.swift */; };
+		65B9B43EB26C9C0883FA6581 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D70A66980F97B5A53776691 /* main.swift */; };
 		66C5ACA41811E87DC8A6BBF6 /* claude in Resources */ = {isa = PBXBuildFile; fileRef = EB4EB0ADDE20D5270CA06604 /* claude */; };
+		701681FFC685ACE410732CAE /* terminal-agent in Resources */ = {isa = PBXBuildFile; fileRef = 8C73636B6460C043E70B609B /* terminal-agent */; };
 		756231021F38B03A8800025F /* AgentSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA26EFA9AD6DB99B9DB29B85 /* AgentSettingsView.swift */; };
 		7EF5336160758B0FF57C97FE /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 48B56149CF52F85EF4D6F9E1 /* LoomCore */; };
+		ADAFF439E579C30C9F1E529A /* acp-peer in Resources */ = {isa = PBXBuildFile; fileRef = 5B67148FFDCF879CF6B3999D /* acp-peer */; };
 		C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66C7DAF8442DC47C428C756 /* AnswerText.swift */; };
 		C1F07911F193DB2F00C98E4C /* ReferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA1C514F6299D3814F058F9 /* ReferenceView.swift */; };
+		D33ECC2DFE75D54DDD214986 /* NativeTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F527887637E8B145225719 /* NativeTerminalView.swift */; };
 		E52236471CA85E061B30B16E /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9E233C14A07453D71EE45FD /* WorkspaceView.swift */; };
-		F503EA6962BD4415274AC61E /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7406C265842A48D8DC410499 /* LoomCore */; };
+		E7F12205B8494AB1F203B7D5 /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3D5AB4274082ADFCE72AF9C9 /* LoomCore */; };
+		EC4FA1F0EC21AEAF3036FE3B /* TerminalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074D8941555E5C7537A65CB8 /* TerminalTests.swift */; };
+		F503EA6962BD4415274AC61E /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 59C77F644720BA8883A77F2C /* SwiftTerm */; };
+		F99C62A7AE6A1CED7FCCBB26 /* com.naijoug.loom.loomd.plist in CopyFiles */ = {isa = PBXBuildFile; fileRef = 0AE16BB4502AADD473E183D4 /* com.naijoug.loom.loomd.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		442A44553B25CEABBD4476EF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EADEC88272EF9E2231665DE4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4494226E0181F6507613A12F;
+			remoteInfo = LoomDaemon;
+		};
 		8E760568C7A7284A00EC8770 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = EADEC88272EF9E2231665DE4 /* Project object */;
@@ -31,17 +50,39 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		8A985A97F4E3C308727D3B2C /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LaunchAgents;
+			dstSubfolderSpec = 1;
+			files = (
+				F99C62A7AE6A1CED7FCCBB26 /* com.naijoug.loom.loomd.plist in CopyFiles */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		074D8941555E5C7537A65CB8 /* TerminalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalTests.swift; sourceTree = "<group>"; };
+		0AE16BB4502AADD473E183D4 /* com.naijoug.loom.loomd.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = com.naijoug.loom.loomd.plist; sourceTree = "<group>"; };
 		0BF161D0A01D333FCEE90233 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LoomUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2B0FFB7488C642A3912E1573 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		3D70A66980F97B5A53776691 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		4AA1C514F6299D3814F058F9 /* ReferenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceView.swift; sourceTree = "<group>"; };
+		5B67148FFDCF879CF6B3999D /* acp-peer */ = {isa = PBXFileReference; path = "acp-peer"; sourceTree = "<group>"; };
+		5CAABA1C063D15EB192EF57E /* ACPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ACPTests.swift; sourceTree = "<group>"; };
+		8C73636B6460C043E70B609B /* terminal-agent */ = {isa = PBXFileReference; path = "terminal-agent"; sourceTree = "<group>"; };
 		963C9562E58022F6638B9A90 /* Loom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Loom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A66C7DAF8442DC47C428C756 /* AnswerText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerText.swift; sourceTree = "<group>"; };
 		C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceTests.swift; sourceTree = "<group>"; };
 		CA26EFA9AD6DB99B9DB29B85 /* AgentSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSettingsView.swift; sourceTree = "<group>"; };
+		D4523527D6AC3A7A93488CD9 /* TerminalWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalWindow.swift; sourceTree = "<group>"; };
 		D6DED50231A3D73A7728A9CF /* loom */ = {isa = PBXFileReference; includeInIndex = 0; path = loom; sourceTree = BUILT_PRODUCTS_DIR; };
+		D7F527887637E8B145225719 /* NativeTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTerminalView.swift; sourceTree = "<group>"; };
 		E369B324C4114A056730FD50 /* nixie */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nixie; path = .; sourceTree = SOURCE_ROOT; };
+		E98102E5CA5FCD22134B5932 /* loomd */ = {isa = PBXFileReference; includeInIndex = 0; path = loomd; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9E233C14A07453D71EE45FD /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
 		EB4EB0ADDE20D5270CA06604 /* claude */ = {isa = PBXFileReference; path = claude; sourceTree = "<group>"; };
 		EC82E61E5EC8049886EEB3A6 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
@@ -52,7 +93,16 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F503EA6962BD4415274AC61E /* LoomCore in Frameworks */,
+				F503EA6962BD4415274AC61E /* SwiftTerm in Frameworks */,
+				45E8FD460999AC577D86B6B5 /* LoomCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0EB2D1FAC07949BE544FBCAE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				018D73110099E911B5B4C69C /* LoomCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -60,7 +110,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0647CA9788DC787DC0BB2357 /* LoomCore in Frameworks */,
+				0647CA9788DC787DC0BB2357 /* SwiftTerm in Frameworks */,
+				E7F12205B8494AB1F203B7D5 /* LoomCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -81,11 +132,22 @@
 				CA26EFA9AD6DB99B9DB29B85 /* AgentSettingsView.swift */,
 				A66C7DAF8442DC47C428C756 /* AnswerText.swift */,
 				2B0FFB7488C642A3912E1573 /* main.swift */,
+				D7F527887637E8B145225719 /* NativeTerminalView.swift */,
 				4AA1C514F6299D3814F058F9 /* ReferenceView.swift */,
+				D4523527D6AC3A7A93488CD9 /* TerminalWindow.swift */,
 				EC82E61E5EC8049886EEB3A6 /* Workspace.swift */,
 				E9E233C14A07453D71EE45FD /* WorkspaceView.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		5EDEDA3D78CA124262931C04 /* LoomDaemon */ = {
+			isa = PBXGroup;
+			children = (
+				3D70A66980F97B5A53776691 /* main.swift */,
+			);
+			name = LoomDaemon;
+			path = Sources/LoomDaemon;
 			sourceTree = "<group>";
 		};
 		753CD03CCDDF5021CA2DB91B /* LoomCLI */ = {
@@ -103,8 +165,10 @@
 				090DA5F3F5A54D15284D91A0 /* App */,
 				9D6C12AC9AD4CF2290D1DA4A /* Fixtures */,
 				753CD03CCDDF5021CA2DB91B /* LoomCLI */,
+				5EDEDA3D78CA124262931C04 /* LoomDaemon */,
 				89620B965B4D1BD52277B30C /* LoomUITests */,
 				966E296766036EA2FF676EA5 /* Packages */,
+				F01A1BFA46ABAB90737C3319 /* Packaging */,
 				9E36BCB38C06636714548028 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -112,6 +176,8 @@
 		89620B965B4D1BD52277B30C /* LoomUITests */ = {
 			isa = PBXGroup;
 			children = (
+				5CAABA1C063D15EB192EF57E /* ACPTests.swift */,
+				074D8941555E5C7537A65CB8 /* TerminalTests.swift */,
 				C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */,
 			);
 			name = LoomUITests;
@@ -129,7 +195,9 @@
 		9D6C12AC9AD4CF2290D1DA4A /* Fixtures */ = {
 			isa = PBXGroup;
 			children = (
+				5B67148FFDCF879CF6B3999D /* acp-peer */,
 				EB4EB0ADDE20D5270CA06604 /* claude */,
+				8C73636B6460C043E70B609B /* terminal-agent */,
 			);
 			name = Fixtures;
 			path = Tests/Fixtures;
@@ -140,9 +208,18 @@
 			children = (
 				D6DED50231A3D73A7728A9CF /* loom */,
 				963C9562E58022F6638B9A90 /* Loom.app */,
+				E98102E5CA5FCD22134B5932 /* loomd */,
 				1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		F01A1BFA46ABAB90737C3319 /* Packaging */ = {
+			isa = PBXGroup;
+			children = (
+				0AE16BB4502AADD473E183D4 /* com.naijoug.loom.loomd.plist */,
+			);
+			path = Packaging;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -163,25 +240,49 @@
 			);
 			name = LoomUITests;
 			packageProductDependencies = (
+				59C77F644720BA8883A77F2C /* SwiftTerm */,
 				7406C265842A48D8DC410499 /* LoomCore */,
 			);
 			productName = LoomUITests;
 			productReference = 1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		9038212A72A54A9C6553F951 /* LoomDesktop */ = {
+		4494226E0181F6507613A12F /* LoomDaemon */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = EC6CA056E1AD2AC1649A167F /* Build configuration list for PBXNativeTarget "LoomDesktop" */;
+			buildConfigurationList = 4036B301FD0221F00A142EEC /* Build configuration list for PBXNativeTarget "LoomDaemon" */;
 			buildPhases = (
-				0CBA9544E4E9E5A5040AFCDF /* Sources */,
-				4304D43920F6B372548DA619 /* Frameworks */,
+				1CA11C034F9F71B7D928781C /* Sources */,
+				0EB2D1FAC07949BE544FBCAE /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
+			name = LoomDaemon;
+			packageProductDependencies = (
+				7BCE84C87F7D17B860158646 /* LoomCore */,
+			);
+			productName = LoomDaemon;
+			productReference = E98102E5CA5FCD22134B5932 /* loomd */;
+			productType = "com.apple.product-type.tool";
+		};
+		9038212A72A54A9C6553F951 /* LoomDesktop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC6CA056E1AD2AC1649A167F /* Build configuration list for PBXNativeTarget "LoomDesktop" */;
+			buildPhases = (
+				0CBA9544E4E9E5A5040AFCDF /* Sources */,
+				8A985A97F4E3C308727D3B2C /* CopyFiles */,
+				4304D43920F6B372548DA619 /* Frameworks */,
+				C54154359B2CC1EC914BBBF8 /* Embed loomd */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D613F7F53CCE75CD75183AD7 /* PBXTargetDependency */,
+			);
 			name = LoomDesktop;
 			packageProductDependencies = (
+				235EB78223E35AB46454F19A /* SwiftTerm */,
 				3D5AB4274082ADFCE72AF9C9 /* LoomCore */,
 			);
 			productName = LoomDesktop;
@@ -220,6 +321,9 @@
 						ProvisioningStyle = Automatic;
 						TestTargetID = 9038212A72A54A9C6553F951;
 					};
+					4494226E0181F6507613A12F = {
+						ProvisioningStyle = Automatic;
+					};
 					9038212A72A54A9C6553F951 = {
 						ProvisioningStyle = Automatic;
 					};
@@ -239,6 +343,7 @@
 			mainGroup = 7CC0F36114125A754F7D2530;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				05BC6B0F7DFE33C2EE7BA8E1 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 				BED54A77C963BD308D840483 /* XCLocalSwiftPackageReference "." */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -246,6 +351,7 @@
 			projectRoot = "";
 			targets = (
 				C7783FACC53A1BE77585EEA8 /* LoomCommand */,
+				4494226E0181F6507613A12F /* LoomDaemon */,
 				9038212A72A54A9C6553F951 /* LoomDesktop */,
 				0D03B6D3CAD38D5BE31EFF4D /* LoomUITests */,
 			);
@@ -257,11 +363,36 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ADAFF439E579C30C9F1E529A /* acp-peer in Resources */,
 				66C5ACA41811E87DC8A6BBF6 /* claude in Resources */,
+				701681FFC685ACE410732CAE /* terminal-agent in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C54154359B2CC1EC914BBBF8 /* Embed loomd */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/loomd",
+			);
+			name = "Embed loomd";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchServices/loomd",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n/usr/bin/ditto \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0CBA9544E4E9E5A5040AFCDF /* Sources */ = {
@@ -270,7 +401,9 @@
 			files = (
 				756231021F38B03A8800025F /* AgentSettingsView.swift in Sources */,
 				C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */,
+				D33ECC2DFE75D54DDD214986 /* NativeTerminalView.swift in Sources */,
 				C1F07911F193DB2F00C98E4C /* ReferenceView.swift in Sources */,
+				3F66F2ACF0DD3F327147B597 /* TerminalWindow.swift in Sources */,
 				20624D081D9EE6FB1C510D61 /* Workspace.swift in Sources */,
 				E52236471CA85E061B30B16E /* WorkspaceView.swift in Sources */,
 				387085A2ED91A233029AD23D /* main.swift in Sources */,
@@ -281,7 +414,18 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				608420E68F8DBBBC16BB5B45 /* ACPTests.swift in Sources */,
+				28318EFBB2DA7DE901DEB4DD /* NativeTerminalView.swift in Sources */,
+				EC4FA1F0EC21AEAF3036FE3B /* TerminalTests.swift in Sources */,
 				3D1C170C3418F59A222DFE81 /* WorkspaceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1CA11C034F9F71B7D928781C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				65B9B43EB26C9C0883FA6581 /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -300,6 +444,11 @@
 			isa = PBXTargetDependency;
 			target = 9038212A72A54A9C6553F951 /* LoomDesktop */;
 			targetProxy = 8E760568C7A7284A00EC8770 /* PBXContainerItemProxy */;
+		};
+		D613F7F53CCE75CD75183AD7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4494226E0181F6507613A12F /* LoomDaemon */;
+			targetProxy = 442A44553B25CEABBD4476EF /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -353,6 +502,19 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native;
 				PRODUCT_NAME = Loom;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		CAED4AF874FA32FCDC72F61B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = loomd;
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -523,9 +685,31 @@
 			};
 			name = Debug;
 		};
+		FA17FA178ACD9124B317DBA5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_NAME = loomd;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		4036B301FD0221F00A142EEC /* Build configuration list for PBXNativeTarget "LoomDaemon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAED4AF874FA32FCDC72F61B /* Debug */,
+				FA17FA178ACD9124B317DBA5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		6BD92D6CB7613DB4E08CDEB8 /* Build configuration list for PBXProject "LoomDesktop" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -571,7 +755,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		05BC6B0F7DFE33C2EE7BA8E1 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = revision;
+				revision = 5c83a9d214e7354697624c11deb4e488bdcfabad;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		235EB78223E35AB46454F19A /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 05BC6B0F7DFE33C2EE7BA8E1 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
 		3D5AB4274082ADFCE72AF9C9 /* LoomCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LoomCore;
@@ -580,7 +780,16 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = LoomCore;
 		};
+		59C77F644720BA8883A77F2C /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 05BC6B0F7DFE33C2EE7BA8E1 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
 		7406C265842A48D8DC410499 /* LoomCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoomCore;
+		};
+		7BCE84C87F7D17B860158646 /* LoomCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LoomCore;
 		};

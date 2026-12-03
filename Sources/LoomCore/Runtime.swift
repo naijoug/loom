@@ -101,7 +101,7 @@ struct RuntimeConfiguration {
   let binding: String
   init(
     conversation: Conversation, directory: URL, executable: URL, snapshot: LaunchEnvironment,
-    writable: Bool
+    writable: Bool, acp: ACPLauncher? = nil
   ) throws {
     let env = try snapshot.child(conversation.agent, executable: executable, cwd: directory)
     var identity = [
@@ -110,6 +110,10 @@ struct RuntimeConfiguration {
       "model": conversation.model ?? "", "access": writable ? "write" : "read",
       "origin": snapshot.source == "terminal" ? "terminal" : "user",
     ]
+    if let acp {
+      identity["acp"] = try String(decoding: JSONEncoder().encode(acp.arguments), as: UTF8.self)
+      identity["launcher"] = acp.command
+    }
     if let attributes = try? FileManager.default.attributesOfItem(
       atPath: executable.resolvingSymlinksInPath().path)
     {
@@ -139,6 +143,7 @@ struct RuntimeConfiguration {
     switch conversation.agent {
     case .codex: paths = [(env["CODEX_HOME"] ?? home + "/.codex") + "/config.toml"]
     case .claude: paths = [(env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/settings.json"]
+    case .acp: paths = []
     case .opencode:
       paths = [
         env["OPENCODE_CONFIG"] ?? xdg + "/opencode/opencode.json", xdg + "/opencode/opencode.jsonc",

@@ -20,6 +20,9 @@ def run(*args):
         raise RuntimeError(f"{args[0:2]} exit {result.returncode}: {result.stderr[-400:]}")
     return result.stdout.strip()
 
+if backend := env.get("LOOM_TEST_OPENCODE_BACKEND"):
+    run("agent","backend","opencode",backend)
+
 def verify(agent):
     project = root / agent
     project.mkdir()

@@ -1,14 +1,14 @@
 import CryptoKit
 import Foundation
 
-public struct PermissionRequest: Identifiable, Equatable, Sendable {
+public struct PermissionRequest: Identifiable, Codable, Equatable, Sendable {
   public let id: UUID
   public let runID, attempt, conversation, providerRequestID, tool, detail: String
   public let agent: Agent
   let deadline: TimeInterval
 }
 
-public enum PermissionAnswer: Equatable {
+public enum PermissionAnswer: String, Codable, Equatable {
   case accepted, alreadyAnswered, conflict, expired, storageFailure
 }
 
@@ -107,13 +107,14 @@ final class TurnPermissions {
     return broker?.answer(r, allow: allow) ?? .expired
   }
 
-  func withdraw(key: String) throws {
+  @discardableResult func withdraw(key: String) throws -> Bool {
     guard let idx = waiting.firstIndex(where: { $0.request.providerRequestID == key }) else {
-      return
+      return false
     }
     let r = waiting.remove(at: idx).request
     broker?.dismiss(r)
     try record(r, "expired", nil)
+    return true
   }
   func request(key: String, tool: String, detail: String?, reply: @escaping (Bool) throws -> Void)
     throws

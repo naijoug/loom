@@ -4,19 +4,21 @@ import Foundation
 enum OpenCode {
   static let profile = "loom-local"
   typealias Rule = [String: String]
-  private static func rules(writeAccess: Bool) -> [Rule] {
+  private static func rules(writeAccess: Bool, approval: Bool) -> [Rule] {
     let allow = ["read", "glob", "grep"] + (writeAccess ? ["edit"] : [])
     var rules: [Rule] = [["action": "*", "resource": "*", "effect": "deny"]]
-    rules += allow.map { ["action": $0, "resource": "*", "effect": "allow"] }
+    rules += allow.map {
+      ["action": $0, "resource": "*", "effect": $0 == "edit" && approval ? "ask" : "allow"]
+    }
     rules += ["*.env", "*.env.*"].map { ["action": "read", "resource": $0, "effect": "deny"] }
     return rules
   }
-  static func environment(writeAccess: Bool) throws -> [String: String] {
+  static func environment(writeAccess: Bool, approval: Bool = false) throws -> [String: String] {
     let config: JSON = [
       "agents": [
         profile: [
           "description": "Loom local session", "mode": "primary",
-          "permissions": rules(writeAccess: writeAccess),
+          "permissions": rules(writeAccess: writeAccess, approval: approval),
         ]
       ],
       "policies": ["plugin.use", "mcp.use"].map {
@@ -28,15 +30,16 @@ enum OpenCode {
   }
   static func verify(
     executable: URL, cwd: URL, snapshot: LaunchEnvironment, writeAccess: Bool,
+    approval: Bool = false,
     check: () throws -> Void
   ) throws {
     let pipe = try Transport(
       agent: .opencode, executable: executable, arguments: ["debug", "agents", "--standalone"],
       cwd: cwd,
-      snapshot: snapshot, environment: environment(writeAccess: writeAccess))
+      snapshot: snapshot, environment: environment(writeAccess: writeAccess, approval: approval))
     defer { pipe.close() }
     let data = try pipe.collectOutput(check: check)
-    let required = rules(writeAccess: writeAccess)
+    let required = rules(writeAccess: writeAccess, approval: approval)
     guard let agents = try? JSONSerialization.jsonObject(with: data) as? [JSON] else {
       throw LoomError("OpenCode 权限清单不是完整 JSON（\(data.count) 字节）。")
     }

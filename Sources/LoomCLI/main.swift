@@ -4,6 +4,9 @@ import LoomCore
 
 let help = """
   Loom · native local agents
+    loom acp discover | register ID [--command PROGRAM [--arguments JSON_ARRAY]]
+    loom agent models AGENT
+    loom agent backend opencode acp|run
     loom project add PATH | project list
     loom agent list | agent doctor [codex|claude|opencode] [--test-model]
     --terminal-env uses explicitly exported terminal provider settings for this command.
@@ -12,6 +15,11 @@ let help = """
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
     loom research ask ID --question TEXT | research retry ID
     loom chat|research list | show ID | logs ID
+    loom run watch ID [--after-seq N] | run stop ID | runtime info
+    loom terminal list | new [--agent NAME] [--project ID] [--login] | stop ID
+    loom hook status | install claude | uninstall claude
+    loom permit list | permit allow ID | permit deny ID
+    --wait-for-approval allows another client to answer a writable turn.
     loom research sources ID | source ID --turn TURN --index N
     --timeout-seconds N sets the time limit (1–1200 seconds).
     Add --json for structured output. Ctrl-C stops a foreground run.
@@ -27,11 +35,15 @@ struct Args {
     while i < input.count {
       let key = input[i]
       i += 1
-      if ["--json", "--stdin", "--allow-write", "--terminal-env", "--test-model"].contains(key) {
+      if [
+        "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
+        "--wait-for-approval", "--login",
+      ].contains(key) {
         flags.insert(key)
       } else if [
-        "--project", "--agent", "--model", "--question", "--request-id", "--turn", "--index",
-        "--timeout-seconds",
+        "--command", "--arguments", "--project", "--agent", "--model", "--question", "--request-id",
+        "--turn", "--index",
+        "--timeout-seconds", "--after-seq",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]
@@ -124,7 +136,134 @@ func main() async throws -> Int32 {
   let w = a.words
   let machine = a.flags.contains("--json")
   guard w.count >= 2 else { throw Usage(help) }
-  let db = try Store()
+  let db = try DaemonClient()
+  let mutationID = a.options["--request-id"] ?? UUID().uuidString
+  if w == ["terminal", "list"] {
+    let list = try db.terminals()
+    writeLine(
+      machine
+        ? try json(list)
+        : list.map { "\($0.id)  \($0.agent)  " + ($0.exitCode.map { "exit \($0)" } ?? $0.status) }
+          .joined(separator: "\n"))
+    return 0
+  }
+  if w == ["terminal", "new"] {
+    db.useEnvironment(
+      await ShellEnvironment.shared.snapshot(terminal: a.flags.contains("--terminal-env")))
+    let agent: Agent
+    if let name = a.options["--agent"] {
+      guard let chosen = Agent(rawValue: name == "claude-code" ? "claude" : name) else {
+        throw Usage("Unknown agent")
+      }
+      agent = chosen
+    } else {
+      guard let first = try db.localAgents().first(where: { $0.available && !$0.agent.isCustomACP })
+      else {
+        throw Usage("No enabled local agent")
+      }
+      agent = first.agent
+    }
+    let t = try db.newTerminal(
+      agent: agent, project: a.options["--project"], login: a.flags.contains("--login"),
+      request: mutationID)
+    writeLine(machine ? try json(t) : t.id)
+    return 0
+  }
+  if w.count == 3, w.prefix(2) == ["terminal", "stop"] {
+    try db.stopTerminal(w[2])
+    return 0
+  }
+  if w == ["hook", "status"] || w == ["hook", "install", "claude"]
+    || w == ["hook", "uninstall", "claude"]
+  {
+    if w[1] != "status" { try db.setTerminalHook(w[1] == "install") }
+    let enabled = try db.terminalHookEnabled()
+    writeLine(
+      machine
+        ? try json(["claude": enabled])
+        : "Claude Code terminal hooks " + (enabled ? "enabled" : "disabled"))
+    return 0
+  }
+  if w.count == 3, w.prefix(2) == ["agent", "models"] {
+    guard let agent = Agent(rawValue: w[2]) else { throw Usage("Unknown agent") }
+    db.useEnvironment(
+      await ShellEnvironment.shared.snapshot(terminal: a.flags.contains("--terminal-env")))
+    let models = try db.models(agent)
+    writeLine(machine ? try json(models) : models.joined(separator: "\n"))
+    return 0
+  }
+  if w == ["acp", "discover"] {
+    db.useEnvironment(await ShellEnvironment.shared.snapshot())
+    for c in try db.discoverACP() {
+      writeLine(
+        machine ? try json(c) : c.id + "  " + c.command + " " + c.arguments.joined(separator: " "))
+    }
+    return 0
+  }
+  if w.count == 3, w.prefix(2) == ["acp", "register"] {
+    db.useEnvironment(await ShellEnvironment.shared.snapshot())
+    let command: String
+    let args: [String]
+    if let program = a.options["--command"] {
+      command = program
+      guard
+        let decoded = try? JSONDecoder().decode(
+          [String].self, from: Data((a.options["--arguments"] ?? "[]").utf8))
+      else {
+        throw Usage("--arguments expects a JSON string array")
+      }
+      args = decoded
+    } else {
+      guard a.options["--arguments"] == nil,
+        let preset = try db.discoverACP().first(where: { $0.id == w[2] })
+      else {
+        throw Usage("Choose an installed preset from acp discover, or pass --command PROGRAM")
+      }
+      command = preset.command
+      args = preset.arguments
+    }
+    let id = try db.registerACP(key: w[2], command: command, arguments: args)
+    writeLine(machine ? try json(["id": id]) : id)
+    return 0
+  }
+  if w.count == 4, w.prefix(3) == ["agent", "backend", "opencode"] {
+    try db.openCodeBackend(w[3])
+    writeLine(machine ? try json(["backend": w[3]]) : w[3])
+    return 0
+  }
+  if w == ["runtime", "info"] {
+    writeLine(try json(db.info()))
+    return 0
+  }
+  if w == ["permit", "list"] {
+    for r in try db.pending() {
+      writeLine(
+        machine ? try json(r) : "\(r.id.uuidString)  \(r.agent.name) · \(r.tool)\n\(r.detail)")
+    }
+    return 0
+  }
+  if w.count == 3, w[0] == "permit", ["allow", "deny"].contains(w[1]) {
+    let answer = try db.answer(w[2], allow: w[1] == "allow", request: mutationID)
+    writeLine(machine ? try json(answer) : answer.rawValue)
+    return [.accepted, .alreadyAnswered].contains(answer) ? 0 : 1
+  }
+  if w.count == 3, w[0] == "run" {
+    if w[1] == "stop" {
+      try db.stop(w[2], request: mutationID)
+      return 0
+    }
+    guard w[1] == "watch", let seq = Int(a.options["--after-seq"] ?? "0"), seq >= 0 else {
+      throw Usage(help)
+    }
+    try db.follow(w[2], afterSeq: seq) { entry in
+      if machine {
+        if let line = try? json(entry) { writeLine(line) }
+      } else {
+        writeLine("\(entry.seq)  \(entry.event.type)  \(entry.event.value)")
+      }
+    }
+    return 0
+  }
   if ["agent", "chat", "research"].contains(w[0])
     && ["list", "new", "doctor", "send", "ask", "retry"].contains(w[1])
   {
@@ -136,11 +275,12 @@ func main() async throws -> Int32 {
       let row = [
         "agent": config.agent.rawValue, "enabled": String(config.enabled),
         "executable": config.resolvedPath ?? "", "model": config.model ?? "",
+        "transport": config.acp == nil ? (config.agent == .opencode ? "run" : "native") : "acp",
       ]
       writeLine(
         machine
           ? try json(row)
-          : "\(config.agent.name)  \(config.enabled ? "enabled":"disabled")  \(config.resolvedPath ?? "not found")"
+          : "\(config.agent.isCustomACP ? config.agent.rawValue : config.agent.name)  \(config.enabled ? "enabled":"disabled")  \(config.resolvedPath ?? "not found")"
       )
     }
     return 0
@@ -152,16 +292,18 @@ func main() async throws -> Int32 {
     }
     let agents =
       w.count == 3
-      ? Agent.allCases.filter { $0.rawValue == (w[2] == "claude-code" ? "claude" : w[2]) }
+      ? try db.localAgents().map(\.agent).filter {
+        $0.rawValue == (w[2] == "claude-code" ? "claude" : w[2])
+      }
       : try db.localAgents().filter(\.enabled).map(\.agent)
     guard !agents.isEmpty else { throw Usage("No matching enabled agent. Open Agent Settings.") }
     var failed = false
     for agent in agents {
       let config = try db.agentSettings(agent)
-      var report = config.diagnostics()
+      var report = try db.diagnose(agent)
       if a.flags.contains("--test-model"), report["protocol"] == "ready" {
         do {
-          report["testedModel"] = try config.testModel()
+          report["testedModel"] = try db.testModel(agent)
           report["modelAccess"] = "verified"
         } catch {
           report["modelAccess"] = "failed"
@@ -190,7 +332,7 @@ func main() async throws -> Int32 {
     return 0
   }
   if w.count == 3 && w.prefix(2) == ["project", "add"] {
-    let p = try db.register(w[2])
+    let p = try db.register(w[2], request: mutationID)
     writeLine(machine ? try json(p) : p.id)
     return 0
   }
@@ -209,7 +351,7 @@ func main() async throws -> Int32 {
     throw Usage("Timeout must be 1–1200 seconds")
   }
   let c: Conversation
-  let request = a.options["--request-id"] ?? UUID().uuidString
+  let request = mutationID
   var retryOf: String?
   var question: String
   if w == [kind.rawValue, "new"] {
@@ -220,7 +362,11 @@ func main() async throws -> Int32 {
       }
       agent = chosen
     } else {
-      guard let first = try db.localAgents().first(where: \.available) else {
+      guard
+        let first = try db.localAgents().first(where: {
+          $0.available && (kind == .chat || !$0.agent.isCustomACP)
+        })
+      else {
         throw LoomError("No local agent is available. Open Agent Settings in Loom.")
       }
       agent = first.agent
@@ -228,7 +374,8 @@ func main() async throws -> Int32 {
     question = kind == .research ? try a.question() : ""
     if kind == .chat {
       c = try db.create(
-        kind, project: a.options["--project"], agent: agent, model: a.options["--model"])
+        kind, project: a.options["--project"], agent: agent, model: a.options["--model"],
+        request: request)
       writeLine(machine ? try json(c) : c.id)
       return 0
     }
@@ -291,10 +438,18 @@ func main() async throws -> Int32 {
       return 0
     }
     if kind == .research && w[1] == "retry" {
-      guard let last = try db.history(c.id).last, !["running", "completed"].contains(last.status)
-      else { throw Usage("No question to retry") }
-      retryOf = last.id
-      question = last.question
+      let turns = try db.history(c.id)
+      let original: Turn?
+      if let index = turns.firstIndex(where: { $0.request == request }), index > 0 {
+        original = turns[index - 1]
+      } else {
+        original = turns.last
+      }
+      guard let original, !["running", "completed"].contains(original.status) else {
+        throw Usage("No question to retry")
+      }
+      retryOf = original.id
+      question = original.question
     } else {
       guard w[1] == (kind == .chat ? "send" : "ask") else { throw Usage("Unknown action") }
       question = try a.question()
@@ -311,12 +466,12 @@ func main() async throws -> Int32 {
     c.id, question: question, request: request,
     allowWrite: a.flags.contains("--allow-write"), cancellation: stop, timeout: Double(seconds),
     approvals: terminalBroker(machine: machine, writable: a.flags.contains("--allow-write")),
-    retryOf: retryOf
+    waitForApproval: a.flags.contains("--wait-for-approval"), retryOf: retryOf
   ) { event in
     if event.type == "existing" { reused = true }
     if machine {
       if let line = try? json(event) { writeLine(line) }
-    } else if event.type == "textDelta" {
+    } else if ["textDelta", "snapshot"].contains(event.type) {
       FileHandle.standardOutput.write(Data(event.value.utf8))
     } else {
       writeLine("[\(event.type)] \(event.value)", to: .standardError)
