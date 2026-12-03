@@ -13,14 +13,25 @@ def out(**frame):
 def block(**event):
     out(type="stream_event", event=event, session_id="offline-session")
 
+tail = False
 for line in sys.stdin:
     msg = json.loads(line)
     if msg["type"] == "control_request":
         out(type="control_response", response={"subtype":"success","request_id":msg["request_id"]})
         if msg["request"]["subtype"] == "interrupt":
+            if tail:
+                block(type="content_block_delta", delta={"type":"text_delta","text":" tail"})
+                out(type="user",message={"content":[{"type":"tool_result","tool_use_id":"tool1"}]})
+                out(type="result",subtype="success",result="first tail",session_id="offline-session")
             sys.exit(0)
         continue
     prompt = msg["message"]["content"]
+    if prompt.splitlines()[-1] == "DISCONNECT":
+        sys.exit(0)
+    if prompt.splitlines()[-1] == "TAIL":
+        block(type="content_block_delta", delta={"type":"text_delta","text":"first"})
+        tail = True
+        continue
     if prompt.splitlines()[-1] == "WAIT":
         child = subprocess.Popen(["/bin/sleep","90"])
         Path(os.environ["LOOM_TEST_CHILD"]).write_text(str(child.pid))

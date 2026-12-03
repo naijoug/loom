@@ -13,6 +13,7 @@
 		387085A2ED91A233029AD23D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B0FFB7488C642A3912E1573 /* main.swift */; };
 		3D1C170C3418F59A222DFE81 /* WorkspaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */; };
 		66C5ACA41811E87DC8A6BBF6 /* claude in Resources */ = {isa = PBXBuildFile; fileRef = EB4EB0ADDE20D5270CA06604 /* claude */; };
+		756231021F38B03A8800025F /* AgentSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA26EFA9AD6DB99B9DB29B85 /* AgentSettingsView.swift */; };
 		7EF5336160758B0FF57C97FE /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 48B56149CF52F85EF4D6F9E1 /* LoomCore */; };
 		C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66C7DAF8442DC47C428C756 /* AnswerText.swift */; };
 		C1F07911F193DB2F00C98E4C /* ReferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA1C514F6299D3814F058F9 /* ReferenceView.swift */; };
@@ -38,6 +39,7 @@
 		963C9562E58022F6638B9A90 /* Loom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Loom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A66C7DAF8442DC47C428C756 /* AnswerText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerText.swift; sourceTree = "<group>"; };
 		C9996BE30AA42949ADD9EBD3 /* WorkspaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceTests.swift; sourceTree = "<group>"; };
+		CA26EFA9AD6DB99B9DB29B85 /* AgentSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSettingsView.swift; sourceTree = "<group>"; };
 		D6DED50231A3D73A7728A9CF /* loom */ = {isa = PBXFileReference; includeInIndex = 0; path = loom; sourceTree = BUILT_PRODUCTS_DIR; };
 		E369B324C4114A056730FD50 /* nixie */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nixie; path = .; sourceTree = SOURCE_ROOT; };
 		E9E233C14A07453D71EE45FD /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
@@ -76,6 +78,7 @@
 		090DA5F3F5A54D15284D91A0 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				CA26EFA9AD6DB99B9DB29B85 /* AgentSettingsView.swift */,
 				A66C7DAF8442DC47C428C756 /* AnswerText.swift */,
 				2B0FFB7488C642A3912E1573 /* main.swift */,
 				4AA1C514F6299D3814F058F9 /* ReferenceView.swift */,
@@ -265,6 +268,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				756231021F38B03A8800025F /* AgentSettingsView.swift in Sources */,
 				C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */,
 				C1F07911F193DB2F00C98E4C /* ReferenceView.swift in Sources */,
 				20624D081D9EE6FB1C510D61 /* Workspace.swift in Sources */,

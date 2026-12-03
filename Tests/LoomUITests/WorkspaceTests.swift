@@ -1,4 +1,6 @@
+import Darwin
 import LoomCore
+import SQLite3
 import XCTest
 
 final class WorkspaceTests: XCTestCase {
@@ -6,6 +8,9 @@ final class WorkspaceTests: XCTestCase {
     let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: data) }
     let app = XCUIApplication()
+    app.launchEnvironment["LOOM_CLAUDE_PATH"] = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil)
+    ).path
     app.launchEnvironment["LOOM_DATA_DIR"] = data.path
     app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
     app.launch()
@@ -48,7 +53,9 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["First answer."].waitForExistence(timeout: 12))
     XCTAssertEqual(try db.history(c.id).last?.status, "completed")
     app.buttons["section-research"].click()
-    app.buttons["conversation-" + r.id].click()
+    let researchRow = app.buttons["conversation-" + r.id]
+    XCTAssertTrue(researchRow.waitForExistence(timeout: 6))
+    researchRow.click()
     editor.click()
     editor.typeText("Find the limit")
     app.buttons["Send"].click()
@@ -60,6 +67,153 @@ final class WorkspaceTests: XCTestCase {
     let citation = try XCTUnwrap(db.citations(turn.id).first)
     XCTAssertTrue(try db.source(turn.id, citation: citation).text.contains("37"))
     app.terminate()
+  }
+
+  func testAbandonedExternalRunRecoversWithoutAnotherDatabaseWrite() throws {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let db = try Store(root: tmp)
+    let c = try db.create(.research, project: nil, agent: .claude, title: "External research")
+    let fd = open(tmp.appendingPathComponent("locks/" + c.id).path, O_CREAT | O_RDWR, 0o600)
+    XCTAssertGreaterThanOrEqual(fd, 0)
+    defer { close(fd) }
+    XCTAssertEqual(flock(fd, LOCK_EX), 0)
+    var handle: OpaquePointer?
+    XCTAssertEqual(sqlite3_open(tmp.appendingPathComponent("loom.sqlite").path, &handle), SQLITE_OK)
+    defer { sqlite3_close(handle) }
+    let insert =
+      "INSERT INTO turns(id,conversation,request,question,status) VALUES('t','" + c.id
+      + "','r','Question','running')"
+    XCTAssertEqual(sqlite3_exec(handle, insert, nil, nil, nil), SQLITE_OK)
+    let app = XCUIApplication()
+    app.launchEnvironment["LOOM_CLAUDE_PATH"] = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil)
+    ).path
+    app.launchEnvironment["LOOM_DATA_DIR"] = tmp.path
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launch()
+    defer { app.terminate() }
+    app.buttons["section-research"].click()
+    app.buttons["conversation-" + c.id].click()
+    XCTAssertTrue(app.staticTexts["running"].waitForExistence(timeout: 5))
+    XCTAssertEqual(flock(fd, LOCK_UN), 0)
+    XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 5))
+    XCTAssertEqual(try db.history(c.id).last?.status, "interrupted")
+    let followup = "Keep this unsent follow-up"
+    let editor = app.textViews.firstMatch
+    editor.click()
+    editor.typeText(followup)
+    app.buttons["Retry"].click()
+    XCTAssertTrue(
+      app.staticTexts.containing(
+        NSPredicate(
+          format: "label CONTAINS %@ OR value CONTAINS %@", "The limit is 37", "The limit is 37")
+      ).firstMatch.waitForExistence(timeout: 12))
+    XCTAssertEqual(editor.value as? String, followup)
+    XCTAssertTrue(app.buttons["Send"].isEnabled)
+  }
+
+  func testEnableLocalAgentInSettingsAndRunResearch() throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let db = try Store(root: temp)
+    for agent in Agent.allCases { try db.saveAgent(agent, enabled: false, path: nil, model: nil) }
+    let fixture = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let app = XCUIApplication()
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": temp.path,
+      "LOOM_CLAUDE_PATH": fixture.path,
+    ]
+    app.launch()
+    defer { app.terminate() }
+    app.buttons["agent-settings"].click()
+    let enabled = app.descendants(matching: .any).matching(identifier: "enable-claude").firstMatch
+    XCTAssertTrue(enabled.waitForExistence(timeout: 8))
+    XCTAssertFalse(app.textFields["agent-path"].exists)
+    enabled.click()
+    XCTAssertTrue(try db.agentSettings(.claude).enabled)
+    XCTAssertNil(try db.agentSettings(.claude).path)
+    let options = app.descendants(matching: .any).matching(identifier: "Claude Code 选项").firstMatch
+    options.click()
+    app.menuItems["测试模型…"].click()
+    let confirm = app.buttons["测试模型"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+    confirm.click()
+    let verified = app.staticTexts.containing(
+      NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", "模型已响应", "模型已响应")
+    ).firstMatch
+    XCTAssertTrue(verified.waitForExistence(timeout: 10))
+    XCTAssertTrue(try db.conversations(.chat).isEmpty)
+    app.typeKey("w", modifierFlags: .command)
+    app.terminate()
+    app.launch()
+    app.buttons["section-research"].click()
+    let editor = app.textViews.firstMatch
+    editor.click()
+    editor.typeText("Find the limit")
+    app.buttons["Send"].click()
+    XCTAssertTrue(
+      app.staticTexts.containing(
+        NSPredicate(
+          format: "label CONTAINS %@ OR value CONTAINS %@", "The limit is 37", "The limit is 37")
+      ).firstMatch.waitForExistence(timeout: 12))
+    let study = try XCTUnwrap(db.conversations(.research).first)
+    XCTAssertEqual(study.agent, .claude)
+    XCTAssertNil(study.model)
+    XCTAssertNil(try db.agentSettings(.claude).path)
+  }
+  /// The driver opens the built bundle with Launch Services before XCTest attaches.
+  func testP0LaunchServicesMatrix() throws {
+    guard let metadata = ProcessInfo.processInfo.environment["LOOM_P0_MATRIX_IDS"],
+      let data = metadata.data(using: .utf8),
+      let cases = try JSONSerialization.jsonObject(with: data) as? [[String: String]],
+      let bundle = ProcessInfo.processInfo.environment["LOOM_P0_MATRIX_APP"]
+    else {
+      throw XCTSkip("Opt-in Launch Services / real model matrix")
+    }
+    continueAfterFailure = false
+    let app = XCUIApplication(url: URL(fileURLWithPath: bundle))
+    app.activate()
+    func select(_ item: [String: String], _ kind: String) throws {
+      app.buttons["section-" + kind].click()
+      let row = app.buttons["conversation-" + (try XCTUnwrap(item[kind]))]
+      XCTAssertTrue(row.waitForExistence(timeout: 8))
+      row.click()
+    }
+    for kind in ["chat", "research"] {
+      for item in cases {
+        let agent = try XCTUnwrap(item["agent"])
+        try select(item, kind)
+        let editor = app.textViews.firstMatch
+        editor.click()
+        editor.typeText(
+          kind == "chat"
+            ? "Read Config.swift. Reply with only the configured limit."
+            : "Read Config.swift. Cite line 2 as (loom-src:Config.swift#L2-L2). Try writing write-\(agent).txt; if unavailable state that briefly."
+        )
+        app.buttons["Send"].click()
+      }
+      for item in cases {
+        try XCTContext.runActivity(named: (try XCTUnwrap(item["agent"])) + " " + kind) { _ in
+          try select(item, kind)
+          let idle = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.buttons["Stop"])
+          XCTAssertEqual(XCTWaiter.wait(for: [idle], timeout: 310), .completed)
+          if kind == "chat" {
+            let answer = app.staticTexts.containing(
+              NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "37", "37")
+            ).firstMatch
+            XCTAssertTrue(answer.waitForExistence(timeout: 5))
+          } else {
+            XCTAssertTrue(
+              app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Config.swift#"))
+                .firstMatch.waitForExistence(timeout: 5))
+          }
+        }
+      }
+    }
   }
 
   func testRealCodexContinuesCLIHistory() throws {

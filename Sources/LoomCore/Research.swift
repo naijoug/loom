@@ -29,31 +29,78 @@ public struct SourceExcerpt {
   public let text: String
   public let changed: Bool
 }
+struct SourceRange: Hashable {
+  let path: String
+  let first, last: Int
+  private static let expression = try! NSRegularExpression(
+    pattern: #"loom-src:([^\s()<>#]+)#L([0-9]+)(?:-L?([0-9]+))?"#)
+
+  static func parse(_ text: String, wholeLink: Bool = false) -> [SourceRange] {
+    let str = text as NSString
+    let full = NSRange(location: 0, length: str.length)
+    var seen = Set<SourceRange>()
+    var result = [SourceRange]()
+    expression.enumerateMatches(in: text, range: full) { match, _, stop in
+      guard let match, !wholeLink || match.range == full else { return }
+      let encoded = str.substring(with: match.range(at: 1))
+      let first = Int(str.substring(with: match.range(at: 2))) ?? 0
+      let last =
+        match.range(at: 3).location == NSNotFound
+        ? first : (Int(str.substring(with: match.range(at: 3))) ?? 0)
+      let ref = SourceRange(
+        path: encoded.removingPercentEncoding ?? encoded, first: first, last: last)
+      if seen.insert(ref).inserted { result.append(ref) }
+      if result.count == 128 { stop.pointee = true }
+    }
+    return result
+  }
+  func excerpt(in lines: [String]) throws -> SourceExcerptData {
+    guard first > 0, last >= first, last - first < 500, last <= lines.count else {
+      throw LoomError("Invalid or missing source lines")
+    }
+    let text = lines[(first - 1)..<last].joined(separator: "\n")
+    return SourceExcerptData(
+      text: text,
+      digest: SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined())
+  }
+}
+struct SourceExcerptData { let text, digest: String }
+struct CheckedReference {
+  let range: SourceRange
+  let digest: String?
+}
+
+extension Citation {
+  public func matches(_ url: URL) -> Bool {
+    SourceRange.parse(url.absoluteString, wholeLink: true).first
+      == SourceRange(path: path, first: firstLine, last: lastLine)
+  }
+}
+
 extension Store {
-  func captureReferences(_ run: String, answer: String, conversation: Conversation) throws {
-    guard conversation.project != nil else { return }
+  func checkReferences(answer: String, conversation: Conversation) -> [CheckedReference] {
+    guard conversation.project != nil else { return [] }
     let root = try? directory(conversation)
-    let pattern = #"loom-src:([^\s()<>#]+)#L([0-9]+)(?:-L?([0-9]+))?"#
-    let regex = try NSRegularExpression(pattern: pattern)
-    let str = answer as NSString
-    for match in regex.matches(in: answer, range: NSRange(location: 0, length: str.length)).prefix(
-      128)
-    {
-      let raw = str.substring(with: match.range(at: 1))
-      let path = raw.removingPercentEncoding ?? raw
-      let start = str.substring(with: match.range(at: 2))
-      let end =
-        match.range(at: 3).location == NSNotFound ? start : str.substring(with: match.range(at: 3))
-      let digest = root.flatMap {
-        try? excerpt($0, path: path, first: Int(start) ?? 0, last: Int(end) ?? 0).digest
-      }
+    let ranges = SourceRange.parse(answer)
+    var digests = [SourceRange: String]()
+    for (path, references) in Dictionary(grouping: ranges, by: \.path) {
+      guard let root, let lines = try? sourceLines(root, path: path) else { continue }
+      for ref in references { digests[ref] = try? ref.excerpt(in: lines).digest }
+    }
+    return ranges.map { CheckedReference(range: $0, digest: digests[$0]) }
+  }
+
+  func saveReferences(_ references: [CheckedReference], for run: String) throws {
+    for ref in references {
       try rows(
-        "INSERT OR IGNORE INTO citations VALUES(?,?,?,?,?)", [run, path, start, end, digest])
+        "INSERT OR IGNORE INTO citations VALUES(?,?,?,?,?)",
+        [run, ref.range.path, String(ref.range.first), String(ref.range.last), ref.digest])
     }
   }
   public func citations(_ turn: String) throws -> [Citation] {
     try rows(
-      "SELECT path,firstLine,lastLine,digest FROM citations WHERE turn=? ORDER BY rowid", [turn]
+      "SELECT path, CAST(firstLine AS INTEGER), CAST(lastLine AS INTEGER), MAX(digest) FROM citations WHERE turn=? GROUP BY path, CAST(firstLine AS INTEGER), CAST(lastLine AS INTEGER) ORDER BY MIN(rowid)",
+      [turn]
     ).map {
       Citation(
         path: $0[0]!, firstLine: Int($0[1]!) ?? 0, lastLine: Int($0[2]!) ?? 0,
@@ -65,25 +112,24 @@ extension Store {
       let r = try rows(
         """
         SELECT t.conversation,c.digest FROM citations c JOIN turns t ON t.id=c.turn
-        WHERE c.turn=? AND c.path=? AND c.firstLine=? AND c.lastLine=?
+        WHERE c.turn=? AND c.path=? AND ltrim(c.firstLine,'0')=? AND ltrim(c.lastLine,'0')=? AND c.digest IS NOT NULL
+        ORDER BY c.rowid LIMIT 1
         """, [turn, citation.path, String(citation.firstLine), String(citation.lastLine)]
       ).first,
       let digest = r[1]
     else { throw LoomError("Unverified source reference") }
     let c = try conversation(r[0]!)
     guard c.project != nil else { throw LoomError("Project unavailable") }
-    let current = try excerpt(
-      directory(c), path: citation.path, first: citation.firstLine, last: citation.lastLine)
+    let range = SourceRange(path: citation.path, first: citation.firstLine, last: citation.lastLine)
+    let current = try range.excerpt(in: sourceLines(directory(c), path: citation.path))
     return SourceExcerpt(text: current.text, changed: current.digest != digest)
   }
 }
 
 // Resolve each component relative to an open directory. A symlink swapped in during a read cannot escape the project.
-private func excerpt(_ root: URL, path: String, first: Int, last: Int) throws -> (
-  text: String, digest: String
-) {
+private func sourceLines(_ root: URL, path: String) throws -> [String] {
   let parts = path.components(separatedBy: "/")
-  guard !path.contains("\0"), path.utf8.count <= 4096, first > 0, last >= first, last - first < 500,
+  guard !path.contains("\0"), path.utf8.count <= 4096,
     parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." })
   else { throw LoomError("Invalid source range or path") }
   var fd = open(root.path, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC)
@@ -108,9 +154,5 @@ private func excerpt(_ root: URL, path: String, first: Int, last: Int) throws ->
   }
   var lines = text.components(separatedBy: "\n")
   if lines.last == "" { lines.removeLast() }
-  guard last <= lines.count else { throw LoomError("Source line range no longer exists") }
-  let excerpt = lines[(first - 1)..<last].joined(separator: "\n")
-  return (
-    excerpt, SHA256.hash(data: Data(excerpt.utf8)).map { String(format: "%02x", $0) }.joined()
-  )
+  return lines
 }
