@@ -146,7 +146,14 @@ struct WorkspaceView: View {
           HStack {
             if workspace.kind == .chat {
               Toggle("Allow project edits this turn", isOn: $workspace.writeAccess).toggleStyle(
-                .checkbox)
+                .checkbox
+              ).accessibilityIdentifier("turn-write")
+              if workspace.writeAccess {
+                Text(
+                  workspace.selectedAgent?.agent.supportsToolApproval == true ? "按请求逐项审批" : "仅回合授权"
+                )
+                .font(.caption).foregroundStyle(.secondary)
+              }
             } else {
               Label("Read-only", systemImage: "lock").font(.caption).foregroundStyle(.secondary)
             }
@@ -177,7 +184,32 @@ struct WorkspaceView: View {
       Button("Allow and send") {
         workspace.send()
         workspace.writeAccess = false
-      }
+      }.accessibilityIdentifier("turn-confirm")
+    }
+    .sheet(item: Binding(get: { workspace.permission }, set: { _ in })) { request in
+      VStack(alignment: .leading, spacing: 12) {
+        Text("允许这次操作？").font(.headline)
+        Text(request.agent.name + " · " + request.tool)
+        Text(
+          workspace.items.first(where: { $0.id == request.conversation })?.title
+            ?? request.conversation
+        )
+        .font(.caption).foregroundStyle(.secondary)
+        ScrollView([.vertical, .horizontal]) {
+          Text(request.detail).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        HStack {
+          Spacer()
+          Button("停止回合") {
+            workspace.db?.interruptSession(request.conversation, runID: request.runID)
+          }
+          Button("拒绝") { workspace.answer(request, allow: false) }.keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("approval-deny")
+          Button("仅允许这一次") { workspace.answer(request, allow: true) }.accessibilityIdentifier(
+            "approval-allow")
+        }
+      }.padding(18).frame(minWidth: 480, minHeight: 240)
+        .interactiveDismissDisabled()
     }
     .alert(
       "Loom",

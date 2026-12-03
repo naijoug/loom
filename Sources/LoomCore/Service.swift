@@ -12,7 +12,7 @@ extension Store {
   @discardableResult public func send(
     _ id: String, question: String, request: String = UUID().uuidString,
     allowWrite: Bool = false, cancellation: Cancellation = Cancellation(),
-    timeout: TimeInterval = 300, retryOf: String? = nil,
+    timeout: TimeInterval = 300, approvals: PermissionBroker? = nil, retryOf: String? = nil,
     emit: @escaping (RunEvent) -> Void = { _ in }
   ) throws -> Turn {
     let c = try conversation(id)
@@ -50,10 +50,14 @@ extension Store {
       }
       // Bind native handles to the selected launcher so changing the executable replays Loom history.
       let permission = allowWrite ? "write:" : "read:"
-      let mode = permission + Data(executable.path.utf8).base64EncodedString() + ":"
-
+      let configuration = try RuntimeConfiguration(
+        conversation: current, directory: cwd, executable: executable,
+        snapshot: settings.environment, writable: allowWrite)
+      let mode = configuration.binding
+      let oldMode = permission + Data(executable.path.utf8).base64EncodedString() + ":"
       let native = current.native.flatMap {
         if $0.hasPrefix(mode) { return String($0.dropFirst(mode.count)) }
+        if $0.hasPrefix(oldMode) { return String($0.dropFirst(oldMode.count)) }
         // Existing unbound handles predate configurable paths. Keep them for auto-discovery only.
         if settings.path == nil && $0.hasPrefix(permission) {
           let legacy = String($0.dropFirst(permission.count))
@@ -62,7 +66,11 @@ extension Store {
         return nil
       }
       // Rebuild context after interrupted runs or changes in permission.
-      let resume = prior.last?.status == "completed" ? native : nil
+      let candidate = prior.last?.status == "completed" ? native : nil
+      let session = runtime.startOrResume(
+        id, configuration: configuration.live, previousRun: prior.last?.id, native: candidate)
+      defer { runtime.end(id) }
+      let resume = session.configurationChanged ? nil : candidate
       func preparedPrompt(replay: Bool) -> String {
         var prompt = question
         if replay && !prior.isEmpty {
@@ -110,15 +118,34 @@ extension Store {
         pending = ""
         lastFlush = ProcessInfo.processInfo.systemUptime
       }
+      let deadline = ProcessInfo.processInfo.systemUptime + timeout
+      let channel = TurnPermissions(
+        run: run, conversation: current, broker: allowWrite ? approvals : nil,
+        cancellation: cancellation, deadline: deadline
+      ) { request, state, allow in
+        try self.recordApproval(request, state, allow)
+        // User answers may arrive on another thread; all stream callbacks run on the protocol worker.
+        if state != "decided" {
+          try flush()
+          emit(
+            RunEvent(
+              "approval", run,
+              [request.id.uuidString, request.tool, state, allow.map { $0 ? "allow" : "deny" }]
+                .compactMap { $0 }.joined(separator: " · ")))
+        }
+      }
       do {
         let call = AgentCall(
           c: current, snapshot: settings.environment, executable: executable, directory: cwd,
           prompt: preparedPrompt(replay: resume == nil),
           replayPrompt: { preparedPrompt(replay: true) }, writeAccess: allowWrite, resume: resume,
-          cancellation: cancellation, deadline: ProcessInfo.processInfo.systemUptime + timeout,
+          cancellation: cancellation, deadline: deadline, permissions: channel,
           tick: { if ProcessInfo.processInfo.systemUptime - lastFlush >= 0.06 { try flush() } }
         ) { update in
           switch update {
+          case .runtime(let status):
+            try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "runtime", status])
+            emit(RunEvent("runtime", run, status))
           case .model: break
           case .replay(let reason):
             detail = reason
@@ -139,7 +166,10 @@ extension Store {
             emit(RunEvent(event, run, value))
           }
         }
-        nextNative = try call.execute()
+        nextNative = try session.send(call)
+        guard !channel.hasPending else {
+          throw LoomError("Agent ended with an unresolved approval")
+        }
         guard hasContent else { throw LoomError("Agent returned an empty answer") }
       } catch Stop.cancelled {
         state = "cancelled"
@@ -154,6 +184,8 @@ extension Store {
         state = "failed"
         detail = error.localizedDescription
       }
+      if state != "completed" { session.close() }
+      try channel.finish()
       try flush()
       var references = [CheckedReference]()
       if state == "completed", c.kind == .research {
@@ -161,12 +193,21 @@ extension Store {
         references = checkReferences(answer: answer, conversation: c)
       }
       try transaction {
+        // A storage failure during approval dispatch can leave an unsent decision.
+        // Close it with the turn; preserve any uncertain pipe write for diagnostics.
+        try rows(
+          "UPDATE approvals SET delivery='expired' WHERE turn=? AND delivery IN ('requested','decided')",
+          [run])
         try saveReferences(references, for: run)
         try rows("INSERT INTO events VALUES(?,?,?)", [run, "finished", state])
         try rows("UPDATE turns SET status=?,detail=? WHERE id=?", [state, detail, run])
         try rows(
           "UPDATE conversations SET native=? WHERE id=?",
           [state == "completed" ? nextNative.map { mode + $0 } : nil, id])
+      }
+      if state == "completed", let nextNative, current.agent.supportsLiveSession {
+        session.nativeID = nextNative
+        runtime.park(session, id: id, configuration: configuration.live, run: run)
       }
       emit(RunEvent("finished", run, state))
       guard let result = try history(id).last else { throw LoomError("Run missing from history") }

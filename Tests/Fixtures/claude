@@ -16,6 +16,10 @@ def block(**event):
 tail = False
 for line in sys.stdin:
     msg = json.loads(line)
+    if msg["type"] == "control_response":
+        allow = msg["response"]["response"]["behavior"]=="allow"
+        out(type="result",subtype="success",result="approved" if allow else "denied",session_id="offline-session")
+        continue
     if msg["type"] == "control_request":
         out(type="control_response", response={"subtype":"success","request_id":msg["request_id"]})
         if msg["request"]["subtype"] == "interrupt":
@@ -26,6 +30,9 @@ for line in sys.stdin:
             sys.exit(0)
         continue
     prompt = msg["message"]["content"]
+    if prompt.splitlines()[-1] == "APPROVAL":
+        out(type="control_request",request_id="ask",request={"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"test.txt","content":"fixture"}})
+        continue
     if prompt.splitlines()[-1] == "DISCONNECT":
         sys.exit(0)
     if prompt.splitlines()[-1] == "TAIL":

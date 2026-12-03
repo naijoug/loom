@@ -21,6 +21,11 @@ def delta(text):
 
 for line in sys.stdin:
     msg = json.loads(line)
+    if "result" in msg and msg.get("id") == "ask":
+        decision = msg["result"]["decision"]
+        delta("approved" if decision=="accept" else "denied")
+        notify("turn/completed",turn={"id":turn,"status":"completed"})
+        continue
     method = msg["method"]
     params = msg.get("params", {})
     with trace.open("a") as f:
@@ -36,9 +41,13 @@ for line in sys.stdin:
         send({"id":msg["id"], "error":{"code":-32600,"message":reason}})
         continue
     elif method in ("thread/start","thread/resume"):
-        result = {"thread":{"id":thread},"approvalPolicy":"never","sandbox":{"type":"readOnly"}}
+        result = {"thread":{"id":thread},"approvalPolicy":params["approvalPolicy"],"sandbox":{"type":"workspaceWrite" if params["sandbox"]=="workspace-write" else "readOnly"}}
     elif method == "turn/start":
         send({"id":msg["id"],"result":{"turn":{"id":turn}}})
+        if params["input"][0]["text"].splitlines()[-1]=="APPROVAL":
+            send({"id":"ask","method":"item/commandExecution/requestApproval","params":{
+                "threadId":thread,"turnId":turn,"itemId":"cmd","command":"/bin/pwd","cwd":os.getcwd()}})
+            continue
         delta("first")
         if mode != "tail":
             notify("turn/completed",turn={"id":turn,"status":"failed" if mode=="failed" else "completed"})
