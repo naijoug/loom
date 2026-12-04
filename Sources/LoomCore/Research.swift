@@ -72,7 +72,14 @@ struct CheckedReference {
 
 extension Citation {
   public func matches(_ url: URL) -> Bool {
-    SourceRange.parse(url.absoluteString, wholeLink: true).first
+    guard url.scheme == "loom-src" else { return false }
+    var link = url.absoluteString
+    // Some Foundation versions encode the fragment separator of an opaque URL.
+    // Restore only the final line marker; encoded characters in the path remain intact.
+    if !link.contains("#"), let marker = link.range(of: "%23L", options: .backwards) {
+      link.replaceSubrange(marker, with: "#L")
+    }
+    return SourceRange.parse(link, wholeLink: true).first
       == SourceRange(path: path, first: firstLine, last: lastLine)
   }
 }

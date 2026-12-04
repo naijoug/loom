@@ -102,7 +102,10 @@ final class StoreTests: XCTestCase {
     let refs = try db.citations("t")
     XCTAssertEqual(refs.count, 4)
     let valid = try XCTUnwrap(refs.first(where: \.verified))
-    XCTAssertTrue(valid.matches(try XCTUnwrap(URL(string: "loom-src:Source.swift#L02-L002"))))
+    for link in ["loom-src:Source.swift#L02-L002", "loom-src:Source.swift%23L02-L002"] {
+      let url = try XCTUnwrap(URL(string: link))
+      XCTAssertTrue(valid.matches(url), "Expected \(valid.id) to match \(url.absoluteString)")
+    }
     XCTAssertEqual(refs.filter(\.verified).count, 1)
     XCTAssertEqual(try db.source("t", citation: valid).text, "second")
     try Data("first\nchanged\n".utf8).write(to: source)
