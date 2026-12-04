@@ -182,7 +182,7 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertTrue(options.waitForExistence(timeout: 8), app.debugDescription)
     options.click()
     app.menuItems["测试模型…"].click()
-    let confirm = app.buttons["测试模型"]
+    let confirm = app.windows.buttons["测试模型"]
     XCTAssertTrue(confirm.waitForExistence(timeout: 4))
     confirm.click()
     let verified = app.staticTexts.containing(
