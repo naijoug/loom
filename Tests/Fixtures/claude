@@ -1,0 +1,62 @@
+#!/usr/bin/python3
+"""Offline peer for testing the host's Claude stream-json protocol."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+def out(**frame):
+    print(json.dumps(frame), flush=True)
+
+def block(**event):
+    out(type="stream_event", event=event, session_id="offline-session")
+
+tail = False
+turns = 0
+for line in sys.stdin:
+    msg = json.loads(line)
+    if msg["type"] == "control_response":
+        allow = msg["response"]["response"]["behavior"]=="allow"
+        out(type="result",subtype="success",result="approved" if allow else "denied",session_id="offline-session")
+        continue
+    if msg["type"] == "control_request":
+        out(type="control_response", response={"subtype":"success","request_id":msg["request_id"]})
+        if msg["request"]["subtype"] == "interrupt":
+            if tail:
+                block(type="content_block_delta", delta={"type":"text_delta","text":" tail"})
+                out(type="user",message={"content":[{"type":"tool_result","tool_use_id":"tool1"}]})
+                out(type="result",subtype="success",result="first tail",session_id="offline-session")
+            sys.exit(0)
+        continue
+    prompt = msg["message"]["content"]
+    turns += 1
+    if prompt.splitlines()[-1] == "APPROVAL":
+        out(type="control_request",request_id="ask",request={"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"test.txt","content":"fixture"}})
+        continue
+    if prompt.splitlines()[-1] == "DISCONNECT":
+        sys.exit(0)
+    if prompt.splitlines()[-1] == "TAIL":
+        block(type="content_block_delta", delta={"type":"text_delta","text":"first"})
+        tail = True
+        continue
+    if prompt.splitlines()[-1] == "WAIT":
+        child = subprocess.Popen(["/bin/sleep","90"])
+        Path(os.environ["LOOM_TEST_CHILD"]).write_text(str(child.pid))
+        time.sleep(90)
+    if prompt.endswith("RETRY"):
+        marker = Path(os.environ["LOOM_TEST_CHILD"] + ".retry")
+        if not marker.exists():
+            marker.touch()
+            out(type="result",subtype="error",is_error=True,result="fixture failure")
+            continue
+    if "Return a Markdown report" in prompt:
+        text = "The limit is 37. [Definition](loom-src:Config.swift#L2-L2)"
+    else:
+        text = "Native resume." if turns > 1 or "--resume" in sys.argv else "First answer."
+    block(type="message_start")
+    block(type="content_block_delta", delta={"type":"text_delta","text":text})
+    out(type="assistant",message={"content":[{"type":"text","text":text},{"type":"tool_use","name":"Read","id":"tool1"}]})
+    out(type="user",message={"content":[{"type":"tool_result","tool_use_id":"tool1"}]})
+    out(type="result",subtype="success",result=text,session_id="offline-session")

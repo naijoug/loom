@@ -1,0 +1,76 @@
+#!/usr/bin/python3
+"""Interactive local peer; used only in a temporary project."""
+import json
+import os
+from pathlib import Path
+import select
+import subprocess
+import sys
+import time
+import termios
+
+def say(value):
+    print(value, flush=True)
+
+def report(state):
+    os.write(1, b"\x1b]750")
+    time.sleep(.01)
+    os.write(1, f"1;state={state}\x1b\\".encode())
+
+if not all(os.isatty(i) for i in (0, 1, 2)) or os.tcgetpgrp(0) != os.getpgrp():
+    sys.exit(79)
+say("PTY ready")
+Path("terminal.pid").write_text(str(os.getpid()))
+hooks = {}
+if "--settings" in sys.argv:
+    hooks = json.loads(sys.argv[sys.argv.index("--settings")+1])["hooks"]
+for line in sys.stdin:
+    cmd = line.rstrip("\r\n")
+    if cmd == "exit":
+        say("last output")
+        sys.exit(7)
+    if cmd == "size":
+        size = os.get_terminal_size()
+        say(f"size={size.columns}x{size.lines}")
+    elif cmd == "detached-query":
+        mode = termios.tcgetattr(0)
+        raw = mode.copy()
+        raw[3] &= ~(termios.ICANON | termios.ECHO)
+        termios.tcsetattr(0,termios.TCSANOW,raw)
+        time.sleep(.2)
+        os.write(1,b"\x1b[6n")
+        answer = b""
+        while len(answer) < 48 and not answer.endswith(b"R") and select.select([0],[],[],2)[0]:
+            answer += os.read(0,1)
+        termios.tcsetattr(0,termios.TCSANOW,mode)
+        say("device replied" if answer.startswith(b"\x1b[") and answer.endswith(b"R") else "no device")
+    elif cmd == "background":
+        child = subprocess.Popen(["/bin/sleep","60"],preexec_fn=os.setpgrp)
+        Path("terminal-job.pid").write_text(str(child.pid))
+        say("background started")
+    elif cmd == "spoof":
+        os.write(1,b"\x1b]7501;state=error:loom=other:terminal=other:run=other\x07")
+        say("scope tested")
+    elif cmd == "secret":
+        mode = termios.tcgetattr(0)
+        hidden = mode.copy()
+        hidden[3] &= ~termios.ECHO
+        termios.tcsetattr(0,termios.TCSANOW,hidden)
+        say("secret prompt")
+        sys.stdin.readline()
+        termios.tcsetattr(0,termios.TCSANOW,mode)
+        say("secret consumed")
+    elif cmd == "overflow":
+        for i in range(8000):
+            print(f"{i:05} " + "."*72)
+        say("end of scrollback")
+    elif cmd.startswith("report "):
+        report(cmd.split()[1])
+    elif cmd == "hook":
+        h = hooks.get("UserPromptSubmit", [])
+        if h:
+            os.system(h[0]["hooks"][0]["command"])
+        say("hook installed" if h else "hook absent")
+    else:
+        Path("terminal-input.txt").write_text(cmd)
+        say("received=" + cmd)
