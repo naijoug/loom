@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+"""Headless OpenCode peer used by the offline permission / config integration checks."""
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+if args == ["acp"]:
+    peer=os.path.join(os.path.dirname(__file__), "acp-peer")
+    os.execv(peer,[peer])
+assert "--standalone" in args
+config = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
+rules = config["agents"]["loom-local"]["permissions"]
+if args[0] == "debug":
+    if os.environ.get("LOOM_TEST_UNSAFE_PROFILE"):
+        rules = rules + [{"action":"shell","resource":"*","effect":"allow"}]
+    print(json.dumps([{"id":"loom-local","permissions":rules}]))
+elif args[0] == "run":
+    assert args[args.index("--agent")+1] == "loom-local"
+    assert args[args.index("--model")+1] == "fixture/model"
+    assert rules[0] == {"action":"*","resource":"*","effect":"deny"}
+    prompt = sys.stdin.read()
+    text = "Resume OK" if "--session" in args else "Chat OK"
+    if "Return a Markdown report" in prompt:
+        text = "Limit 37. [Source](loom-src:Config.swift#L2-L2)"
+        assert not any(r["action"] == "edit" and r["effect"] == "allow" for r in rules)
+    for event,part in [("step_start",{}),("tool_use",{"tool":"read","id":"sample"}),
+                       ("text",{"text":text}),("step_finish",{"reason":"stop"})]:
+        print(json.dumps({"type":event,"sessionID":"ses_fixture","part":part}))
+else:
+    sys.exit(2)

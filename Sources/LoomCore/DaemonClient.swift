@@ -1,0 +1,185 @@
+import Foundation
+
+extension DaemonClient {
+  public func info() throws -> [String: String] { try rpc("runtime.info") }
+  public func revision() throws -> String { try rpc("revision") }
+  public func projects() throws -> [Project] { try rpc("project.list") }
+  public func register(_ path: String, request: String = UUID().uuidString) throws -> Project {
+    try rpc(
+      "project.add",
+      ["path": URL(fileURLWithPath: path).standardizedFileURL.path, "request": request])
+  }
+  public func create(
+    _ kind: Kind, project: String?, agent: Agent, model: String? = nil,
+    request: String = UUID().uuidString
+  ) throws -> Conversation {
+    var p = ["kind": kind.rawValue, "agent": agent.rawValue, "request": request]
+    p["project"] = project
+    p["model"] = model
+    return try rpc("conversation.new", p)
+  }
+  public func researchForRequest(
+    _ request: String, question: String, project: String?, agent: Agent, model: String?
+  ) throws -> Conversation {
+    var p = ["question": question, "agent": agent.rawValue, "request": request]
+    p["project"] = project
+    p["model"] = model
+    return try rpc("research.new", p)
+  }
+  public func conversations(_ kind: Kind) throws -> [Conversation] {
+    try rpc("conversation.list", ["kind": kind.rawValue])
+  }
+  public func conversation(_ id: String) throws -> Conversation {
+    try rpc("conversation.get", ["id": id])
+  }
+  public func history(_ id: String) throws -> [Turn] {
+    var turns = [Turn]()
+    while true {
+      let page: [Turn] = try rpc("turn.list", ["id": id, "offset": String(turns.count)])
+      guard !page.isEmpty else { return turns }
+      turns.append(contentsOf: page)
+    }
+  }
+  public func diagnostics(_ id: String) throws -> [RunEvent] { try rpc("turn.logs", ["id": id]) }
+  public func citations(_ id: String) throws -> [Citation] {
+    try rpc("research.citations", ["id": id])
+  }
+  public func source(_ id: String, citation: Citation) throws -> SourceExcerpt {
+    try rpc("research.source", ["id": id, "reference": citation.id])
+  }
+  public func saveAgent(_ agent: Agent, enabled: Bool, path: String?, model: String?) throws {
+    var p = ["agent": agent.rawValue, "enabled": enabled ? "1" : "0", "request": UUID().uuidString]
+    p["path"] = path
+    p["model"] = model
+    let _: Bool = try rpc("agent.save", p)
+  }
+  public func localAgents() throws -> [LocalAgentSettings] {
+    let env = environment
+    let rows: [Fields] = try rpc("agent.list", env: env)
+    return try rows.map {
+      guard let agent = Agent(rawValue: $0["agent"] ?? "") else { throw LoomError("Unknown agent") }
+      let acp = try $0["acp"].map {
+        try JSONDecoder().decode(ACPLauncher.self, from: Data($0.utf8))
+      }
+      return LocalAgentSettings(
+        acp: acp, environment: env, agent: agent, enabled: $0["enabled"] == "1", path: $0["path"],
+        model: $0["model"], resolvedPath: $0["resolved"])
+    }
+  }
+  public func agentSettings(_ agent: Agent) throws -> LocalAgentSettings {
+    guard let s = try localAgents().first(where: { $0.agent == agent }) else {
+      throw LoomError("Unknown agent")
+    }
+    return s
+  }
+  public func diagnose(_ agent: Agent) throws -> [String: String] {
+    try rpc("agent.doctor", ["agent": agent.rawValue], env: environment)
+  }
+  public func testModel(_ agent: Agent) throws -> String {
+    try rpc("agent.testModel", ["agent": agent.rawValue], env: environment)
+  }
+  public func models(_ agent: Agent) throws -> [String] {
+    let config = try agentSettings(agent)
+    if config.acp != nil {
+      return try rpc("acp.models", ["agent": agent.rawValue], env: environment)
+    }
+    if agent == .opencode { return try openCodeModels() }
+    throw LoomError("此 Agent 未提供模型列表。")
+  }
+  public func openCodeModels() throws -> [String] { try rpc("agent.models", env: environment) }
+  public func pending(client: String? = nil) throws -> [PermissionRequest] {
+    try rpc("permit.list", client.map { ["client": $0] } ?? [:])
+  }
+  @discardableResult public func answer(
+    _ id: String, allow: Bool, request: String = UUID().uuidString
+  ) throws -> PermissionAnswer {
+    try rpc("permit.answer", ["id": id, "allow": allow ? "1" : "0", "request": request])
+  }
+  public func stop(_ run: String, request: String = UUID().uuidString) throws {
+    let _: Bool = try rpc("run.stop", ["id": run, "request": request])
+  }
+  public func start(
+    _ conversation: String, question: String, request: String = UUID().uuidString,
+    allowWrite: Bool = false, interactive: Bool = false, timeout: Int = 300, retryOf: String? = nil
+  ) throws -> String {
+    var p = [
+      "conversation": conversation, "question": question, "request": request,
+      "timeout": String(timeout),
+      "write": allowWrite ? "1" : "0", "interactive": interactive ? "1" : "0",
+    ]
+    p["retry"] = retryOf
+    return try rpc("run.start", p, env: environment)
+  }
+  // Each pull reads a consistent high-water mark. The cursor moves only after
+  // delivery, so a lost reply can be read again without losing committed bytes.
+  public func follow(
+    _ run: String, afterSeq: Int = 0, tick: () throws -> Void = {},
+    onPage: () -> Void = {}, emit: (SequencedEvent) -> Void
+  ) throws {
+    var cursor = afterSeq
+    var gapRetries = 0
+    while true {
+      try tick()
+      let page: EventPage = try rpc("run.subscribe", ["id": run, "afterSeq": String(cursor)])
+      let fresh = page.events.filter { $0.seq > cursor }
+      if fresh.enumerated().contains(where: { $0.element.seq != cursor + $0.offset + 1 }) {
+        gapRetries += 1
+        guard gapRetries <= 2 else {
+          throw LoomError("Missing committed event at sequence \(cursor + 1)")
+        }
+        continue
+      }
+      gapRetries = 0
+      for entry in fresh {
+        if entry.event.type == "snapshot", let turn = page.snapshot {
+          emit(SequencedEvent(seq: entry.seq, event: RunEvent("snapshot", run, turn.answer)))
+        } else {
+          emit(entry)
+        }
+        cursor = entry.seq
+      }
+      if !fresh.isEmpty { onPage() }
+      if page.terminal { return }
+    }
+  }
+  public func send(
+    _ id: String, question: String, request: String, allowWrite: Bool,
+    cancellation: Cancellation, timeout: TimeInterval, approvals: PermissionBroker?,
+    waitForApproval: Bool = false, retryOf: String?, emit: (RunEvent) -> Void
+  ) throws -> Turn {
+    let run = try start(
+      id, question: question, request: request, allowWrite: allowWrite,
+      interactive: approvals != nil || waitForApproval, timeout: Int(timeout), retryOf: retryOf)
+    var visible = [UUID: PermissionRequest]()
+    defer { for r in visible.values { approvals?.dismiss(r) } }
+    var stopped = false
+    try follow(
+      run,
+      tick: {
+        if cancellation.isCancelled && !stopped {
+          try self.stop(run)
+          stopped = true
+        }
+        guard let approvals else { return }
+        let requests = try self.pending().filter { $0.runID == run }
+        for r in visible.values where !requests.contains(r) {
+          approvals.dismiss(r)
+          visible.removeValue(forKey: r.id)
+        }
+        for r in requests where visible[r.id] == nil {
+          visible[r.id] = r
+          approvals.present(r, accepting: { !cancellation.isCancelled }) { allow in
+            let result = try self.answer(r.id.uuidString, allow: allow)
+            guard [.accepted, .alreadyAnswered].contains(result) else {
+              throw LoomError(result.rawValue)
+            }
+          }
+        }
+      }
+    ) { emit($0.event) }
+    guard let turn = try history(id).first(where: { $0.id == run }) else {
+      throw LoomError("Run missing from history")
+    }
+    return turn
+  }
+}

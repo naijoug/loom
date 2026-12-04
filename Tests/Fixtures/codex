@@ -1,0 +1,62 @@
+#!/usr/bin/python3
+"""Minimal app-server peer for replay and cancellation protocol regressions."""
+import json
+import os
+import sys
+from pathlib import Path
+
+mode = os.environ.get("LOOM_TEST_CODEX_CASE", "")
+trace = Path(os.environ["LOOM_TEST_CODEX_TRACE"])
+thread = "fixture-thread"
+turn = "fixture-turn"
+
+def send(obj):
+    print(json.dumps(obj), flush=True)
+
+def notify(method, **params):
+    send({"method": method, "params": {"threadId": thread, "turnId":turn, **params}})
+
+def delta(text):
+    notify("item/agentMessage/delta",itemId="item",delta=text)
+
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "result" in msg and msg.get("id") == "ask":
+        decision = msg["result"]["decision"]
+        delta("approved" if decision=="accept" else "denied")
+        notify("turn/completed",turn={"id":turn,"status":"completed"})
+        continue
+    method = msg["method"]
+    params = msg.get("params", {})
+    with trace.open("a") as f:
+        print(json.dumps({"method":method, "params":params}), file=f)
+    if method == "initialized":
+        continue
+    if method == "initialize":
+        result = {"userAgent":"test"}
+    elif method == "config/read":
+        result = {"config":{}}
+    elif method == "thread/resume" and mode in ("missing","denied"):
+        reason = "no rollout found for thread id " + params["threadId"] if mode == "missing" else "permission denied"
+        send({"id":msg["id"], "error":{"code":-32600,"message":reason}})
+        continue
+    elif method in ("thread/start","thread/resume"):
+        result = {"thread":{"id":thread},"approvalPolicy":params["approvalPolicy"],"sandbox":{"type":"workspaceWrite" if params["sandbox"]=="workspace-write" else "readOnly"}}
+    elif method == "turn/start":
+        send({"id":msg["id"],"result":{"turn":{"id":turn}}})
+        if params["input"][0]["text"].splitlines()[-1]=="APPROVAL":
+            send({"id":"ask","method":"item/commandExecution/requestApproval","params":{
+                "threadId":thread,"turnId":turn,"itemId":"cmd","command":"/bin/pwd","cwd":os.getcwd()}})
+            continue
+        delta("first")
+        if mode != "tail":
+            notify("turn/completed",turn={"id":turn,"status":"failed" if mode=="failed" else "completed"})
+        continue
+    elif method == "turn/interrupt":
+        delta(" tail")
+        notify("item/completed",item={"id":"tool1","type":"commandExecution"})
+        notify("turn/completed",turn={"id":turn,"status":"interrupted"})
+        continue
+    else:
+        raise RuntimeError(method)
+    send({"id":msg["id"],"result":result})

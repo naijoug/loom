@@ -1,0 +1,99 @@
+name: LoomDesktop
+options:
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    revision: 5c83a9d214e7354697624c11deb4e488bdcfabad
+  NativeCore:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  LoomDesktop:
+    productName: Loom
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - path: Packaging/com.naijoug.loom.loomd.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
+    dependencies:
+      - package: SwiftTerm
+      - target: LoomDaemon
+        embed: false
+      - package: NativeCore
+        product: LoomCore
+    postBuildScripts:
+      - name: Embed loomd
+        inputFiles: ["$(BUILT_PRODUCTS_DIR)/loomd"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchServices/loomd"]
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          /usr/bin/ditto "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+    settings:
+      base:
+        PRODUCT_NAME: Loom
+        PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        ENABLE_APP_SANDBOX: NO
+  LoomDaemon:
+    type: tool
+    platform: macOS
+    productName: loomd
+    sources: [Sources/LoomDaemon]
+    settings:
+      base:
+        PRODUCT_NAME: loomd
+    dependencies:
+      - package: NativeCore
+        product: LoomCore
+  LoomCommand:
+    type: tool
+    platform: macOS
+    productName: loom
+    sources: [Sources/LoomCLI]
+    settings:
+      base:
+        PRODUCT_NAME: loom
+    dependencies:
+      - package: NativeCore
+        product: LoomCore
+  LoomUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/LoomUITests
+      - App/NativeTerminalView.swift
+      - path: Tests/Fixtures/acp-peer
+        buildPhase: resources
+      - path: Tests/Fixtures/terminal-agent
+        buildPhase: resources
+      - path: Tests/Fixtures/claude
+        buildPhase: resources
+    dependencies:
+      - target: LoomDesktop
+      - package: SwiftTerm
+      - package: NativeCore
+        product: LoomCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LoomDesktop
+schemes:
+  Loom:
+    build:
+      targets:
+        LoomDesktop: all
+        LoomCommand: all
+    test:
+      targets: [LoomUITests]
