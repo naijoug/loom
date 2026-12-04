@@ -91,6 +91,7 @@ private struct LocalAgentRow: View {
           Image(systemName: "ellipsis.circle")
         }
         .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(settings.agent.name + " 选项")
+        .accessibilityIdentifier("options-" + settings.agent.rawValue)
       }
       Toggle(
         "启用 " + settings.agent.name,

@@ -153,6 +153,7 @@ final class WorkspaceTests: XCTestCase {
   }
 
   func testEnableLocalAgentInSettingsAndRunResearch() throws {
+    continueAfterFailure = false
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: temp) }
     let legacy = try Store(root: temp)
@@ -177,7 +178,8 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertEqual(try values(temp, "SELECT enabled FROM local_agents WHERE agent='claude'"), ["1"])
     XCTAssertEqual(
       try values(temp, "SELECT path IS NULL FROM local_agents WHERE agent='claude'"), ["1"])
-    let options = app.descendants(matching: .any).matching(identifier: "Claude Code 选项").firstMatch
+    let options = app.descendants(matching: .any).matching(identifier: "options-claude").firstMatch
+    XCTAssertTrue(options.waitForExistence(timeout: 8), app.debugDescription)
     options.click()
     app.menuItems["测试模型…"].click()
     let confirm = app.buttons["测试模型"]
