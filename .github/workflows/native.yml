@@ -11,4 +11,4 @@ jobs:
       - run: python3 scripts/p2-acceptance.py "$(swift build --show-bin-path)/loom"
       - run: python3 scripts/p3-acceptance.py "$(swift build --show-bin-path)/loom"
       - run: python3 scripts/p4-acceptance.py "$(swift build --show-bin-path)/loom"
-      - run: xcodebuild -quiet -project LoomDesktop.xcodeproj -scheme Loom -destination 'platform=macOS' -parallel-testing-enabled NO test
+      - run: xcodebuild -project LoomDesktop.xcodeproj -scheme Loom -destination 'platform=macOS' -parallel-testing-enabled NO test
