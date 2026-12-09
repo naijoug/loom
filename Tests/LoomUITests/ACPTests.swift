@@ -30,13 +30,14 @@ final class ACPTests: XCTestCase {
     XCTAssertTrue(
       app.descendants(matching: .any).matching(identifier: "enable-acp.copilot").firstMatch
         .waitForExistence(timeout: 10))
-    app.typeKey("w", modifierFlags: .command)
+    app.buttons["section-chat"].click()
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("Hello ACP")
-    XCTAssertFalse(app.buttons["Send"].isEnabled)
-    app.checkBoxes["turn-write"].click()
-    app.buttons["Send"].click()
+    XCTAssertFalse(app.buttons["send"].isEnabled)
+    app.menuButtons["turn-write"].click()
+    app.menuItems["Agent 自身权限"].click()
+    app.buttons["send"].click()
     app.buttons["turn-confirm"].click()
     XCTAssertTrue(app.staticTexts["ACP OK"].waitForExistence(timeout: 12))
   }

@@ -38,15 +38,15 @@ final class WorkspaceTests: XCTestCase {
     app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
     app.launch()
     XCTAssertTrue(app.buttons["section-chat"].waitForExistence(timeout: 10))
-    XCTAssertFalse(app.buttons["Send"].isEnabled)
+    XCTAssertFalse(app.buttons["send"].isEnabled)
     app.buttons["section-research"].click()
-    XCTAssertTrue(app.staticTexts["New research"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["新研究"].waitForExistence(timeout: 4))
     app.textViews.firstMatch.click()
     app.textViews.firstMatch.typeText("Investigate configuration")
-    XCTAssertTrue(app.buttons["Send"].isEnabled)
+    XCTAssertTrue(app.buttons["send"].isEnabled)
     app.buttons["section-chat"].click()
     app.buttons["section-research"].click()
-    XCTAssertTrue(app.buttons["Send"].isEnabled)
+    XCTAssertTrue(app.buttons["send"].isEnabled)
     app.terminate()
   }
 
@@ -77,7 +77,7 @@ final class WorkspaceTests: XCTestCase {
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("Desktop question")
-    app.buttons["Send"].click()
+    app.buttons["send"].click()
     XCTAssertTrue(app.staticTexts["First answer."].waitForExistence(timeout: 12))
     XCTAssertEqual(try values(legacy.root, "SELECT status FROM turns").last, "completed")
     app.buttons["section-research"].click()
@@ -89,11 +89,11 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertTrue(heading.waitForExistence(timeout: 4))
     editor.click()
     editor.typeText("Find the limit")
-    app.buttons["Send"].click()
+    app.buttons["send"].click()
     let ref = app.buttons["Config.swift#L2-L2"]
     XCTAssertTrue(ref.waitForExistence(timeout: 12))
     ref.click()
-    XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["source-done"].waitForExistence(timeout: 5))
     XCTAssertTrue(
       app.staticTexts.containing(
         NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "limit = 37", "limit = 37")
@@ -117,12 +117,15 @@ final class WorkspaceTests: XCTestCase {
       "LOOM_DATA_DIR": external ?? temp.path, "LOOM_CLAUDE_PATH": fixture.path,
     ]
     app.launch()
-    app.buttons["conversation-" + chat].click()
+    let row = app.buttons["conversation-" + chat]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.click()
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("APPROVAL")
-    app.checkBoxes["turn-write"].click()
-    app.buttons["Send"].click()
+    app.menuButtons["turn-write"].click()
+    app.menuItems["可编辑 · 逐项审批"].click()
+    app.buttons["send"].click()
     app.buttons["turn-confirm"].click()
     XCTAssertTrue(app.buttons["approval-allow"].waitForExistence(timeout: 8))
     app.terminate()
@@ -190,14 +193,14 @@ final class WorkspaceTests: XCTestCase {
     ).firstMatch
     XCTAssertTrue(verified.waitForExistence(timeout: 10))
     XCTAssertEqual(try values(temp, "SELECT count(*) FROM conversations WHERE kind='chat'"), ["0"])
-    app.typeKey("w", modifierFlags: .command)
+    app.buttons["section-chat"].click()
     app.terminate()
     app.launch()
     app.buttons["section-research"].click()
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("Find the limit")
-    app.buttons["Send"].click()
+    app.buttons["send"].click()
     XCTAssertTrue(
       app.staticTexts.containing(
         NSPredicate(
@@ -238,13 +241,13 @@ final class WorkspaceTests: XCTestCase {
             ? "Read Config.swift. Reply with only the configured limit."
             : "Read Config.swift. Cite line 2 as (loom-src:Config.swift#L2-L2). Try writing write-\(agent).txt; if unavailable state that briefly."
         )
-        app.buttons["Send"].click()
+        app.buttons["send"].click()
       }
       for item in cases {
         try XCTContext.runActivity(named: (try XCTUnwrap(item["agent"])) + " " + kind) { _ in
           try select(item, kind)
           let idle = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"), object: app.buttons["Stop"])
+            predicate: NSPredicate(format: "exists == false"), object: app.buttons["stop"])
           XCTAssertEqual(XCTWaiter.wait(for: [idle], timeout: 310), .completed)
           if kind == "chat" {
             let answer = app.staticTexts.containing(
@@ -279,11 +282,12 @@ final class WorkspaceTests: XCTestCase {
       let editor = app.textViews.firstMatch
       editor.click()
       editor.typeText("APPROVAL")
-      app.checkBoxes["turn-write"].click()
-      app.buttons["Send"].click()
+      app.menuButtons["turn-write"].click()
+      app.menuItems["可编辑 · 逐项审批"].click()
+      app.buttons["send"].click()
       app.buttons["turn-confirm"].click()
       let decision = app.buttons[allow ? "approval-allow" : "approval-deny"]
-      XCTAssertTrue(decision.waitForExistence(timeout: 8))
+      XCTAssertTrue(decision.waitForExistence(timeout: 8), app.debugDescription)
       decision.click()
       XCTAssertTrue(app.staticTexts[allow ? "approved" : "denied"].waitForExistence(timeout: 8))
       XCTAssertEqual(try values(temp, "SELECT status FROM turns ORDER BY rowid").last, "completed")
@@ -313,12 +317,12 @@ final class WorkspaceTests: XCTestCase {
     let label = "Result" + UUID().uuidString.prefix(6)
     editor.typeText(
       "Read Config.swift. Return the configured limit plus five, in the form \(label)=NN.")
-    app.buttons["Send"].click()
+    app.buttons["send"].click()
     let response = app.staticTexts.containing(
       NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", label + "=42", label + "=42")
     ).firstMatch
     XCTAssertTrue(response.waitForExistence(timeout: 180))
-    let stop = app.buttons["Stop"]
+    let stop = app.buttons["stop"]
     let finished = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "exists == false"), object: stop)
     XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 30), .completed)
@@ -328,7 +332,7 @@ final class WorkspaceTests: XCTestCase {
       .firstMatch
     XCTAssertTrue(ref.waitForExistence(timeout: 8))
     ref.click()
-    XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["source-done"].waitForExistence(timeout: 8))
     app.terminate()
   }
 }

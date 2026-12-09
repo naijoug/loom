@@ -4,15 +4,28 @@ import SwiftUI
 superviseIfRequested()
 LoomApp.main()
 
+/// Loom keeps one window: Chat, Research, terminals and settings are pages inside it.
 struct LoomApp: App {
   @StateObject private var workspace = Workspace()
   var body: some Scene {
-    WindowGroup("Loom") { WorkspaceView(workspace: workspace).frame(minWidth: 740, minHeight: 480) }
-      .defaultSize(width: 1080, height: 720)
-    Window("终端", id: "terminals") {
-      TerminalWindow(workspace: workspace).frame(minWidth: 700, minHeight: 400)
+    Window("Loom", id: "main") {
+      WorkspaceView(workspace: workspace).frame(minWidth: 820, minHeight: 520)
     }
-    .defaultSize(width: 980, height: 620)
-    Settings { AgentSettingsView(workspace: workspace) }
+    .defaultSize(width: 1180, height: 760)
+    .windowToolbarStyle(.unifiedCompact)
+    .commands {
+      CommandGroup(replacing: .newItem) {
+        Button("新对话") { workspace.select(nil) }.keyboardShortcut("n")
+      }
+      CommandGroup(replacing: .appSettings) {
+        Button("Agent 设置…") { workspace.page = .settings }.keyboardShortcut(",")
+      }
+      CommandMenu("前往") {
+        Button("Chat") { workspace.change(.chat) }.keyboardShortcut("1")
+        Button("Research") { workspace.change(.research) }.keyboardShortcut("2")
+        Button("终端") { workspace.page = .terminals }.keyboardShortcut("3")
+        Button("Agent 设置") { workspace.page = .settings }.keyboardShortcut("4")
+      }
+    }
   }
 }

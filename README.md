@@ -2,6 +2,8 @@
 
 Loom 是一个 macOS 原生 Agent 工作台。SwiftUI 桌面与 `loom` 命令行通过本机 Unix socket 连接 Swift 后台服务 `loomd`。后台服务运行 Agent 并写入 SQLite。Chat 按项目保存对话，支持流式输出、工具活动、停止和跨入口续聊。Research 只读运行，保存各轮报告，校验源码引用并支持查看对应行。
 
+桌面只有一个主窗口：侧栏切换 Chat、Research、终端与 Agent 设置；工具审批、写入确认、模型编辑和源码查看都在页面内展开，不另开弹窗。
+
 ## 构建和打开
 
 需要 macOS、Xcode，以及至少一个已经配置模型来源的本机 Agent。内置适配器支持 Codex、Claude Code 和 OpenCode，也可注册 ACP v1 程序。部署目标为 macOS 14，实测平台见实施记录。仓库已包含 Xcode 工程。修改 `project.yml` 时才需用 XcodeGen 重新生成。
@@ -20,7 +22,7 @@ scripts/debug.sh stop
 
 ## 配置本机 Agent
 
-打开侧栏底部的 **Agent 设置…**，或按 **⌘,**。Loom 自动检测 Codex、Claude Code 和 OpenCode；打开或关闭相应开关即刻生效。找不到非标准安装时，可用「选择程序…」浏览文件。默认使用各 CLI 已有的模型配置，菜单中可按需测试连接或为新会话指定模型。
+点侧栏底部的 **Agent 设置**，或按 **⌘,**，设置在主窗口内以页面打开。Loom 自动检测 Codex、Claude Code 和 OpenCode；打开或关闭相应开关即刻生效。找不到非标准安装时，可用「选择程序…」浏览文件。默认使用各 CLI 已有的模型配置，菜单中可按需测试连接或为新会话指定模型。
 
 Chat 与 Research 只列出已启用且找到可执行文件的 Agent。停用后可以继续阅读历史，重新启用后可发送。桌面与终端共享设置；排查启动问题时可用 `loom agent list` 查看实际解析结果。
 
@@ -38,7 +40,7 @@ loom agent doctor claude --terminal-env --test-model --json
 
 ### 添加 ACP Agent
 
-在「Agent 设置 → 添加 ACP Agent…」选择本机已发现的程序，点「测试并添加」。已有 Copilot、Kimi 或 Vibe 等已知启动器时，Loom 会补好启动参数。自定义程序使用命令名及每行一个参数。注册只运行握手；模型是否能响应取决于该程序自己的登录或 provider 配置。默认模型菜单按需查询已公布的模型。
+在「Agent 设置 → 添加 ACP Agent」打开的表单中选择本机已发现的程序，点「测试并添加」。已有 Copilot、Kimi 或 Vibe 等已知启动器时，Loom 会补好启动参数。自定义程序使用命令名及每行一个参数。注册只运行握手；模型是否能响应取决于该程序自己的登录或 provider 配置。默认模型菜单按需查询已公布的模型。
 
 ```sh
 loom acp discover
@@ -55,7 +57,7 @@ OpenCode 已验证只读 Research，并支持新旧协议切换。在设置页 O
 
 ## Chat
 
-在桌面点文件夹按钮打开项目，选 Agent，输入消息并按 ⌘↩。允许修改项目时，发送前需要逐回合确认。命令行使用 `--allow-write` 显式授权单个 Chat 回合。
+新对话的输入框上方可选择项目（菜单中「打开项目文件夹…」登记新项目）、Agent 和模型，输入消息后按 ⌘↩ 发送。输入框左下角的权限菜单只列出当前 Agent 支持的模式：默认「只读」；「可编辑 · 逐项审批」或「可编辑 · 本回合授权」只对下一条消息生效，发送前在输入框上方确认一次，发送后恢复只读。通用 ACP 程序需选「Agent 自身权限」才能发送。命令行使用 `--allow-write` 显式授权单个 Chat 回合。
 
 ```sh
 LOOM_BIN="$(swift build --show-bin-path)/loom"
@@ -73,7 +75,7 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 
 同一资料目录下，桌面与 CLI 共享 daemon 中的 Codex 和 Claude Code 会话。相同配置可复用执行进程，空闲五分钟后回收。切换权限、程序、工作目录或模型来源时，Loom 会重新建立执行进程。OpenCode 每回合使用独立进程。通用 ACP 程序也可在兼容回合间复用。可从 `loom chat logs ID` 查看运行进程的 opened / reused 记录，`agent doctor --json` 提供各适配器的 sessionLifecycle 和 toolApproval 能力。
 
-可写 Chat 需要先授权回合。Codex 或 Claude 随后向 Loom 请求审批时，桌面会显示命令或编辑参数、目标和本轮允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --allow-write --question TEXT` 可回答 y 或 n；JSON 或重定向输入时，可由打开的桌面窗口审批。加 `--wait-for-approval` 可显式等待另一条 CLI 作答。没有审批客户端且未要求等待时会直接拒绝。只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 的 ACP 路径会请求单次编辑审批；切回 run 后使用逐回合授权和受限工具清单。审批记录保存决策、投递阶段及请求标识，待审批的完整参数可在同一资料目录的窗口或 CLI 查看。投递结果未知时不会自动重复授权。
+可写 Chat 需要先授权回合。Codex 或 Claude 随后向 Loom 请求审批时，桌面会在输入框上方显示审批卡片，列出命令或编辑参数、目标和本次允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --allow-write --question TEXT` 可回答 y 或 n；JSON 或重定向输入时，可由打开的桌面窗口审批。加 `--wait-for-approval` 可显式等待另一条 CLI 作答。没有审批客户端且未要求等待时会直接拒绝。只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 的 ACP 路径会请求单次编辑审批；切回 run 后使用逐回合授权和受限工具清单。审批记录保存决策、投递阶段及请求标识，待审批的完整参数可在同一资料目录的窗口或 CLI 查看。投递结果未知时不会自动重复授权。
 
 ### 后台接续与回退
 
@@ -96,9 +98,9 @@ loom run stop RUN_ID
 
 ## 原生终端
 
-从主窗口侧栏打开「终端」，选择已启用的 Agent 和工作目录，点「新建终端」进入该程序的交互界面。点「登录」直接运行该 Agent 的登录命令。终端里的工具权限和登录提示由对应的 CLI 处理。Chat 和 Research 沿用各自的结构化执行与权限设置。
+从主窗口侧栏打开「终端」页面，选择已启用的 Agent 和工作目录，点「新建终端」进入该程序的交互界面。点「登录」直接运行该 Agent 的登录命令。终端里的工具权限和登录提示由对应的 CLI 处理。Chat 和 Research 沿用各自的结构化执行与权限设置。
 
-关闭窗口或点「断开」后，程序继续在 `loomd` 中运行。重新打开窗口，选择原终端即可继续输入。点「结束进程」会终止该终端。一次只有一个窗口持有输入控制。可从命令行启动终端，再从窗口接入。
+离开终端页面、关闭窗口或点「断开」后，程序继续在 `loomd` 中运行。回到终端页面，选择原终端即可继续输入。点「结束进程」会终止该终端。一次只有一个窗口持有输入控制。可从命令行启动终端，再从窗口接入。
 
 ```sh
 loom terminal new --agent codex --project PROJECT_ID
@@ -107,7 +109,7 @@ loom terminal list --json
 loom terminal stop TERMINAL_ID
 ```
 
-支持 OSC 7501 的程序可以主动报告工作、空闲或等待状态。Claude Code 的三个可选状态通知默认关闭，可在终端窗口菜单或使用 `loom hook install claude` 启用，在下一个 Claude 交互终端生效。`loom hook uninstall claude` 撤销该 profile 的状态钩子。配置通过启动参数传给子进程，用户的 Claude 设置文件保持原样。
+支持 OSC 7501 的程序可以主动报告工作、空闲或等待状态。Claude Code 的三个可选状态通知默认关闭，可在终端页面「新建终端」旁的菜单或使用 `loom hook install claude` 启用，在下一个 Claude 交互终端生效。`loom hook uninstall claude` 撤销该 profile 的状态钩子。配置通过启动参数传给子进程，用户的 Claude 设置文件保持原样。
 
 每个终端保留有限的内存回放。超出窗口时恢复当前可见文字和光标，较早滚屏和历史图片无法从快照恢复。重启后台服务会结束原终端。首次测试 P3 若提示后台版本过旧，请等现有任务结束，再退出旧版 Loom 与对应的 `loomd` 后打开新版。
 
