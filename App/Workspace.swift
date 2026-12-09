@@ -2,7 +2,20 @@ import AppKit
 import LoomCore
 import SwiftUI
 
+/// Top-level destinations of the single Loom window.
+enum Page: Hashable { case conversations, terminals, settings }
+
+/// Source excerpt shown in the in-window inspector.
+struct SourcePreview: Equatable {
+  let title: String
+  let text: String
+  var changed = false
+  var failed = false
+}
+
 @MainActor final class Workspace: ObservableObject {
+  @Published var page = Page.conversations
+  @Published var source: SourcePreview?
   @Published var projects = [Project]()
   @Published var items = [Conversation]()
   @Published var turns = [Turn]()
@@ -152,17 +165,33 @@ import SwiftUI
     } catch { self.error = error.localizedDescription }
   }
   func select(_ id: String?) {
+    page = .conversations
+    if id != selected { source = nil }
     selected = id
     writeAccess = false
     reload()
   }
   func change(_ newKind: Kind) {
+    page = .conversations
     kind = newKind
     if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
       agent = first.agent
       model = ""
     }
     select(nil)
+  }
+  var projectName: String? {
+    let id = item.map(\.project) ?? project
+    return projects.first { $0.id == id }?.name
+  }
+  func openSource(_ turn: Turn, _ ref: Citation) {
+    do {
+      guard let db else { throw LoomError("资料库不可用。") }
+      let result = try db.source(turn.id, citation: ref)
+      source = SourcePreview(title: ref.id, text: result.text, changed: result.changed)
+    } catch {
+      source = SourcePreview(title: ref.id, text: error.localizedDescription, failed: true)
+    }
   }
   func addProject() {
     let panel = NSOpenPanel()

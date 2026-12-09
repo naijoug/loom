@@ -1,5 +1,9 @@
 # Loom 实施计划
 
+## 2026-12-09
+
+- [08:47-swiftui-single-window-ui.md](plans/2026-12-09/08:47-swiftui-single-window-ui.md) — 已在工作树实现：单窗口导航，设置与终端改为页面，审批、确认、源码查看改为页内交互，统一中文界面。
+
 ## 2026-12-02
 
 - [18:39-swift-agent-runtime.md](plans/2026-12-02/18:39-swift-agent-runtime.md) — P0、P1 已推送，P2–P4 已在工作树实现。第 9–13 节记录环境、审批、后台接续、资料库回退、原生终端及 ACP 验收。

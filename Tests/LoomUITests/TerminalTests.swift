@@ -51,7 +51,7 @@ final class TerminalTests: XCTestCase {
     let open = app.buttons["open-terminals"]
     XCTAssertTrue(open.waitForExistence(timeout: 10))
     open.click()
-    let window = app.windows["终端"]
+    let window = app.windows.firstMatch
     let new = window.buttons["terminal-new"]
     if !new.waitForExistence(timeout: 3) {
       app.activate()
@@ -83,7 +83,7 @@ final class TerminalTests: XCTestCase {
     XCTAssertTrue(
       awaitFile("terminal-input.txt", "first"),
       "input=\(contents("terminal-input.txt") ?? "<none>")\n\(window.debugDescription)")
-    window.buttons[XCUIIdentifierCloseWindow].click()
+    app.buttons["section-chat"].click()
     XCTAssertTrue(app.buttons["open-terminals"].waitForExistence(timeout: 5))
     app.buttons["open-terminals"].click()
     if !detach.exists {
