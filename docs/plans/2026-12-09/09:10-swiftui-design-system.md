@@ -1,6 +1,6 @@
 # SwiftUI 第二轮：自定义设计系统与 Research 对照阅读
 
-2026-12-09 · 已实施，待提交。承接 [08:47 单窗口重构](08:47-swiftui-single-window-ui.md)（提交 `631789e`）。只改 `App/` 视图层与 UI 测试，不改 LoomCore、CLI、daemon。
+2026-12-09 · 已提交 `9f0a46d`。承接 [08:47 单窗口重构](08:47-swiftui-single-window-ui.md)（提交 `631789e`）。只改 `App/` 视图层与 UI 测试，不改 LoomCore、CLI、daemon。
 
 ## 1. 现状问题
 
