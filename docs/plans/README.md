@@ -5,7 +5,7 @@
 ## 2026-12-10
 
 - [08:56-project-restructure.md](2026-12-10/08:56-project-restructure.md) — 已在工作树完成：清理根目录遗留，代码移入 `src/Core`、`src/macOS`、`src/TestSupport`，文档收拢到 `docs/` 并新增架构文档与 iOS 规划。
-- [08:50-ade-roadmap.md](2026-12-10/08:50-ade-roadmap.md) — 草案：从 ADE 调研中选取可用 Swift / SwiftUI 原生实现的功能，分六个阶段：注意力与用量、每回合改动与回退、worktree、回合控制、审批规则与会话资料、daemon 升级不中断。
+- [08:50-ade-roadmap.md](2026-12-10/08:50-ade-roadmap.md) — 草案（已按目录重整修订）：从 ADE 调研中选取可用 Swift / SwiftUI 原生实现的功能，分八个阶段：注意力与用量、抽出 `LoomProtocol`、每回合改动与回退、worktree、回合控制、审批规则与会话资料、iOS 客户端、daemon 升级不中断。
 - [06:56-permission-modes-terminal-polish.md](2026-12-10/06:56-permission-modes-terminal-polish.md) — 已提交 `c2536df`：Chat 权限改为问我 / 自动审核 / 全部授权三档，重做新建终端页与运行动画。
 - [05:45-composer-pickers.md](2026-12-10/05:45-composer-pickers.md) — 已提交 `70f1cd8`：输入框项目、Agent、模型、权限改为自定义弹出面板，模型可从本机列表选择；空白页去掉 Agent 选择。
 - [05:20-installed-app-helper-fallback.md](2026-12-10/05:20-installed-app-helper-fallback.md) — 已提交 `19ce0c2`：临时签名的安装版无法注册 LaunchAgent 时，直接启动包内 loomd。
