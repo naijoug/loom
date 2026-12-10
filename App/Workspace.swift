@@ -5,8 +5,10 @@ import SwiftUI
 /// Top-level destinations of the single Loom window.
 enum Page: Hashable { case conversations, terminals, settings }
 
-/// Source excerpt shown in the in-window inspector.
-struct SourcePreview: Equatable {
+/// Source lines selected from a research report, shown in the source pane.
+struct SourcePreview {
+  let turn: String
+  let citation: Citation?
   let title: String
   let text: String
   var changed = false
@@ -16,6 +18,9 @@ struct SourcePreview: Equatable {
 @MainActor final class Workspace: ObservableObject {
   @Published var page = Page.conversations
   @Published var source: SourcePreview?
+  @Published var sidebarVisible = true
+  /// Terminal session shown on the terminal page; kept across page switches.
+  @Published var terminal: String?
   @Published var projects = [Project]()
   @Published var items = [Conversation]()
   @Published var turns = [Turn]()
@@ -188,10 +193,16 @@ struct SourcePreview: Equatable {
     do {
       guard let db else { throw LoomError("资料库不可用。") }
       let result = try db.source(turn.id, citation: ref)
-      source = SourcePreview(title: ref.id, text: result.text, changed: result.changed)
+      source = SourcePreview(
+        turn: turn.id, citation: ref, title: ref.id, text: result.text, changed: result.changed)
     } catch {
-      source = SourcePreview(title: ref.id, text: error.localizedDescription, failed: true)
+      source = SourcePreview(
+        turn: turn.id, citation: ref, title: ref.id, text: error.localizedDescription, failed: true)
     }
+  }
+  var projectPath: String? {
+    let id = item.map(\.project) ?? project
+    return projects.first { $0.id == id }?.path
   }
   func addProject() {
     let panel = NSOpenPanel()

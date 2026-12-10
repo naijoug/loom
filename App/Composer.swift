@@ -1,12 +1,13 @@
 import LoomCore
 import SwiftUI
 
-/// Message input with project/agent/model choices for new conversations and
-/// an inline confirmation for turns that may edit the project.
+/// Message input. A new conversation also chooses project, agent and model here; every
+/// chat picks a permission mode the agent supports. Editing turns get one inline confirmation.
 struct Composer: View {
   @ObservedObject var workspace: Workspace
   @State private var confirming = false
   @FocusState private var focused: Bool
+  @Environment(\.agentSkin) private var skin
   private var isACP: Bool { workspace.selectedAgent?.agent.isCustomACP == true }
   private var running: Bool { workspace.turns.last?.status == "running" }
   private var canSend: Bool {
@@ -19,28 +20,25 @@ struct Composer: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      if workspace.selected == nil { options }
       if confirming { confirmation }
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: 8) {
         editor
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
+          if workspace.selected == nil { options }
           access
           Spacer(minLength: 8)
-          Text("⌘↩ 发送").font(.caption2).foregroundStyle(.tertiary)
           if running { stopButton } else { sendButton }
         }
       }
       .padding(.horizontal, 12)
-      .padding(.top, 10)
+      .padding(.top, 12)
       .padding(.bottom, 10)
-      .background(
-        Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardCorner)
-      )
+      .background(Palette.surface, in: RoundedRectangle(cornerRadius: Theme.inputCorner))
       .overlay(
-        RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(
-          focused ? Color.accentColor.opacity(0.55) : Theme.hairline, lineWidth: focused ? 1.5 : 1)
+        RoundedRectangle(cornerRadius: Theme.inputCorner).strokeBorder(
+          focused ? skin.primary.opacity(0.6) : Palette.lineStrong, lineWidth: focused ? 1.5 : 1)
       )
-      .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+      .shadow(color: .black.opacity(focused ? 0.08 : 0.04), radius: focused ? 14 : 8, y: 3)
       .animation(.easeOut(duration: 0.15), value: focused)
     }
     .onChange(of: workspace.selected) { _, _ in confirming = false }
@@ -51,34 +49,34 @@ struct Composer: View {
     ZStack(alignment: .topLeading) {
       // The hidden copy sizes the editor to its content between the frame limits.
       Text(workspace.draft.isEmpty ? " " : workspace.draft + " ")
-        .font(.body)
+        .font(Typo.body)
+        .lineSpacing(2)
         .padding(.horizontal, 5)
-        .padding(.vertical, 1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(0)
         .accessibilityHidden(true)
       if workspace.draft.isEmpty {
         Text(placeholder)
-          .font(.body)
-          .foregroundStyle(.tertiary)
+          .font(Typo.body)
+          .foregroundStyle(Palette.text3)
           .padding(.horizontal, 5)
-          .padding(.vertical, 1)
           .allowsHitTesting(false)
           .accessibilityHidden(true)
       }
       TextEditor(text: $workspace.draft)
-        .font(.body)
+        .font(Typo.body)
+        .lineSpacing(2)
         .scrollContentBackground(.hidden)
         .focused($focused)
         .accessibilityLabel("Message")
     }
-    .frame(minHeight: 40, maxHeight: 200)
+    .frame(minHeight: 42, maxHeight: 220)
     .fixedSize(horizontal: false, vertical: true)
   }
 
   private var placeholder: String {
     let name = workspace.selectedAgent?.agent.name ?? "Agent"
-    return workspace.kind == .chat ? "给 \(name) 发消息…" : "向 \(name) 提出研究问题…"
+    return workspace.kind == .chat ? "给 \(name) 发消息，⌘↩ 发送" : "向 \(name) 提出研究问题，⌘↩ 发送"
   }
 
   /// Permission modes the selected agent supports. Editing applies to the next
@@ -103,17 +101,19 @@ struct Composer: View {
             ? "ACP 程序使用自身的本机工具权限，每条消息发送前需授权。"
             : "可编辑只对下一条消息生效，发送后恢复只读。")
       } label: {
-        Label(
-          workspace.writeAccess ? writeTitle : readTitle,
-          systemImage: workspace.writeAccess ? "pencil" : (isACP ? "lock.slash" : "lock"))
+        ControlLabel(
+          text: workspace.writeAccess ? writeTitle : readTitle,
+          symbol: workspace.writeAccess ? "pencil" : (isACP ? "lock.slash" : "lock"),
+          tint: workspace.writeAccess ? Palette.warning : nil)
       }
-      .menuStyle(.borderlessButton)
+      .menuStyle(.button)
+      .buttonStyle(.plain)
+      .menuIndicator(.hidden)
       .fixedSize()
-      .modifier(Pill(tint: workspace.writeAccess ? .orange : nil))
       .help("权限模式")
       .accessibilityIdentifier("turn-write")
     } else {
-      MetaChip(text: "只读", symbol: "lock")
+      ControlLabel(text: "只读", symbol: "lock", chevron: false).fixedSize()
     }
   }
 
@@ -122,10 +122,12 @@ struct Composer: View {
       if workspace.writeAccess { confirming = true } else { workspace.send() }
     } label: {
       Image(systemName: "arrow.up")
-        .font(.system(size: 13, weight: .bold))
-        .foregroundStyle(.white)
+        .font(.system(size: 12.5, weight: .bold))
+        .foregroundStyle(canSend ? skin.ink : .white)
         .frame(width: 28, height: 28)
-        .background(Circle().fill(canSend ? Color.accentColor : Color.secondary.opacity(0.35)))
+        .background(
+          RoundedRectangle(cornerRadius: 8).fill(
+            canSend ? AnyShapeStyle(skin.fill) : AnyShapeStyle(Palette.text3.opacity(0.5))))
     }
     .buttonStyle(.plain)
     .keyboardShortcut(.return, modifiers: .command)
@@ -140,10 +142,10 @@ struct Composer: View {
       workspace.stop()
     } label: {
       Image(systemName: "stop.fill")
-        .font(.system(size: 11, weight: .bold))
-        .foregroundStyle(.white)
+        .font(.system(size: 10, weight: .bold))
+        .foregroundStyle(Palette.canvas)
         .frame(width: 28, height: 28)
-        .background(Circle().fill(Color.primary.opacity(0.75)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.text))
     }
     .buttonStyle(.plain)
     .keyboardShortcut(".", modifiers: .command)
@@ -154,90 +156,120 @@ struct Composer: View {
 
   private var confirmation: some View {
     HStack(spacing: 10) {
-      Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
+      Image(systemName: "exclamationmark.shield.fill").foregroundStyle(Palette.warning)
       Text(
         isACP
           ? "此 ACP 程序将使用自身的本机工具权限处理这条消息。"
           : "\(workspace.selectedAgent?.agent.name ?? "Agent") 处理这条消息时可以修改项目文件\(workspace.selectedAgent?.toolApprovals == true ? "，每次操作会单独请求审批" : "")。"
       )
-      .font(.callout)
+      .font(Typo.ui)
       .layoutPriority(1)
       Spacer(minLength: 8)
-      Button("取消") { confirming = false }
+      Button("取消") { confirming = false }.buttonStyle(.loom(small: true))
       Button("确认发送") {
         confirming = false
         workspace.send()
         workspace.writeAccess = false
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.loom(.primary, small: true))
       .accessibilityIdentifier("turn-confirm")
     }
     .padding(.horizontal, 12)
-    .padding(.vertical, 9)
-    .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.corner))
+    .padding(.vertical, 8)
+    .background(Palette.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.corner))
     .overlay(
-      RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Color.orange.opacity(0.3), lineWidth: 0.5)
-    )
+      RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Palette.warning.opacity(0.25), lineWidth: 1))
   }
 
   /// Project, agent and model for a conversation that has not started yet.
-  private var options: some View {
-    HStack(spacing: 8) {
+  @ViewBuilder private var options: some View {
+    Menu {
+      Picker("项目", selection: $workspace.project) {
+        if workspace.kind == .research { Text("无项目").tag(String?.none) }
+        ForEach(workspace.projects) { Text($0.name).tag(Optional($0.id)) }
+      }
+      .pickerStyle(.inline)
+      .labelsHidden()
+      Divider()
+      Button("打开项目文件夹…") { workspace.addProject() }
+    } label: {
+      ControlLabel(
+        text: workspace.projectName ?? (workspace.kind == .research ? "无项目" : "选择项目"),
+        symbol: "folder")
+    }
+    .menuStyle(.button)
+      .buttonStyle(.plain)
+    .menuIndicator(.hidden)
+    .fixedSize()
+    .accessibilityIdentifier("composer-project")
+    if !workspace.composers.isEmpty {
       Menu {
-        Picker("项目", selection: $workspace.project) {
-          if workspace.kind == .research { Text("无项目").tag(String?.none) }
-          ForEach(workspace.projects) { Text($0.name).tag(Optional($0.id)) }
+        Picker("Agent", selection: $workspace.agent) {
+          ForEach(workspace.composers) { settings in
+            Label {
+              Text(settings.agent.name)
+            } icon: {
+              Image(nsImage: settings.agent.menuIcon)
+            }
+            .tag(settings.agent)
+          }
         }
         .pickerStyle(.inline)
         .labelsHidden()
-        Divider()
-        Button("打开项目文件夹…") { workspace.addProject() }
       } label: {
-        Label(
-          workspace.projectName ?? (workspace.kind == .research ? "无项目" : "选择项目"),
-          systemImage: "folder")
+        ControlLabel(
+          text: workspace.selectedAgent?.agent.name ?? "Agent", symbol: "",
+          tint: workspace.agent.tint, agent: workspace.agent)
       }
-      .menuStyle(.borderlessButton)
+      .menuStyle(.button)
+      .buttonStyle(.plain)
+      .menuIndicator(.hidden)
       .fixedSize()
-      .modifier(Pill())
-      .accessibilityIdentifier("composer-project")
-      if !workspace.composers.isEmpty {
-        Menu {
-          Picker("Agent", selection: $workspace.agent) {
-            ForEach(workspace.composers) { Text($0.agent.name).tag($0.agent) }
-          }
-          .pickerStyle(.inline)
-          .labelsHidden()
-        } label: {
-          Label(workspace.selectedAgent?.agent.name ?? "Agent", systemImage: workspace.agent.symbol)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .modifier(Pill())
-        .accessibilityIdentifier("composer-agent")
-        .onChange(of: workspace.agent) { _, _ in workspace.model = "" }
-        HStack(spacing: 5) {
-          Image(systemName: "cpu").foregroundStyle(.secondary).imageScale(.small)
-          TextField(workspace.selectedAgent?.model ?? "默认模型", text: $workspace.model)
-            .textFieldStyle(.plain)
-            .frame(width: 140)
-            .accessibilityLabel("模型")
-        }
-        .modifier(Pill())
+      .accessibilityIdentifier("composer-agent")
+      .onChange(of: workspace.agent) { _, _ in workspace.model = "" }
+      HStack(spacing: 5) {
+        Image(systemName: "cpu").font(.system(size: 10.5, weight: .semibold))
+          .foregroundStyle(Palette.text2)
+        TextField(workspace.selectedAgent?.model ?? "默认模型", text: $workspace.model)
+          .textFieldStyle(.plain)
+          .font(Typo.caption)
+          .frame(width: 96)
+          .accessibilityLabel("模型")
       }
-      Spacer(minLength: 0)
+      .padding(.horizontal, 8)
+      .frame(height: 24)
+      .background(Palette.hover, in: RoundedRectangle(cornerRadius: 6))
     }
   }
 }
 
-private struct Pill: ViewModifier {
+/// Compact control label used by composer menus.
+struct ControlLabel: View {
+  let text: String
+  let symbol: String
   var tint: Color? = nil
-  func body(content: Content) -> some View {
-    content
-      .font(.callout)
-      .padding(.horizontal, 10)
-      .padding(.vertical, 5)
-      .background(tint.map { $0.opacity(0.14) } ?? Theme.fill, in: Capsule())
-      .overlay(Capsule().strokeBorder(tint.map { $0.opacity(0.4) } ?? Theme.hairline, lineWidth: 0.5))
+  var agent: Agent? = nil
+  var chevron = true
+  var body: some View {
+    HStack(spacing: 5) {
+      if let agent {
+        AgentBadge(agent: agent, size: 14)
+      } else {
+        Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold))
+          .foregroundStyle(tint ?? Palette.text2)
+      }
+      Text(text).lineLimit(1).truncationMode(.middle).frame(maxWidth: 180)
+      if chevron {
+        Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .bold))
+          .foregroundStyle(Palette.text3)
+      }
+    }
+    .font(Typo.caption.weight(.medium))
+    .foregroundStyle(Palette.text)
+    .padding(.horizontal, 8)
+    .frame(height: 24)
+    .background(
+      (tint ?? Palette.text2).opacity(tint == nil ? 0.08 : 0.12), in: RoundedRectangle(cornerRadius: 6))
+    .accessibilityElement(children: .combine)
   }
 }
