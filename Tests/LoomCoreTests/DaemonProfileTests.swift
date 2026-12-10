@@ -69,14 +69,19 @@ final class DaemonProfileTests: XCTestCase {
 
   func testInstalledServiceApprovalAndRegistration() throws {
     var state = SMAppService.Status.notRegistered
-    try DaemonClient.enableService(status: { state }, register: { state = .enabled })
-    for unavailable in [SMAppService.Status.requiresApproval, .notFound] {
-      XCTAssertThrowsError(
-        try DaemonClient.enableService(
-          status: { unavailable }, register: { XCTFail("Unexpected registration") }))
-    }
+    XCTAssertTrue(try DaemonClient.enableService(status: { state }, register: { state = .enabled }))
+    XCTAssertThrowsError(
+      try DaemonClient.enableService(
+        status: { .requiresApproval }, register: { XCTFail("Unexpected registration") }))
     state = .notRegistered
     XCTAssertThrowsError(
       try DaemonClient.enableService(status: { state }, register: { state = .requiresApproval }))
+    // Without a registrable signature the app falls back to starting the bundled helper.
+    XCTAssertFalse(
+      try DaemonClient.enableService(
+        status: { .notFound }, register: { XCTFail("Unexpected registration") }))
+    state = .notRegistered
+    struct Refused: Error {}
+    XCTAssertFalse(try DaemonClient.enableService(status: { state }, register: { throw Refused() }))
   }
 }
