@@ -3,33 +3,54 @@ import LoomCore
 import SwiftTerm
 import SwiftUI
 
-/// Native agent terminals as a page of the main window. Leaving the page
-/// detaches the view; the process keeps running in loomd.
+/// Native agent terminals as a page of the main window: a tab per session, a
+/// launcher for new ones and a dark terminal card. Leaving the page detaches the
+/// view; the process keeps running in loomd and the tab reattaches on return.
 struct TerminalPage: View {
   @ObservedObject var workspace: Workspace
   @State private var sessions = [TerminalInfo]()
-  @State private var selection: String?
   @State private var connectionID = UUID()
   @State private var agent = Agent.codex
   @State private var project: String?
   @State private var message: String?
   @State private var starting = false
   @State private var hook = false
+
+  private var running: Int { sessions.filter { $0.exitCode == nil }.count }
+
   var body: some View {
-    HStack(spacing: 0) {
-      sidebar.frame(width: 250)
-      Divider()
-      detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+    VStack(spacing: 0) {
+      PageHeader(workspace: workspace, title: "终端") {
+        Text(
+          sessions.isEmpty
+            ? "在 loomd 中运行 Agent 的原生交互界面"
+            : "\(running) 个运行中 · 共 \(sessions.count) 个会话 · 离开页面后继续运行"
+        )
+        .font(Typo.caption)
+        .foregroundStyle(Palette.text3)
+      } actions: {
+        if workspace.terminal != nil {
+          Button {
+            workspace.terminal = nil
+          } label: {
+            Label("新建终端", systemImage: "plus")
+          }
+          .buttonStyle(.loom(small: true))
+        }
+      }
+      if !sessions.isEmpty { tabBar }
+      content.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    .background(Palette.canvas)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       VStack(spacing: 8) {
         if let message {
-          NoticeBanner(text: message, tint: .red) {
+          NoticeBanner(text: message, tint: Palette.danger) {
             Button {
               self.message = nil
             } label: {
               Image(systemName: "xmark")
-            }.buttonStyle(.borderless).accessibilityLabel("关闭")
+            }.buttonStyle(.icon).accessibilityLabel("关闭")
           }
         }
         if let request = workspace.permission {
@@ -66,38 +87,173 @@ struct TerminalPage: View {
     }
   }
 
-  /// New-terminal form on top, running and finished sessions below.
-  private var sidebar: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("新建终端").font(.subheadline.weight(.semibold))
-        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-          GridRow {
-            Text("Agent").foregroundStyle(.secondary)
-            Picker("Agent", selection: $agent) {
-              ForEach(workspace.terminalAgents) { Text($0.agent.name).tag($0.agent) }
-            }.labelsHidden()
+  // MARK: Tabs
+
+  private var tabBar: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 6) {
+        ForEach(sessions) { s in
+          Button {
+            message = nil
+            connectionID = UUID()
+            workspace.terminal = s.id
+          } label: {
+            SessionTab(session: s, label: label(s), tint: color(s))
           }
-          GridRow {
-            Text("目录").foregroundStyle(.secondary)
-            Picker("工作目录", selection: $project) {
-              Text("独立目录").tag(String?.none)
-              ForEach(workspace.projects) { Text($0.name).tag(Optional($0.id)) }
-            }.labelsHidden()
+          .buttonStyle(TabButtonStyle(selected: workspace.terminal == s.id))
+          .opacity(s.exitCode == nil ? 1 : 0.6)
+          .help(s.directory)
+          .accessibilityIdentifier("terminal-session-" + s.id)
+        }
+        Button {
+          workspace.terminal = nil
+        } label: {
+          Image(systemName: "plus")
+        }
+        .buttonStyle(.icon)
+        .help("新建终端")
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 8)
+    }
+    .frame(height: 48)
+    .background(Palette.sidebar.opacity(0.5))
+    .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+  }
+
+  // MARK: Content
+
+  @ViewBuilder private var content: some View {
+    if let id = workspace.terminal, let db = workspace.db,
+      let s = sessions.first(where: { $0.id == id })
+    {
+      terminal(s, db: db)
+    } else if workspace.terminalAgents.isEmpty {
+      VStack(spacing: 14) {
+        LauncherIcon()
+        Text("请先启用本机 Agent").font(Typo.heading).foregroundStyle(Palette.text)
+        Text("终端会在 loomd 中运行所选 Agent 的交互界面。")
+          .font(Typo.ui)
+          .foregroundStyle(Palette.text2)
+        Button("打开 Agent 设置") { workspace.page = .settings }.buttonStyle(.loom(small: true))
+      }
+      .padding(40)
+    } else {
+      launcher
+    }
+  }
+
+  private func terminal(_ s: TerminalInfo, db: DaemonClient) -> some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 10) {
+        if let agent = Agent(rawValue: s.agent) { AgentAvatar(agent: agent, size: 22) }
+        Text((Agent(rawValue: s.agent)?.name ?? s.agent) + (s.login ? " · 登录" : ""))
+          .font(Typo.uiMedium)
+          .foregroundStyle(Palette.text)
+        Text(abbreviate(s.directory))
+          .font(Typo.monoSmall)
+          .foregroundStyle(Palette.text3)
+          .lineLimit(1)
+          .truncationMode(.middle)
+          .textSelection(.enabled)
+        StatusPill(text: label(s), tint: color(s))
+        Spacer(minLength: 8)
+        Button {
+          workspace.terminal = nil
+        } label: {
+          Label("断开", systemImage: "rectangle.portrait.and.arrow.right")
+        }
+        .buttonStyle(.loom(.ghost, small: true))
+        .help("断开显示，进程继续在后台运行")
+        .accessibilityIdentifier("terminal-detach")
+        if s.exitCode == nil {
+          Button("结束进程", role: .destructive) {
+            do { try db.stopTerminal(s.id) } catch { message = error.localizedDescription }
+          }
+          .buttonStyle(.loom(.danger, small: true))
+        }
+      }
+      .padding(.horizontal, 14)
+      .frame(height: 44)
+      .background(Palette.surface)
+      .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+      TerminalSurface(db: db, id: s.id, caret: TerminalColors.caret(s.agent)) { message = $0 }
+        .id(connectionID)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(SwiftUI.Color(nsColor: TerminalColors.background))
+    }
+    .overlay(alignment: .top) {
+      if let agent = Agent(rawValue: s.agent) { Rectangle().fill(agent.skin.fill).frame(height: 2) }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: Theme.cardCorner))
+    .overlay(RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Palette.lineStrong, lineWidth: 1))
+    .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+    .environment(\.colorScheme, .dark)
+    .padding(16)
+  }
+
+  // MARK: Launcher
+
+  private var launcher: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 22) {
+        HStack(spacing: 14) {
+          AgentAvatar(agent: agent, size: 52)
+            .id(agent)
+            .transition(.scale(scale: 0.85).combined(with: .opacity))
+          VStack(alignment: .leading, spacing: 4) {
+            Text("启动 " + agent.name + " 终端").font(Typo.title).foregroundStyle(Palette.text)
+            Text("选择 Agent 与工作目录。终端由 loomd 托管，离开页面后进程继续运行，可随时从标签重新接入。")
+              .font(Typo.ui)
+              .foregroundStyle(Palette.text2)
+              .layoutPriority(1)
           }
         }
-        HStack(spacing: 8) {
-          Button {
-            start(login: false)
-          } label: {
-            Label("新建终端", systemImage: "plus").frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 8) {
+          SectionLabel(text: "AGENT")
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 10)], spacing: 10) {
+            ForEach(workspace.terminalAgents) { settings in
+              Button {
+                withAnimation(.snappy(duration: 0.2)) { agent = settings.agent }
+              } label: {
+                AgentTile(settings: settings, selected: agent == settings.agent)
+              }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("terminal-agent-" + settings.agent.rawValue)
+            }
           }
-          .buttonStyle(.borderedProminent)
-          .accessibilityIdentifier("terminal-new")
-          Button("登录") { start(login: true) }
-            .help("运行该 Agent 的登录命令")
-            .accessibilityIdentifier("terminal-login")
-          Menu {
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          SectionLabel(text: "工作目录")
+          ScrollView {
+            VStack(spacing: 2) {
+              directoryRow(nil, name: "独立目录", detail: "Loom 管理的临时工作目录", symbol: "tray")
+              ForEach(workspace.projects) { p in
+                directoryRow(p.id, name: p.name, detail: abbreviate(p.path), symbol: "folder")
+              }
+            }
+            .padding(6)
+          }
+          .frame(maxHeight: 220)
+          .fixedSize(horizontal: false, vertical: true)
+          .card()
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          SectionLabel(text: "选项")
+          HStack(spacing: 12) {
+            Image(systemName: "bell.badge")
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(Palette.text2)
+              .frame(width: 28, height: 28)
+              .background(Palette.hover, in: RoundedRectangle(cornerRadius: 7))
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Claude Code 状态钩子").font(Typo.uiMedium).foregroundStyle(Palette.text)
+              Text("在会话标签上显示 Claude Code 的工作、等待和完成状态。")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.text3)
+            }
+            Spacer(minLength: 8)
             Toggle(
               "Claude Code 状态钩子",
               isOn: Binding(
@@ -107,136 +263,99 @@ struct TerminalPage: View {
                     try workspace.db?.setTerminalHook(enabled)
                     hook = enabled
                   } catch { message = error.localizedDescription }
-                }))
+                })
+            )
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .tint(Palette.accent)
+            .labelsHidden()
+          }
+          .padding(12)
+          .card()
+        }
+        HStack(spacing: 10) {
+          Button {
+            start(login: false)
           } label: {
-            Image(systemName: "ellipsis")
-          }
-          .menuStyle(.borderlessButton)
-          .menuIndicator(.hidden)
-          .fixedSize()
-          .accessibilityLabel("终端设置")
-        }
-        .disabled(starting || workspace.terminalAgents.isEmpty)
-      }
-      .font(.callout)
-      .padding(14)
-      Divider()
-      Text("会话")
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 2) {
-          if sessions.isEmpty {
-            Text("还没有终端").font(.callout).foregroundStyle(.tertiary).padding(8)
-          }
-          ForEach(sessions) { s in
-            Button {
-              message = nil
-              connectionID = UUID()
-              selection = s.id
-            } label: {
-              HStack(spacing: 10) {
-                ZStack(alignment: .bottomTrailing) {
-                  if let agent = Agent(rawValue: s.agent) {
-                    AgentAvatar(agent: agent, size: 26)
-                  } else {
-                    Image(systemName: "terminal").frame(width: 26, height: 26)
-                  }
-                  Circle()
-                    .fill(color(s))
-                    .frame(width: 8, height: 8)
-                    .overlay(Circle().strokeBorder(SwiftUI.Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                  Text((Agent(rawValue: s.agent)?.name ?? s.agent) + (s.login ? " · 登录" : ""))
-                    .lineLimit(1)
-                  Text(URL(fileURLWithPath: s.directory).lastPathComponent + " · " + label(s))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                }
-              }
+            HStack(spacing: 6) {
+              if starting { ProgressView().controlSize(.small) } else { Image(systemName: "terminal") }
+              Text("新建终端")
             }
-            .buttonStyle(RowButtonStyle(selected: selection == s.id))
-            .accessibilityIdentifier("terminal-session-" + s.id)
+            .padding(.horizontal, 6)
           }
+          .buttonStyle(.skin())
+          .environment(\.agentSkin, agent.skin)
+          .keyboardShortcut(.defaultAction)
+          .accessibilityIdentifier("terminal-new")
+          Button("登录") { start(login: true) }
+            .buttonStyle(.loom())
+            .help("运行该 Agent 的登录命令")
+            .accessibilityIdentifier("terminal-login")
+          Text("登录会运行 " + loginCommand)
+            .font(Typo.monoSmall)
+            .foregroundStyle(Palette.text3)
+            .lineLimit(1)
+          Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
+        .disabled(starting)
       }
+      .frame(maxWidth: 640, alignment: .leading)
+      .padding(.horizontal, 28)
+      .padding(.vertical, 32)
+      .frame(maxWidth: .infinity)
     }
   }
 
-  @ViewBuilder private var detail: some View {
-    if let id = selection, let db = workspace.db, let s = sessions.first(where: { $0.id == id }) {
-      VStack(spacing: 0) {
-        HStack(spacing: 10) {
-          if let agent = Agent(rawValue: s.agent) { AgentAvatar(agent: agent, size: 22) }
-          VStack(alignment: .leading, spacing: 1) {
-            Text(Agent(rawValue: s.agent)?.name ?? s.agent).font(.callout.weight(.semibold))
-            Text(s.directory)
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
-              .truncationMode(.middle)
-          }
-          Text(label(s))
-            .font(.caption.weight(.medium))
-            .foregroundStyle(color(s))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(color(s).opacity(0.12), in: Capsule())
-          Spacer(minLength: 8)
-          Button("断开") { selection = nil }
-            .help("断开显示，进程继续在后台运行")
-            .accessibilityIdentifier("terminal-detach")
-          if s.exitCode == nil {
-            Button("结束进程", role: .destructive) {
-              do { try db.stopTerminal(id) } catch { message = error.localizedDescription }
-            }
-          }
-        }
-        .controlSize(.small)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        Divider()
-        TerminalSurface(db: db, id: id) { message = $0 }.id(connectionID)
-          .padding(6)
-          .background(SwiftUI.Color(nsColor: .textBackgroundColor))
+  private func directoryRow(_ id: String?, name: String, detail: String, symbol: String) -> some View {
+    Button {
+      project = id
+    } label: {
+      HStack(spacing: 10) {
+        Image(systemName: symbol)
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(project == id ? agent.tint : Palette.text2)
+          .frame(width: 18)
+        Text(name).font(Typo.uiMedium).foregroundStyle(Palette.text)
+        Text(detail)
+          .font(Typo.monoSmall)
+          .foregroundStyle(Palette.text3)
+          .lineLimit(1)
+          .truncationMode(.middle)
+        Spacer(minLength: 8)
+        Image(systemName: project == id ? "largecircle.fill.circle" : "circle")
+          .font(.system(size: 13))
+          .foregroundStyle(project == id ? agent.tint : Palette.text3)
       }
-    } else if workspace.terminalAgents.isEmpty {
-      ContentUnavailableView {
-        Label("请先启用本机 Agent", systemImage: "terminal")
-      } description: {
-        Text("终端会在 loomd 中运行所选 Agent 的交互界面。")
-      } actions: {
-        Button("打开 Agent 设置") { workspace.page = .settings }
-      }
-    } else {
-      ContentUnavailableView(
-        "选择或新建终端", systemImage: "terminal",
-        description: Text("离开此页面后终端继续运行，回到这里选择会话即可重新接入。"))
     }
+    .buttonStyle(RowButtonStyle(selected: project == id))
+  }
+
+  private var loginCommand: String {
+    let name = workspace.terminalAgents.first { $0.agent == agent }
+      .flatMap { $0.resolvedPath.map { URL(fileURLWithPath: $0).lastPathComponent } } ?? agent.rawValue
+    return name + (agent == .codex ? " login" : " auth login")
+  }
+
+  private func abbreviate(_ path: String) -> String {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
   }
 
   private func label(_ s: TerminalInfo) -> String {
     if let code = s.exitCode { return "已退出 · \(code)" }
     return [
-      "unknown": "状态未知", "idle": "空闲", "working": "工作中", "done": "已完成", "blocked": "等待输入",
+      "unknown": "运行中", "idle": "空闲", "working": "工作中", "done": "已完成", "blocked": "等待输入",
       "error": "错误",
     ][s.status] ?? s.status
   }
   private func color(_ s: TerminalInfo) -> SwiftUI.Color {
-    if s.exitCode != nil { return .secondary }
+    if s.exitCode != nil { return Palette.text3 }
     switch s.status {
-    case "working": return .blue
-    case "idle", "done": return .green
-    case "blocked": return .orange
-    case "error": return .red
-    default: return .gray
+    case "working": return Palette.accent
+    case "idle", "done", "unknown": return Palette.success
+    case "blocked": return Palette.warning
+    case "error": return Palette.danger
+    default: return Palette.text3
     }
   }
   private func start(login: Bool) {
@@ -254,15 +373,135 @@ struct TerminalPage: View {
         }.value
         sessions = try db.terminals()
         connectionID = UUID()
-        selection = s.id
+        workspace.terminal = s.id
       } catch { message = error.localizedDescription }
     }
+  }
+}
+
+/// Fixed dark palette for the terminal itself, the same in light and dark mode.
+enum TerminalColors {
+  static let background = NSColor(red: 0x13 / 255, green: 0x14 / 255, blue: 0x17 / 255, alpha: 1)
+  static let foreground = NSColor(red: 0xE4 / 255, green: 0xE4 / 255, blue: 0xE8 / 255, alpha: 1)
+  /// Cursor in the agent's colour (dark-background variant).
+  static func caret(_ agent: String) -> NSColor {
+    let value: UInt32 =
+      switch Agent(rawValue: agent) {
+      case .claude: 0xE8906E
+      case .codex: 0x8FA3FF
+      case .opencode: 0xD6D6DB
+      case .acp: 0x52D2C4
+      case nil: 0x8B8BF5
+      }
+    return NSColor(
+      srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
+      blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+  }
+  static let selection = NSColor(red: 0x8B / 255, green: 0x8B / 255, blue: 0xF5 / 255, alpha: 0.32)
+}
+
+private struct LauncherIcon: View {
+  var body: some View {
+    Image(systemName: "apple.terminal")
+      .font(.system(size: 22, weight: .medium))
+      .foregroundStyle(Palette.accent)
+      .frame(width: 52, height: 52)
+      .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+  }
+}
+
+private struct SessionTab: View {
+  let session: TerminalInfo
+  let label: String
+  let tint: SwiftUI.Color
+  var body: some View {
+    HStack(spacing: 7) {
+      Circle().fill(tint).frame(width: 7, height: 7)
+      if let agent = Agent(rawValue: session.agent) {
+        AgentBadge(agent: agent, size: 14)
+      }
+      Text(Agent(rawValue: session.agent)?.name ?? session.agent)
+        .font(Typo.uiMedium)
+        .foregroundStyle(Palette.text)
+      Text(URL(fileURLWithPath: session.directory).lastPathComponent + (session.login ? " · 登录" : ""))
+        .font(Typo.caption)
+        .foregroundStyle(Palette.text3)
+    }
+    .lineLimit(1)
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(
+      (Agent(rawValue: session.agent)?.name ?? session.agent) + " "
+        + URL(fileURLWithPath: session.directory).lastPathComponent + " " + label)
+  }
+}
+
+private struct TabButtonStyle: ButtonStyle {
+  let selected: Bool
+  func makeBody(configuration: Configuration) -> some View {
+    Styled(configuration: configuration, selected: selected)
+  }
+  private struct Styled: View {
+    let configuration: ButtonStyleConfiguration
+    let selected: Bool
+    @State private var hovering = false
+    var body: some View {
+      configuration.label
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(
+          selected ? Palette.selected : hovering ? Palette.hover : .clear,
+          in: RoundedRectangle(cornerRadius: Theme.corner)
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: Theme.corner)
+            .strokeBorder(selected ? Palette.lineStrong : .clear, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(selected ? 0.06 : 0), radius: 2, y: 1)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+    }
+  }
+}
+
+private struct AgentTile: View {
+  let settings: LocalAgentSettings
+  let selected: Bool
+  @State private var hovering = false
+  var body: some View {
+    HStack(spacing: 12) {
+      AgentAvatar(agent: settings.agent, size: 34)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(settings.agent.name).font(Typo.uiMedium).foregroundStyle(Palette.text)
+        Text(settings.resolvedPath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "—")
+          .font(Typo.monoSmall)
+          .foregroundStyle(Palette.text3)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 4)
+      Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+        .font(.system(size: 15))
+        .foregroundStyle(selected ? settings.agent.tint : Palette.text3.opacity(0.6))
+    }
+    .padding(12)
+    .background(
+      selected ? settings.agent.skin.soft : hovering ? Palette.hover : Palette.surface,
+      in: RoundedRectangle(cornerRadius: Theme.cardCorner)
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: Theme.cardCorner)
+        .strokeBorder(selected ? settings.agent.tint.opacity(0.6) : Palette.line, lineWidth: selected ? 1.5 : 1)
+    )
+    .contentShape(Rectangle())
+    .onHover { hovering = $0 }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
 
 private struct TerminalSurface: NSViewRepresentable {
   let db: DaemonClient
   let id: String
+  let caret: NSColor
   let error: (String) -> Void
   func makeCoordinator() -> Coordinator { Coordinator(self) }
   func makeNSView(context: Context) -> NativeTerminalView {
@@ -271,6 +510,11 @@ private struct TerminalSurface: NSViewRepresentable {
     v.setAccessibilityRole(.textArea)
     v.setAccessibilityLabel("终端输入和输出")
     v.setAccessibilityIdentifier("terminal-display")
+    v.nativeBackgroundColor = TerminalColors.background
+    v.nativeForegroundColor = TerminalColors.foreground
+    v.caretColor = caret
+    v.selectedTextBackgroundColor = TerminalColors.selection
+    v.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
     v.terminalDelegate = context.coordinator
     context.coordinator.start(v)
     return v

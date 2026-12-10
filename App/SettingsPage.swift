@@ -8,73 +8,69 @@ struct SettingsPage: View {
   @ObservedObject var workspace: Workspace
   @State private var addingACP = false
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        HStack(alignment: .firstTextBaseline) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text("本机 Agent").font(.title2.weight(.semibold))
-            Text("打开开关即可在 Chat、Research 和终端中使用。桌面与命令行共享这些设置。")
-              .font(.callout)
-              .foregroundStyle(.secondary)
-          }
-          Spacer(minLength: 12)
-          Button {
-            workspace.hydrateEnvironment(refresh: true)
-          } label: {
-            Label("重新检测", systemImage: "arrow.clockwise")
-          }
-          Button {
-            withAnimation(.snappy(duration: 0.2)) { addingACP = true }
-          } label: {
-            Label("添加 ACP Agent", systemImage: "plus")
-          }
-          .buttonStyle(.borderedProminent)
-          .disabled(addingACP)
-          .accessibilityIdentifier("add-acp")
+    VStack(spacing: 0) {
+      PageHeader(workspace: workspace, title: "设置") {
+        Text("本机 Agent · 桌面与命令行共享").font(Typo.caption).foregroundStyle(Palette.text3)
+      } actions: {
+        Button {
+          workspace.hydrateEnvironment(refresh: true)
+        } label: {
+          Label("重新检测", systemImage: "arrow.clockwise")
         }
-        if let warning = workspace.environmentWarning {
-          NoticeBanner(text: warning, symbol: "info.circle.fill", tint: .blue)
+        .buttonStyle(.loom(.ghost, small: true))
+        Button {
+          withAnimation(.snappy(duration: 0.2)) { addingACP = true }
+        } label: {
+          Label("添加 ACP Agent", systemImage: "plus")
         }
-        if addingACP {
-          ACPRegistrationCard(workspace: workspace) {
-            withAnimation(.snappy(duration: 0.2)) { addingACP = false }
-          }
-        }
-        VStack(spacing: 0) {
-          ForEach(Array(workspace.localAgents.enumerated()), id: \.element.id) { index, settings in
-            if index > 0 { Divider().padding(.leading, 60) }
-            LocalAgentRow(workspace: workspace, settings: settings)
-          }
-          if workspace.localAgents.isEmpty {
-            HStack(spacing: 8) {
-              ProgressView().controlSize(.small)
-              Text("正在检测本机 Agent…").foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(24)
-          }
-        }
-        .modifier(Card())
-        Label("排查启动问题时，可在终端运行 loom agent list 查看实际解析结果。", systemImage: "lightbulb")
-          .font(.caption)
-          .foregroundStyle(.secondary)
+        .buttonStyle(.loom(.primary, small: true))
+        .disabled(addingACP)
+        .accessibilityIdentifier("add-acp")
       }
-      .frame(maxWidth: 760)
-      .padding(28)
-      .frame(maxWidth: .infinity)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if let warning = workspace.environmentWarning {
+            NoticeBanner(text: warning, symbol: "info.circle.fill", tint: Palette.accent)
+          }
+          if addingACP {
+            ACPRegistrationCard(workspace: workspace) {
+              withAnimation(.snappy(duration: 0.2)) { addingACP = false }
+            }
+          }
+          SectionLabel(text: "AGENT")
+            .padding(.leading, 4)
+            .padding(.top, 4)
+          VStack(spacing: 0) {
+            ForEach(Array(workspace.localAgents.enumerated()), id: \.element.id) { index, settings in
+              if index > 0 { Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 64) }
+              LocalAgentRow(workspace: workspace, settings: settings)
+            }
+            if workspace.localAgents.isEmpty {
+              HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("正在检测本机 Agent…").font(Typo.ui).foregroundStyle(Palette.text2)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(28)
+            }
+          }
+          .card()
+          HStack(spacing: 6) {
+            Image(systemName: "lightbulb")
+            Text("打开开关即可在 Chat、Research 和终端中使用。排查启动问题时，可在终端运行 loom agent list。")
+          }
+          .font(Typo.caption)
+          .foregroundStyle(Palette.text3)
+          .padding(.leading, 4)
+        }
+        .frame(maxWidth: Theme.readingWidth)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity)
+      }
     }
+    .background(Palette.canvas)
     .onAppear { workspace.refreshAgents() }
-  }
-}
-
-struct Card: ViewModifier {
-  func body(content: Content) -> some View {
-    content
-      .background(
-        Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardCorner)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Theme.hairline, lineWidth: 1))
   }
 }
 
@@ -89,17 +85,17 @@ private struct LocalAgentRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 12) {
-        AgentAvatar(agent: settings.agent, size: 34)
+        AgentAvatar(agent: settings.agent, size: 36)
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 8) {
-            Text(settings.agent.name).font(.headline)
+            Text(settings.agent.name).font(Typo.heading).foregroundStyle(Palette.text)
             StateTag(settings: settings)
           }
-          Text(summary).font(.caption).foregroundStyle(.secondary)
+          Text(summary).font(Typo.caption).foregroundStyle(Palette.text2)
           if let path = settings.resolvedPath {
             Text(path)
-              .font(.system(.caption2, design: .monospaced))
-              .foregroundStyle(.tertiary)
+              .font(Typo.monoSmall)
+              .foregroundStyle(Palette.text3)
               .lineLimit(1)
               .truncationMode(.middle)
               .textSelection(.enabled)
@@ -108,7 +104,7 @@ private struct LocalAgentRow: View {
         Spacer(minLength: 8)
         if checking { ProgressView().controlSize(.small) }
         if settings.resolvedPath == nil {
-          Button("选择程序…") { chooseProgram() }
+          Button("选择程序…") { chooseProgram() }.buttonStyle(.loom(small: true))
         } else {
           Menu {
             Button("测试连接") { checkConnection() }.disabled(!settings.available || checking)
@@ -141,10 +137,14 @@ private struct LocalAgentRow: View {
             }
           } label: {
             Image(systemName: "ellipsis")
-              .frame(width: 26, height: 22)
+              .font(.system(size: 13, weight: .semibold))
+              .foregroundStyle(Palette.text2)
+              .frame(width: 28, height: 28)
+              .background(Palette.hover, in: RoundedRectangle(cornerRadius: 7))
               .contentShape(Rectangle())
           }
-          .menuStyle(.borderlessButton)
+          .menuStyle(.button)
+      .buttonStyle(.plain)
           .menuIndicator(.hidden)
           .fixedSize()
           .accessibilityLabel(settings.agent.name + " 选项")
@@ -156,34 +156,41 @@ private struct LocalAgentRow: View {
             get: { settings.available },
             set: { save(enabled: $0, path: settings.path, model: settings.model) }
           )
-        ).toggleStyle(.switch).labelsHidden().disabled(settings.resolvedPath == nil)
+        ).toggleStyle(.switch).controlSize(.small).tint(settings.agent.tint).labelsHidden().disabled(settings.resolvedPath == nil)
           .accessibilityIdentifier("enable-" + settings.agent.rawValue)
       }
       if !feedback.isEmpty {
         Text(feedback)
-          .font(.callout)
+          .font(Typo.ui)
+          .foregroundStyle(Palette.text)
           .textSelection(.enabled)
-          .fixedSize(horizontal: false, vertical: true)
           .padding(.horizontal, 10)
           .padding(.vertical, 7)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .background(Theme.fill, in: RoundedRectangle(cornerRadius: 8))
-          .padding(.leading, 46)
+          .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Theme.corner))
+          .padding(.leading, 48)
       }
       if confirmProbe {
         HStack(spacing: 10) {
-          Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-          Text("向当前模型发送一个最小只读请求？这会使用账户额度。").font(.callout)
+          Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Palette.warning)
+          Text("向当前模型发送一个最小只读请求？这会使用账户额度。")
+            .font(Typo.ui)
+            .foregroundStyle(Palette.text)
+            .layoutPriority(1)
           Spacer(minLength: 8)
-          Button("取消") { confirmProbe = false }
+          Button("取消") { confirmProbe = false }.buttonStyle(.loom(.ghost, small: true))
           Button("测试模型") {
             confirmProbe = false
             checkConnection(live: true)
-          }.buttonStyle(.borderedProminent)
+          }.buttonStyle(.loom(.primary, small: true))
         }
-        .padding(10)
-        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.leading, 46)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Palette.warning.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.corner))
+        .overlay(
+          RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Palette.warning.opacity(0.25), lineWidth: 1)
+        )
+        .padding(.leading, 48)
       }
       if editingModel {
         AgentModelEditor(settings: settings, db: workspace.db) { model in
@@ -191,10 +198,11 @@ private struct LocalAgentRow: View {
         } close: {
           editingModel = false
         }
-        .padding(.leading, 46)
+        .padding(.leading, 48)
       }
     }
-    .padding(14)
+    .padding(.horizontal, 16)
+    .padding(.vertical, 14)
     .animation(.snappy(duration: 0.2), value: confirmProbe)
     .animation(.snappy(duration: 0.2), value: editingModel)
   }
@@ -269,16 +277,8 @@ private struct StateTag: View {
   var body: some View {
     let (text, color): (String, Color) =
       settings.resolvedPath == nil
-      ? ("未找到", .orange) : settings.enabled ? ("已启用", .green) : ("已停用", .secondary)
-    HStack(spacing: 4) {
-      Circle().fill(color).frame(width: 6, height: 6)
-      Text(text)
-    }
-    .font(.caption2.weight(.medium))
-    .foregroundStyle(color)
-    .padding(.horizontal, 6)
-    .padding(.vertical, 2)
-    .background(color.opacity(0.12), in: Capsule())
+      ? ("未找到", Palette.warning) : settings.enabled ? ("已启用", Palette.success) : ("已停用", Palette.text3)
+    StatusPill(text: text, tint: color)
   }
 }
 
@@ -306,12 +306,12 @@ private struct AgentModelEditor: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("默认模型").font(.subheadline.weight(.semibold))
+      SectionLabel(text: "默认模型")
       TextField("留空以使用 Agent 自己的默认模型", text: $model)
-        .textFieldStyle(.roundedBorder)
-      if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
+        .textFieldStyle(.loomMono)
+      if !status.isEmpty { Text(status).font(Typo.caption).foregroundStyle(Palette.text2) }
       if listsModels && !models.isEmpty {
-        TextField("搜索本机模型", text: $search).textFieldStyle(.roundedBorder)
+        SearchField(text: $search, prompt: "搜索本机模型")
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 1) {
             ForEach(
@@ -322,9 +322,9 @@ private struct AgentModelEditor: View {
                 model = name
               } label: {
                 HStack {
-                  Text(name).font(.system(.callout, design: .monospaced))
+                  Text(name).font(Typo.mono).foregroundStyle(Palette.text)
                   Spacer()
-                  if name == model { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                  if name == model { Image(systemName: "checkmark").foregroundStyle(Palette.accent) }
                 }
               }
               .buttonStyle(RowButtonStyle(selected: name == model))
@@ -333,20 +333,22 @@ private struct AgentModelEditor: View {
           .padding(4)
         }
         .frame(height: 180)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 8))
+        .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Theme.corner))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Palette.line, lineWidth: 1))
       }
       HStack {
         Spacer()
-        Button("取消") { close() }
+        Button("取消") { close() }.buttonStyle(.loom(.ghost, small: true))
         Button("保存") {
           if save(model) { close() } else { status = "无法保存，请检查模型名称。" }
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.loom(.primary, small: true))
         .keyboardShortcut(.defaultAction)
       }
     }
-    .padding(12)
-    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.corner))
+    .padding(14)
+    .background(Palette.canvas, in: RoundedRectangle(cornerRadius: Theme.cardCorner - 2))
+    .overlay(RoundedRectangle(cornerRadius: Theme.cardCorner - 2).strokeBorder(Palette.line, lineWidth: 1))
     .task {
       guard listsModels else { return }
       status = "正在读取本机模型…"
@@ -374,43 +376,50 @@ private struct ACPRegistrationCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Label("添加 ACP Agent", systemImage: "point.3.connected.trianglepath.dotted")
-          .font(.headline)
+        Image(systemName: "point.3.connected.trianglepath.dotted")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(Palette.accent)
+          .frame(width: 28, height: 28)
+          .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 7))
+        Text("添加 ACP Agent").font(Typo.heading).foregroundStyle(Palette.text)
         Spacer()
         Button {
           close()
         } label: {
-          Image(systemName: "xmark").foregroundStyle(.secondary)
-        }.buttonStyle(.plain).disabled(working).accessibilityLabel("关闭")
+          Image(systemName: "xmark")
+        }.buttonStyle(.icon).disabled(working).accessibilityLabel("关闭")
       }
       Picker("本机程序", selection: $choice) {
         Text("自定义程序").tag("")
         ForEach(candidates) { Text($0.command).tag($0.id) }
-      }.accessibilityIdentifier("acp-candidate")
+      }
+      .font(Typo.ui)
+      .accessibilityIdentifier("acp-candidate")
       if choice.isEmpty {
         TextField("标识（小写字母、数字、短横线）", text: $key)
-          .textFieldStyle(.roundedBorder)
+          .textFieldStyle(.loom)
           .accessibilityIdentifier("acp-key")
         HStack {
           TextField("命令名称", text: $launcher)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.loomMono)
             .accessibilityIdentifier("acp-program")
           Button("选择程序…") {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = false
             if panel.runModal() == .OK, let file = panel.url { launcher = file.path }
           }
+          .buttonStyle(.loom(small: true))
         }
         TextField("启动参数，每行一个", text: $arguments, axis: .vertical)
-          .textFieldStyle(.roundedBorder)
+          .textFieldStyle(.loomMono)
           .lineLimit(1...5)
       }
       Text("连接测试会启动所选程序并协商 ACP v1。通用启动器仅用于明确授权的 Chat。")
-        .font(.caption).foregroundStyle(.secondary)
-      if !failure.isEmpty { NoticeBanner(text: failure, tint: .red) }
+        .font(Typo.caption).foregroundStyle(Palette.text3)
+      if !failure.isEmpty { NoticeBanner(text: failure, tint: Palette.danger) }
       HStack {
         Spacer()
-        Button("取消") { close() }.disabled(working)
+        Button("取消") { close() }.buttonStyle(.loom(.ghost, small: true)).disabled(working)
         Button {
           register()
         } label: {
@@ -419,15 +428,15 @@ private struct ACPRegistrationCard: View {
             Text(working ? "正在连接…" : "测试并添加")
           }
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.loom(.primary, small: true))
         .disabled(working || (choice.isEmpty && (key.isEmpty || launcher.isEmpty)))
         .accessibilityIdentifier("acp-register")
       }
     }
-    .padding(16)
-    .modifier(Card())
+    .padding(18)
+    .card()
     .overlay(
-      RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
+      RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Palette.accent.opacity(0.35), lineWidth: 1)
     )
     .transition(.move(edge: .top).combined(with: .opacity))
     .task {

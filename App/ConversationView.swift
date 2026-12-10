@@ -1,124 +1,69 @@
 import LoomCore
 import SwiftUI
 
-/// Chat or Research page: header, transcript, pending approval and composer.
-struct ConversationPage: View {
+/// Chat: one reading column of questions and answers with the composer below.
+struct ChatPage: View {
   @ObservedObject var workspace: Workspace
   var body: some View {
     VStack(spacing: 0) {
-      header
-      Divider().opacity(0.6)
+      ConversationHeader(workspace: workspace)
       if workspace.turns.isEmpty {
-        EmptyConversation(kind: workspace.kind)
+        EmptyState(workspace: workspace)
       } else {
-        Transcript(workspace: workspace)
-      }
-      VStack(spacing: 10) {
-        if workspace.selectedAgent?.available != true { unavailableNotice }
-        if let request = workspace.permission {
-          ApprovalCard(workspace: workspace, request: request)
-        }
-        Composer(workspace: workspace)
-      }
-      .frame(maxWidth: Theme.readingWidth + 40)
-      .padding(.horizontal, 24)
-      .padding(.bottom, 18)
-      .padding(.top, 6)
-    }
-    .inspector(
-      isPresented: Binding(
-        get: { workspace.source != nil }, set: { if !$0 { workspace.source = nil } })
-    ) {
-      SourceInspector(workspace: workspace)
-        .inspectorColumnWidth(min: 300, ideal: 400, max: 640)
-    }
-  }
-
-  private var header: some View {
-    HStack(alignment: .center, spacing: 12) {
-      VStack(alignment: .leading, spacing: 5) {
-        Text(workspace.item?.title.nilIfEmpty ?? workspace.kind.newTitle)
-          .font(.title3.weight(.semibold))
-          .lineLimit(1)
-          .truncationMode(.tail)
-          .textSelection(.enabled)
-        if let item = workspace.item {
-          HStack(spacing: 6) {
-            MetaChip(text: item.agent.name, symbol: item.agent.symbol)
-            MetaChip(text: workspace.projectName ?? "无项目", symbol: "folder")
-            if let model = item.model { MetaChip(text: model, symbol: "cpu") }
-            if item.kind == .research { MetaChip(text: "只读", symbol: "lock") }
+        ScrollToBottom(workspace: workspace) {
+          LazyVStack(alignment: .leading, spacing: 28) {
+            ForEach(workspace.turns) { turn in
+              ChatTurn(workspace: workspace, turn: turn).id(turn.id)
+            }
           }
-        } else {
-          Text(
-            workspace.kind == .chat
-              ? "选择项目与 Agent，在下方输入第一条消息。" : "研究以只读方式运行，报告中的引用会链接到项目源码。"
-          )
-          .font(.callout)
-          .foregroundStyle(.secondary)
+          .frame(maxWidth: Theme.readingWidth)
+          .padding(.horizontal, 32)
+          .padding(.vertical, 28)
+          .frame(maxWidth: .infinity)
         }
       }
-      Spacer(minLength: 0)
+      ComposerDock(workspace: workspace, width: Theme.readingWidth)
     }
-    .padding(.horizontal, 24)
-    .padding(.vertical, 12)
-  }
-
-  private var unavailableNotice: some View {
-    NoticeBanner(
-      text: workspace.selected == nil
-        ? (workspace.kind == .research
-          ? "还没有支持只读 Research 的可用 Agent。" : "还没有可用的本机 Agent。")
-        : "此会话的 Agent 已停用，或找不到可执行文件。",
-      symbol: "info.circle.fill", tint: .blue
-    ) {
-      Button("打开 Agent 设置") { workspace.page = .settings }.controlSize(.small)
-    }
+    .environment(\.agentSkin, workspace.activeAgent.skin)
+    .animation(.easeOut(duration: 0.2), value: workspace.activeAgent)
   }
 }
 
-private struct EmptyConversation: View {
-  let kind: Kind
-  var body: some View {
-    VStack(spacing: 14) {
-      Image(systemName: kind == .chat ? "text.bubble.fill" : "doc.text.magnifyingglass")
-        .font(.system(size: 30, weight: .medium))
-        .foregroundStyle(Color.accentColor)
-        .frame(width: 68, height: 68)
-        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 20))
-      Text(kind == .chat ? "开始一段对话" : "提出一个研究问题")
-        .font(.title2.weight(.semibold))
-      Text(
-        kind == .chat
-          ? "Agent 会在所选项目中工作。默认只读；需要修改文件时，可逐回合授权。"
-          : "Agent 只读取项目内容，回答中的源码引用可以点击查看并重新校验。"
-      )
-      .font(.callout)
-      .foregroundStyle(.secondary)
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: 380)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .padding(24)
-  }
-}
-
-private struct Transcript: View {
+/// Title and metadata of the open conversation.
+struct ConversationHeader: View {
   @ObservedObject var workspace: Workspace
+  var body: some View {
+    PageHeader(workspace: workspace, title: workspace.item?.title.nilIfEmpty ?? workspace.kind.newTitle) {
+      if let item = workspace.item {
+        HStack(spacing: 6) {
+          AgentChip(agent: item.agent)
+          MetaChip(text: workspace.projectName ?? "无项目", symbol: "folder")
+          if let model = item.model { MetaChip(text: model, symbol: "cpu") }
+          if item.kind == .research { MetaChip(text: "只读", symbol: "lock") }
+        }
+      } else {
+        Text(
+          workspace.kind == .chat
+            ? "选择项目与 Agent，在下方输入第一条消息" : "研究只读运行，报告中的引用可与源码对照阅读"
+        )
+        .font(Typo.caption)
+        .foregroundStyle(Palette.text2)
+      }
+    } actions: {
+      EmptyView()
+    }
+  }
+}
+
+/// Scroll view that follows new turns and streaming answers.
+struct ScrollToBottom<Content: View>: View {
+  @ObservedObject var workspace: Workspace
+  @ViewBuilder var content: () -> Content
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 30) {
-          ForEach(workspace.turns) { turn in
-            TurnView(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
-              .id(turn.id)
-          }
-          Color.clear.frame(height: 1).id("bottom")
-        }
-        .frame(maxWidth: Theme.readingWidth)
-        .padding(.horizontal, 28)
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity)
+        content()
+        Color.clear.frame(height: 1).id("bottom")
       }
       .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
       .onChange(of: workspace.selected) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
@@ -132,234 +77,255 @@ private struct Transcript: View {
   }
 }
 
-/// One question and its answer, tools, references and status.
-private struct TurnView: View {
+/// Composer area pinned to the bottom of a page, with notices and approvals above it.
+struct ComposerDock: View {
+  @ObservedObject var workspace: Workspace
+  let width: CGFloat
+  var body: some View {
+    VStack(spacing: 10) {
+      if workspace.selectedAgent?.available != true {
+        NoticeBanner(
+          text: workspace.selected == nil
+            ? (workspace.kind == .research
+              ? "还没有支持只读 Research 的可用 Agent。" : "还没有可用的本机 Agent。")
+            : "此会话的 Agent 已停用，或找不到可执行文件。",
+          symbol: "info.circle.fill", tint: Palette.accent
+        ) {
+          Button("打开设置") { workspace.page = .settings }.buttonStyle(.loom(small: true))
+        }
+      }
+      if let request = workspace.permission {
+        ApprovalCard(workspace: workspace, request: request)
+      }
+      Composer(workspace: workspace)
+    }
+    .frame(maxWidth: width + 16)
+    .padding(.horizontal, 24)
+    .padding(.top, 8)
+    .padding(.bottom, 20)
+    .frame(maxWidth: .infinity)
+  }
+}
+
+/// Start of a new conversation: the chosen agent's icon and the agents to pick from.
+struct EmptyState: View {
+  @ObservedObject var workspace: Workspace
+  private var kind: Kind { workspace.kind }
+  var body: some View {
+    VStack(spacing: 18) {
+      if workspace.selectedAgent != nil {
+        AgentAvatar(agent: workspace.agent, size: 64)
+          .id(workspace.agent)
+          .transition(.scale(scale: 0.85).combined(with: .opacity))
+      } else {
+        Image(systemName: kind == .chat ? "bubble.left.and.text.bubble.right" : "doc.text.magnifyingglass")
+          .font(.system(size: 26, weight: .medium))
+          .foregroundStyle(Palette.accent)
+          .frame(width: 64, height: 64)
+          .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 18))
+      }
+      VStack(spacing: 6) {
+        Text(kind == .chat ? "开始一段对话" : "提出一个研究问题").font(Typo.title)
+        Text(
+          kind == .chat
+            ? "Agent 在所选项目中工作，默认只读。\n需要修改文件时，在输入框左下角切换权限模式。"
+            : "Agent 只读取项目内容，生成一份可对照源码阅读的报告。\n报告中的每处引用都会重新校验文件与行号。"
+        )
+        .font(Typo.ui)
+        .foregroundStyle(Palette.text2)
+        .multilineTextAlignment(.center)
+        .lineSpacing(3)
+      }
+      if workspace.composers.count > 1 {
+        AgentPicker(agents: workspace.composers.map(\.agent), selection: $workspace.agent)
+          .padding(.top, 4)
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .padding(24)
+  }
+}
+
+/// A question bubble followed by the agent's answer.
+private struct ChatTurn: View {
   @ObservedObject var workspace: Workspace
   let turn: Turn
-  let isLast: Bool
   @State private var showTools = false
-  @State private var copied = false
+  @Environment(\.agentSkin) private var skin
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Spacer(minLength: 72)
+        Spacer(minLength: 96)
         Text(turn.question)
+          .font(Typo.body)
+          .lineSpacing(3)
           .textSelection(.enabled)
-          .lineSpacing(2)
           .padding(.horizontal, 14)
           .padding(.vertical, 9)
-          .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+          .background(skin.bubble, in: RoundedRectangle(cornerRadius: 14))
       }
-      HStack(alignment: .top, spacing: 12) {
-        AgentAvatar(agent: agent, size: 26)
-        VStack(alignment: .leading, spacing: 10) {
-          if !turn.tools.isEmpty { tools }
-          if turn.answer.isEmpty && turn.status == "running" {
-            HStack(spacing: 8) {
-              ProgressView().controlSize(.small)
-              Text("正在思考…").foregroundStyle(.secondary)
-            }
-          }
-          if workspace.kind == .chat {
-            if !turn.answer.isEmpty { AnswerText(text: turn.answer) }
-          } else {
-            ReferenceView(workspace: workspace, turn: turn)
-          }
-          footer
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 8) {
+          AgentAvatar(agent: agent, size: 22)
+          Text(agent.name).font(Typo.uiMedium).foregroundStyle(agent.tint)
+          if !turn.tools.isEmpty { ToolActivity(tools: turn.tools, open: $showTools) }
+          Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-    }
-  }
-
-  private var tools: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Button {
-        withAnimation(.snappy(duration: 0.2)) { showTools.toggle() }
-      } label: {
-        HStack(spacing: 6) {
-          Image(systemName: "wrench.and.screwdriver")
-          Text("工具活动 · \(turn.tools.count)")
-          Image(systemName: "chevron.right")
-            .font(.caption2.weight(.semibold))
-            .rotationEffect(.degrees(showTools ? 90 : 0))
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(Theme.fill, in: Capsule())
-        .contentShape(Capsule())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("工具活动 \(turn.tools.count) 项")
-      if showTools {
-        VStack(alignment: .leading, spacing: 4) {
-          ForEach(Array(turn.tools.enumerated()), id: \.offset) { _, tool in
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-              Image(systemName: "circle.fill").font(.system(size: 4)).foregroundStyle(.tertiary)
-              Text(tool).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-            }
-          }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 8))
-      }
-    }
-  }
-
-  @ViewBuilder private var footer: some View {
-    let showStatus = turn.status != "completed"
-    let retry =
-      workspace.kind == .research && isLast && turn.status != "running"
-      && turn.status != "completed"
-    if showStatus || !turn.detail.isEmpty || !turn.answer.isEmpty {
-      HStack(spacing: 8) {
-        if showStatus { TurnStatusBadge(status: turn.status) }
-        if !turn.detail.isEmpty {
-          Text(turn.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            .textSelection(.enabled)
-        }
-        if retry {
-          Button {
-            workspace.send(retry: turn)
-          } label: {
-            Label("重试", systemImage: "arrow.clockwise")
-          }.controlSize(.small)
-        }
-        Spacer(minLength: 0)
-        if !turn.answer.isEmpty {
-          Button {
-            copyToPasteboard(turn.answer)
-            copied = true
-            Task {
-              try? await Task.sleep(for: .seconds(1.5))
-              copied = false
-            }
-          } label: {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .frame(width: 22, height: 20)
-              .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .help("复制回答")
-          .accessibilityLabel("复制回答")
-        }
+        if showTools { ToolList(tools: turn.tools) }
+        if turn.answer.isEmpty && turn.status == "running" { Thinking() }
+        if !turn.answer.isEmpty { AnswerText(text: turn.answer) }
+        TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
       }
     }
   }
 }
 
-/// Pending tool approval, shown inline above the composer of any page.
+struct Thinking: View {
+  var body: some View {
+    HStack(spacing: 8) {
+      ProgressView().controlSize(.small)
+      Text("正在思考…").font(Typo.ui).foregroundStyle(Palette.text2)
+    }
+  }
+}
+
+/// Toggle for the tools the agent used in a turn; the list expands inline below.
+struct ToolActivity: View {
+  let tools: [String]
+  @Binding var open: Bool
+  var body: some View {
+    Button {
+      withAnimation(.snappy(duration: 0.2)) { open.toggle() }
+    } label: {
+      HStack(spacing: 5) {
+        Image(systemName: "wrench.and.screwdriver").font(.system(size: 10, weight: .semibold))
+        Text("\(tools.count) 次工具调用")
+        Image(systemName: "chevron.down")
+          .font(.system(size: 8, weight: .bold))
+          .rotationEffect(.degrees(open ? 180 : 0))
+      }
+      .font(Typo.caption)
+      .foregroundStyle(open ? Palette.text : Palette.text2)
+      .padding(.horizontal, 8)
+      .frame(height: 20)
+      .background(Palette.hover, in: RoundedRectangle(cornerRadius: 5))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("工具活动 \(tools.count) 项")
+  }
+}
+
+struct ToolList: View {
+  let tools: [String]
+  var body: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      ForEach(Array(tools.enumerated()), id: \.offset) { index, tool in
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text("\(index + 1)").font(Typo.monoSmall).foregroundStyle(Palette.text3)
+            .frame(width: 16, alignment: .trailing)
+          Text(tool).font(Typo.monoSmall).foregroundStyle(Palette.text2).textSelection(.enabled)
+        }
+      }
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Theme.corner))
+  }
+}
+
+/// Status, detail, retry and copy for a turn.
+struct TurnFooter: View {
+  @ObservedObject var workspace: Workspace
+  let turn: Turn
+  let isLast: Bool
+  @State private var copied = false
+  var body: some View {
+    let showStatus = turn.status != "completed"
+    let retry =
+      workspace.kind == .research && isLast && turn.status != "running" && turn.status != "completed"
+    HStack(spacing: 8) {
+      if showStatus { TurnStatusBadge(status: turn.status) }
+      if !turn.detail.isEmpty {
+        Text(turn.detail).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(2)
+          .textSelection(.enabled)
+      }
+      if retry {
+        Button {
+          workspace.send(retry: turn)
+        } label: {
+          Label("重试", systemImage: "arrow.clockwise")
+        }.buttonStyle(.loom(small: true))
+      }
+      Spacer(minLength: 0)
+      if !turn.answer.isEmpty {
+        Button {
+          copyToPasteboard(turn.answer)
+          copied = true
+          Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+          }
+        } label: {
+          Image(systemName: copied ? "checkmark" : "doc.on.doc")
+        }
+        .buttonStyle(IconButtonStyle(size: 22))
+        .help("复制")
+        .accessibilityLabel("复制回答")
+      }
+    }
+  }
+}
+
+/// Pending tool approval, shown above the composer (or at the bottom of other pages).
 struct ApprovalCard: View {
   @ObservedObject var workspace: Workspace
   let request: PermissionRequest
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .top, spacing: 10) {
+      HStack(spacing: 10) {
         Image(systemName: "hand.raised.fill")
-          .foregroundStyle(.orange)
-          .frame(width: 30, height: 30)
-          .background(Color.orange.opacity(0.15), in: Circle())
-        VStack(alignment: .leading, spacing: 3) {
-          Text("允许这次操作？").font(.headline)
-          HStack(spacing: 6) {
-            MetaChip(text: request.agent.name, symbol: request.agent.symbol)
-            MetaChip(text: request.tool, symbol: "wrench.and.screwdriver")
-            Text(
-              workspace.items.first(where: { $0.id == request.conversation })?.title
-                ?? request.conversation
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-          }
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(Palette.warning)
+          .frame(width: 28, height: 28)
+          .background(Palette.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+        VStack(alignment: .leading, spacing: 4) {
+          Text("\(request.agent.name) 请求执行 \(request.tool)").font(Typo.uiMedium)
+          Text(
+            workspace.items.first(where: { $0.id == request.conversation })?.title
+              ?? request.conversation
+          )
+          .font(Typo.caption)
+          .foregroundStyle(Palette.text2)
+          .lineLimit(1)
         }
         Spacer(minLength: 0)
       }
       ScrollView([.vertical, .horizontal]) {
         Text(request.detail)
-          .font(.system(.callout, design: .monospaced))
+          .font(Typo.mono)
           .textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .topLeading)
           .padding(10)
       }
-      .frame(maxHeight: 150)
+      .frame(maxHeight: 140)
       .fixedSize(horizontal: false, vertical: true)
-      .background(Theme.fill, in: RoundedRectangle(cornerRadius: 8))
-      HStack {
-        Button("停止回合", role: .destructive) { workspace.stop(request.runID) }
+      .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Theme.corner))
+      HStack(spacing: 8) {
+        Button("停止回合") { workspace.stop(request.runID) }.buttonStyle(.loom(.danger))
         Spacer()
         Button("拒绝") { workspace.answer(request, allow: false) }
+          .buttonStyle(.loom())
           .accessibilityIdentifier("approval-deny")
         Button("仅允许这一次") { workspace.answer(request, allow: true) }
-          .buttonStyle(.borderedProminent)
+          .buttonStyle(.loom(.primary))
           .accessibilityIdentifier("approval-allow")
       }
     }
     .padding(14)
-    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.cardCorner))
-    .overlay(
-      RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Color.orange.opacity(0.4), lineWidth: 1)
-    )
-    .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
-    .transition(.move(edge: .bottom).combined(with: .opacity))
-  }
-}
-
-/// Verified source lines, shown in the window's inspector column.
-private struct SourceInspector: View {
-  @ObservedObject var workspace: Workspace
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 8) {
-        Image(systemName: "doc.text").foregroundStyle(.secondary)
-        Text(workspace.source?.title ?? "")
-          .font(.system(.callout, design: .monospaced).weight(.medium))
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .textSelection(.enabled)
-        Spacer(minLength: 4)
-        if let text = workspace.source?.text {
-          Button {
-            copyToPasteboard(text)
-          } label: {
-            Image(systemName: "doc.on.doc")
-          }.buttonStyle(.borderless).help("复制源码")
-        }
-        Button {
-          workspace.source = nil
-        } label: {
-          Image(systemName: "xmark")
-        }
-        .buttonStyle(.borderless)
-        .help("关闭")
-        .accessibilityLabel("关闭源码")
-        .accessibilityIdentifier("source-done")
-      }
-      .padding(.horizontal, 14)
-      .padding(.vertical, 10)
-      Divider()
-      if let source = workspace.source {
-        if source.changed || source.failed {
-          NoticeBanner(
-            text: source.failed ? "无法读取这段引用。" : "此文件在报告生成后已修改，以下为当前内容。",
-            tint: source.failed ? .red : .orange
-          ).padding(12)
-        }
-        ScrollView([.vertical, .horizontal]) {
-          Text(source.text)
-            .font(.system(.callout, design: .monospaced))
-            .lineSpacing(3)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(14)
-        }
-      }
-    }
+    .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.cardCorner))
+    .overlay(RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Palette.warning.opacity(0.45), lineWidth: 1))
+    .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
   }
 }
