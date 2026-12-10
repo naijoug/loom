@@ -6,7 +6,18 @@
 
 不托管 Agent，只「旁观」用户已在终端或 IDE 中运行的 Agent：在刘海区域或屏幕顶部显示所有会话状态，弹出审批和提问，点击跳回对应终端标签。支持 Claude Code 及其分支（Qoder、Qwen Code、Factory、CodeBuddy、Kimi 等）、Codex CLI 与 Codex 桌面版、Cursor、Gemini CLI、OpenCode、Grok、Hermes 等。
 
-## 架构
+## 底层与通信
+
+| 底层 | 实现 |
+|---|---|
+| U1 客户端 | Swift（SwiftUI + AppKit）刘海浮层 |
+| U2 后台 | App 自身 |
+| U3 与本机 Agent 的通信 | 不托管，旁观用户在外部终端运行的 Agent |
+| U4 / U5 状态与审批 | 各 Agent 的 hooks 调用一个小 CLI，经 Unix socket 把事件送进 App；审批结果由 hook 回写 |
+| U6 客户端与后台 | Unix socket（换行分隔 JSON） |
+| U7 存储 | 会话持久化文件 |
+
+### 实现细节
 
 一个 Swift Package 四个 target：[docs/architecture.md](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/docs/architecture.md)
 
@@ -22,18 +33,40 @@
 - **状态**：`SessionState.apply(_:)` 纯 reducer 是会话变更的唯一入口；模型均为 `Sendable` + `Codable`。
 - **跳回终端**：按终端分别实现（Terminal.app/iTerm2 用 AppleScript 与 TTY，Ghostty 窗口 ID，cmux 用其 socket API，WezTerm/Kaku/Zellij 用 CLI，tmux 逐级 select，Warp 查其 SQLite）。[TerminalJumpService.swift](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandApp/TerminalJumpService.swift)
 
-## 功能清单
+## 基础功能
+
+✓ 具备 · 部分 · ✗ 不具备 · — 不适用 · ？ 未核实。
+
+| 编码 | 基础功能 | 本产品 | 相关功能与说明 | 对 Loom |
+|---|---|---|---|---|
+| B1 | 接入多个 Agent | ✓ 旁观 | — | — |
+| B2 | 会话管理 | 部分（发现） | — | — |
+| B3 | 结构化消息流 | ✗ | — | — |
+| B4 | 工具审批与权限档位 | ✓ 浮层审批 | **浮层审批与提问**：权限请求直接在浮层允许/拒绝（另见 A13） | 可借鉴：Loom 审批只在窗口或 CLI 中 |
+| B5 | 多会话并行 | ✓ | — | — |
+| B6 | 项目 / 工作区 | — | — | — |
+| B7 | 模型选择 | — | — | — |
+| B8 | 内置终端 | ✗ 外部 | — | — |
+
+## 附加功能
+
+「也具备的产品」按 [功能报告](../ade-feature-report.md#5-附加功能哪些产品具备) 的编号列出。
+
+| 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
+|---|---|---|---|---|
+| A13 | **通知音**（A13 通知与注意力分级） | 可配置系统提示音 | A13：004、005、006、008、011、012、013 | 可借鉴 |
+| A13 | **子 Agent 生命周期**（A13 通知与注意力分级） | 显示子 Agent 开始和结束 | A13：004、005、006、008、011、012、013 | 可借鉴 |
+| A13 | **浮层审批与提问**（A13 通知与注意力分级） | 见上方基础功能 B4 | A13：004、005、006、008、011、012、013 | 可借鉴：Loom 审批只在窗口或 CLI 中 |
+| A14 | **用量面板**（A14 用量与额度） | Claude、Codex 额度与用量 | A14：001、002、007、010、013、014、015、017 | 可借鉴 |
+| A15 | **hook 安装 / 卸载 / 健康检查**（A15 错误归类与运行诊断） | 写入各 Agent 配置；检查过期路径和第三方 hook 冲突 | A15：002、010、012 | 部分已有（`loom hook install claude`）；健康检查可借鉴 |
+| A16 | **全局会话总览**（A16 全局状态总览） | 刘海浮层列出所有 Agent 会话及状态 | A16：002、004、011、012、013、018 | 可借鉴：菜单栏显示 loomd 中的运行与待审批 |
+| A17 | **外部会话发现**（A17 导入 / 发现原生 CLI 会话） | 从 `~/.claude/projects/` 等 transcript 和 `ps`/`lsof` 进程发现活跃会话 | A17：007、012、018 | 可借鉴：显示 Loom 之外运行的 Agent |
+
+其他功能（不在功能分层中）：
 
 | 功能 | 说明 | 对 Loom |
 |---|---|---|
-| 全局会话总览 | 刘海浮层列出所有 Agent 会话及状态 | 可借鉴：菜单栏显示 loomd 中的运行与待审批 |
-| 浮层审批与提问 | 权限请求直接在浮层允许/拒绝 | 可借鉴：Loom 审批只在窗口或 CLI 中 |
 | 跳回终端 / IDE | 一键聚焦原终端标签或 IDE 工作区 | 不适用（Loom 终端在 App 内） |
-| 外部会话发现 | 从 `~/.claude/projects/` 等 transcript 和 `ps`/`lsof` 进程发现活跃会话 | 可借鉴：显示 Loom 之外运行的 Agent |
-| hook 安装 / 卸载 / 健康检查 | 写入各 Agent 配置；检查过期路径和第三方 hook 冲突 | 部分已有（`loom hook install claude`）；健康检查可借鉴 |
-| 用量面板 | Claude、Codex 额度与用量 | 可借鉴 |
-| 通知音 | 可配置系统提示音 | 可借鉴 |
-| 子 Agent 生命周期 | 显示子 Agent 开始和结束 | 可借鉴 |
 | 自动更新 | Sparkle，签名公证 DMG | 可借鉴（发布阶段） |
 | 中英文界面 | i18n | 不适用（Loom 统一中文） |
 
