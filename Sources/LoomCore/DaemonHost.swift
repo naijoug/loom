@@ -159,7 +159,10 @@ private final class DaemonHost {
       guard let acp = settings.acp else { throw LoomError("ACP backend required") }
       return try acp.models(
         agent: settings.agent, executable: settings.executable(), snapshot: settings.environment)
-    case "agent.models": return try db.agentSettings(.opencode, snapshot: env).openCodeModels()
+    case "agent.models":
+      // Older clients send no agent and mean OpenCode.
+      let settings = try db.agentSettings(p["agent"] == nil ? .opencode : agent(), snapshot: env)
+      return try settings.agent == .codex ? settings.codexModels() : settings.openCodeModels()
     case "conversation.list": return try wireValue(db.conversations(kind()))
     case "conversation.get": return try wireValue(db.conversation(p.field("id")))
     case "turn.list":

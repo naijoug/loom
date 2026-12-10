@@ -26,6 +26,7 @@
 		7EF5336160758B0FF57C97FE /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 48B56149CF52F85EF4D6F9E1 /* LoomCore */; };
 		A53E7147768B5B47219B663F /* AgentSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D74094A8D441046F319C7FC6 /* AgentSkin.swift */; };
 		ADAFF439E579C30C9F1E529A /* acp-peer in Resources */ = {isa = PBXBuildFile; fileRef = 5B67148FFDCF879CF6B3999D /* acp-peer */; };
+		BB4ACE8782971FEA79D66932 /* ComposerPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E1C3C0359014628BCBF864 /* ComposerPickers.swift */; };
 		C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66C7DAF8442DC47C428C756 /* AnswerText.swift */; };
 		D33ECC2DFE75D54DDD214986 /* NativeTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F527887637E8B145225719 /* NativeTerminalView.swift */; };
 		DF19B01318D7DA831F7E10F7 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8525B2C88021ABF947E38A7C /* SettingsPage.swift */; };
@@ -71,6 +72,7 @@
 		074D8941555E5C7537A65CB8 /* TerminalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalTests.swift; sourceTree = "<group>"; };
 		0AE16BB4502AADD473E183D4 /* com.naijoug.loom.loomd.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = com.naijoug.loom.loomd.plist; sourceTree = "<group>"; };
 		0BF161D0A01D333FCEE90233 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		13E1C3C0359014628BCBF864 /* ComposerPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerPickers.swift; sourceTree = "<group>"; };
 		1F6A295CBF1BB92E4978A294 /* LoomUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LoomUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2B0FFB7488C642A3912E1573 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		2E9AF9F4ECBFDC2E0F928462 /* ResearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchView.swift; sourceTree = "<group>"; };
@@ -89,11 +91,11 @@
 		D6DED50231A3D73A7728A9CF /* loom */ = {isa = PBXFileReference; includeInIndex = 0; path = loom; sourceTree = BUILT_PRODUCTS_DIR; };
 		D74094A8D441046F319C7FC6 /* AgentSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSkin.swift; sourceTree = "<group>"; };
 		D7F527887637E8B145225719 /* NativeTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTerminalView.swift; sourceTree = "<group>"; };
-		E369B324C4114A056730FD50 /* nixie */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nixie; path = .; sourceTree = SOURCE_ROOT; };
 		E98102E5CA5FCD22134B5932 /* loomd */ = {isa = PBXFileReference; includeInIndex = 0; path = loomd; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9E233C14A07453D71EE45FD /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
 		EB4EB0ADDE20D5270CA06604 /* claude */ = {isa = PBXFileReference; path = claude; sourceTree = "<group>"; };
 		EC82E61E5EC8049886EEB3A6 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		FBA811002636550B3317CC74 /* loom */ = {isa = PBXFileReference; lastKnownFileType = folder; name = loom; path = .; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +142,7 @@
 				D74094A8D441046F319C7FC6 /* AgentSkin.swift */,
 				A66C7DAF8442DC47C428C756 /* AnswerText.swift */,
 				931FC25D356D1486AB54F689 /* Composer.swift */,
+				13E1C3C0359014628BCBF864 /* ComposerPickers.swift */,
 				9FCAA9FF2D97C70A8C539566 /* ConversationView.swift */,
 				2B0FFB7488C642A3912E1573 /* main.swift */,
 				D7F527887637E8B145225719 /* NativeTerminalView.swift */,
@@ -199,7 +202,7 @@
 		966E296766036EA2FF676EA5 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				E369B324C4114A056730FD50 /* nixie */,
+				FBA811002636550B3317CC74 /* loom */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -414,6 +417,7 @@
 				A53E7147768B5B47219B663F /* AgentSkin.swift in Sources */,
 				C0D20983493CA0885251AC7E /* AnswerText.swift in Sources */,
 				F85CF96034D9DD0FF364BDAC /* Composer.swift in Sources */,
+				BB4ACE8782971FEA79D66932 /* ComposerPickers.swift in Sources */,
 				19110AD2D756B3D51AA8BC25 /* ConversationView.swift in Sources */,
 				D33ECC2DFE75D54DDD214986 /* NativeTerminalView.swift in Sources */,
 				3B0BAB0F6C0CD07DE4D462AC /* ResearchView.swift in Sources */,

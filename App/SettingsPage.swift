@@ -302,7 +302,8 @@ private struct AgentModelEditor: View {
     _model = State(initialValue: settings.model ?? "")
   }
   private var listsModels: Bool {
-    (settings.agent == .opencode || settings.acp != nil) && settings.available
+    settings.available
+      && (settings.acp != nil || [.opencode, .codex, .claude].contains(settings.agent))
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
