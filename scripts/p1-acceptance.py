@@ -14,7 +14,7 @@ cli = Path(sys.argv[1]).resolve()
 live = "--live" in sys.argv[2:]
 agents = [name for name in sys.argv[2:] if name in ("codex","claude")] or ["codex","claude"]
 repo = Path(__file__).resolve().parents[1]
-package = repo/"Tests/RuntimeHost"
+package = repo/"src/TestSupport/RuntimeHost"
 subprocess.run(["swift","build","--package-path",package],check=True,stdout=subprocess.DEVNULL)
 host = Path(subprocess.check_output(["swift","build","--package-path",package,"--show-bin-path"],text=True).strip())/"RuntimeHost"
 root = Path(tempfile.mkdtemp(prefix="loom-p1-"))
@@ -58,7 +58,7 @@ def verify(agent):
     (project/"Config.swift").write_text("enum Config { static let limit = 37 }\n")
     env = dict(os.environ,LOOM_DATA_DIR=str(root/(agent+"-data")),LOOM_P1_REAL=str(int(live)))
     if not live:
-        env["LOOM_"+agent.upper()+"_PATH"] = str(repo/"Tests/Fixtures"/agent)
+        env["LOOM_"+agent.upper()+"_PATH"] = str(repo/"src/TestSupport/Fixtures"/agent)
         env["LOOM_TEST_CODEX_TRACE"] = str(root/"codex.trace")
     def run(*args,expected=0):
         p=subprocess.run([cli,*args],env=env,capture_output=True,text=True,timeout=150)

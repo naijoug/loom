@@ -4,9 +4,22 @@ Loom 是一个 macOS 原生 Agent 工作台。SwiftUI 桌面与 `loom` 命令行
 
 桌面只有一个主窗口：侧栏切换 Chat、Research、终端与 Agent 设置，可按 ⌃⌘S 收起；工具审批、写入确认、模型编辑和源码查看都在页面内展开，不另开弹窗。每个 Agent 有自己的图标和配色（Claude Code 橙色、Codex 蓝紫、OpenCode 石墨、ACP 青绿），会话和输入框随所用 Agent 换色。Research 左侧为报告，右侧为源码面板，点引用即在右侧显示校验后的源码行，中间分隔条可拖动调整比例。
 
+## 项目结构
+
+```
+src/
+├── Core/          共享引擎：LoomCore（存储、运行时、Agent 适配器、本机协议）与 LoomSystem（C 系统封装）
+├── macOS/         Mac 专属：SwiftUI App、后台服务 loomd、命令行 loom、UI 测试、Xcode 工程
+└── TestSupport/   假 Agent 程序与故障注入宿主，供测试和验收脚本使用
+scripts/           预览与验收脚本
+docs/              架构（architecture/）、实施计划（plans/）、调研（research/）
+```
+
+技术架构见 [docs/architecture](docs/architecture/README.md)，计划与验收记录见 [docs/plans](docs/plans/README.md)。以后加入的 iOS 端放在 `src/iOS/`，通过 `loomd` 与 Mac 通信，规划见 [iOS 端](docs/architecture/ios.md)。
+
 ## 构建和打开
 
-需要 macOS、Xcode，以及至少一个已经配置模型来源的本机 Agent。内置适配器支持 Codex、Claude Code 和 OpenCode，也可注册 ACP v1 程序。部署目标为 macOS 14，实测平台见实施记录。仓库已包含 Xcode 工程。修改 `project.yml` 时才需用 XcodeGen 重新生成。
+需要 macOS、Xcode，以及至少一个已经配置模型来源的本机 Agent。内置适配器支持 Codex、Claude Code 和 OpenCode，也可注册 ACP v1 程序。部署目标为 macOS 14，实测平台见实施记录。仓库已包含 Xcode 工程 `src/macOS/LoomDesktop.xcodeproj`。修改 `src/macOS/project.yml` 后，在 `src/macOS/` 下运行 `xcodegen generate` 重新生成。
 
 ```sh
 swift build
@@ -18,7 +31,7 @@ scripts/debug.sh stop
 
 预览脚本通过 Launch Services 启动 App，默认将预览资料保存在 `.build/desktop/preview-data/`，可用 `LOOM_DATA_DIR` 显式覆盖。
 
-在 Xcode 中可打开 `LoomDesktop.xcodeproj` 运行 Loom scheme。也可执行 `scripts/debug.sh build`，从 Finder 打开 `.build/desktop/Build/Products/Debug/Loom.app`。该目录下的 `loom` 是同一次构建的命令行工具。
+在 Xcode 中可打开 `src/macOS/LoomDesktop.xcodeproj` 运行 Loom scheme。也可执行 `scripts/debug.sh build`，从 Finder 打开 `.build/desktop/Build/Products/Debug/Loom.app`。该目录下的 `loom` 是同一次构建的命令行工具。
 
 ## 配置本机 Agent
 
@@ -131,7 +144,7 @@ loom terminal stop TERMINAL_ID
 - `LOOM_CODEX_PATH`、`LOOM_CLAUDE_PATH`、`LOOM_OPENCODE_PATH` 可指定可执行文件绝对路径。doctor 输出发现来源、环境来源、协议、认证及模型访问状态。
 - Codex 每次验证项目沙箱，并关闭 hooks、插件、apps 和配置的 MCP。Claude 使用受限工具集合，Research 仅启用 Read/Glob/Grep。Claude 受限模式跳过用户 settings；若所选可信环境没有定义连接信息，Loom 从用户 settings 的 env 中筛选 Anthropic 模型和连接变量，仅传给本次 Claude 子进程。诊断记录执行模式、工具类型和终态，省略原始 stderr 与凭据。
 - `swift test` 检查资料库、恢复和源码边界。`python3 scripts/smoke.py "$(swift build --show-bin-path)/loom"` 使用测试协议进程验证停止、进程树回收、跨进程续聊、研究与引用。
-- `xcodebuild -project LoomDesktop.xcodeproj -scheme Loom -destination 'platform=macOS' -parallel-testing-enabled NO test` 验证原生窗口。可选真实桌面用例读取 `TEST_RUNNER_LOOM_UI_ACCEPTANCE_DATA`、`TEST_RUNNER_LOOM_UI_ACCEPTANCE_CHAT`、`TEST_RUNNER_LOOM_UI_ACCEPTANCE_RESEARCH`，分别指定下面真实测试创建的数据目录、Codex 会话与研究 ID。
+- `xcodebuild -project src/macOS/LoomDesktop.xcodeproj -scheme Loom -destination 'platform=macOS' -parallel-testing-enabled NO test` 验证原生窗口。可选真实桌面用例读取 `TEST_RUNNER_LOOM_UI_ACCEPTANCE_DATA`、`TEST_RUNNER_LOOM_UI_ACCEPTANCE_CHAT`、`TEST_RUNNER_LOOM_UI_ACCEPTANCE_RESEARCH`，分别指定下面真实测试创建的数据目录、Codex 会话与研究 ID。
 - `python3 scripts/acceptance.py "$(swift build --show-bin-path)/loom" codex` 在临时项目上执行真实模型回合，会消耗账户额度。可替换成 `claude` 或 `opencode`。使用 `LOOM_TEST_CODEX_MODEL`、`LOOM_TEST_CLAUDE_MODEL` 或 `LOOM_TEST_OPENCODE_MODEL` 指定对应的测试模型。
 
 [实施方案与验收记录](docs/plans/2026-12-02/04:58-swift-native-chat-research.md)

@@ -1,0 +1,46 @@
+# 数据与存储
+
+## 资料目录
+
+用户资料与仓库分开存放，项目目录只作为 Agent 的工作目录。
+
+```
+~/Library/Application Support/Loom Native/     （LOOM_DATA_DIR 可覆盖）
+├── loom.sqlite                 P2 之前的旧库，只读保留
+└── runtime-v2/
+    ├── runtime.sqlite          当前库，loomd 独占写入
+    ├── locks/<conversation>    回合租约（OS 文件锁，跨宿主互斥）
+    └── workspaces/<conversation>  无项目 Research 的独立工作目录
+```
+
+- 路径由 [DaemonProfile.swift](../../src/Core/LoomCore/DaemonProfile.swift) 解析。它先解析已存在的父级符号链接，保证所有客户端算出同一个 socket 名。
+- 首次启动新版 `loomd` 时，用 SQLite 在线备份复制旧 `loom.sqlite`，核对完整性和记录数后才启用 `runtime.sqlite`；旧库保持原样，旧版仍可打开。
+- `scripts/debug.sh` 预览默认使用 `.build/desktop/preview-data/`，测试一律用临时 `LOOM_DATA_DIR`。
+
+## SQLite 表
+
+定义在 [Store.swift](../../src/Core/LoomCore/Store.swift)、[RunJournal.swift](../../src/Core/LoomCore/RunJournal.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/NativeTerminals.swift)。
+
+| 表 | 内容 |
+| --- | --- |
+| `projects` | 已登记的项目路径 |
+| `conversations` | Chat / Research 会话：所属项目、Agent、模型、Agent 原生会话 ID（`native`） |
+| `turns` | 每回合的问题、回答、状态与说明；`(conversation, request)` 唯一，保证重试幂等 |
+| `events` | 回合事件（文本、工具、运行时、模型等） |
+| `journal` | 由触发器从 `events` / `turns` 生成的带序号日志，供 `run.subscribe` 按游标读取 |
+| `receipts` | 写请求的幂等回执（方法、请求编号、参数签名、结果） |
+| `approvals` | 审批请求、投递阶段与决定 |
+| `research_requests` | Research 创建请求与会话的对应关系 |
+| `citations` | Research 引用的文件、行范围与内容指纹 |
+| `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |
+| `terminal_launches` `terminal_hooks` | 终端受理回执与 Claude 状态钩子开关 |
+
+## 不落盘的内容
+
+- 登录 shell 环境快照（`LaunchEnvironment`）只在内存中，随请求传给本次子进程。
+- 终端输入和滚屏只保存在 `loomd` 内存；重启后台服务会结束原终端。
+- Agent 的原始 stderr 不保存，只记录分类；诊断事件省略凭据。
+
+## Socket
+
+`/tmp/loom-<uid>/`（0700）下以资料目录路径的 SHA-256 前 16 字节命名的 `.sock`。启动时若已有监听者则拒绝第二个 `loomd`；陈旧 socket 先确认无人监听再删除。

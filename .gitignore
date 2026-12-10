@@ -1,8 +1,17 @@
+# Build output
 .build/
 DerivedData/
 xcuserdata/
 .swiftpm/
+__pycache__/
+
+# Local tool and agent state
 .DS_Store
+.claude/worktrees/
+.claude/settings.local.json
+.codex/
+.orca/
+.vscode/
+
+# Screenshots and design scratch (see AGENTS.md)
 .designs/
-node_modules/
-target/
