@@ -29,4 +29,6 @@
 
 [ADE 产品调研](../research/ade-products.md) 按 GitHub 星数排名同类产品，并对其中 19 个逐个阅读源码（笔记在 [research/ade/](../research/ade/)），汇总了跨产品功能矩阵和对 Loom 的启示，供后续迭代排期参考。
 
+[Harness 调研](../research/harness-products.md) 按星数排名 Codex、OpenCode、pi、oh-my-pi、Codewhale（原 DeepSeek-TUI）等开源 Agent 本身，详细调研 19 个（笔记在 [research/harness/](../research/harness/)）；[功能报告](../research/harness-feature-report.md) 给出功能分层、横向与纵向对照、Loom 可用的接入路线，以及启示（用满 Codex app-server 已有方法、以通用 ACP 为扩展点、Queue / Steer、撤销、审批规则）。
+
 [个人 Agent 产品调研](../research/personal-agent-products.md) 按同样方式排名 OpenClaw、Hermes Agent 等常驻型个人 Agent，详细调研 22 个（笔记在 [research/personal-agent/](../research/personal-agent/)）；[功能报告](../research/personal-agent-feature-report.md) 给出横向、纵向对比、综合排名和对 Loom 的启示（定时任务、持续目标、steer 规则、审批强化、iOS 配对等）。

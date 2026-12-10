@@ -1,0 +1,56 @@
+# OpenHands
+
+[OpenHands/OpenHands](https://github.com/OpenHands/OpenHands) @ [`820efc5`](https://github.com/OpenHands/OpenHands/tree/820efc5da1f3ad1a87e093dcf9438f18c3b312d7)（2026-12-10）· 95.3k ★ · TypeScript（前端）+ Python（Agent）· MIT
+
+> 原 All-Hands-AI/OpenHands。读取主仓库 README 与 `docs/`，以及 [OpenHands/software-agent-sdk](https://github.com/OpenHands/software-agent-sdk)（1.5k ★）的 README。
+
+## 定位
+
+**主仓库已经变成「Agent Canvas」**：自托管的编码 Agent 控制中心，可运行 OpenHands 自己的 Agent，也可运行 Claude Code、Codex、Gemini CLI、Pi、OpenCode 等任意 ACP Agent，后端可在本机、Docker、虚拟机或云端之间切换，并带 Slack、GitHub、Linear 等自动化。真正的 harness 在 Software Agent SDK 里，OpenHands CLI 和 OpenHands Cloud 都建在这个 SDK 上。[README.md](https://github.com/OpenHands/OpenHands/blob/820efc5da1f3ad1a87e093dcf9438f18c3b312d7/README.md)
+
+星数记在主仓库名下，所以按 OpenHands 列入；从产品形态看，它已更接近 [ADE](../ade-products.md)。
+
+## 底层与接入
+
+| 底层 | 实现 |
+|---|---|
+| HU1 语言与分发 | Python SDK（另有 TypeScript 与 REST）；`agent-canvas` 命令启动整套本机服务 |
+| HU2 核心架构 | Agent Server（运行 Agent）+ 自动化后端 + 前端；可拆开部署 |
+| HU3 模型层 | 任意 LLM；LLM profiles |
+| HU4 工具执行与隔离 | 本机直接运行（文档警告拥有全部文件权限），或 Docker 沙箱；SDK 可用 Docker、Kubernetes 临时工作区 |
+| HU5 会话存储 | Docker 卷保存设置、密钥与对话（？格式） |
+| HU6 前端形态 | Web（Agent Canvas）、CLI |
+| HU7 对外接入 | Agent Server REST API；Python / TS SDK；对外部 Agent 是 ACP 客户端 |
+
+## 基础功能
+
+✓ 具备 · 部分 · ✗ 不具备 · ？ 未核实。
+
+| 编码 | 基础功能 | 本产品 | 说明 |
+|---|---|---|---|
+| HB1–HB3 | 文件、Shell、检索 | ✓ | SDK 工具 |
+| HB4 | 权限与审批档位 | ？ | — |
+| HB5 | 会话续接与历史 | ✓ | Conversation |
+| HB6 | 上下文压缩 | ？ | — |
+| HB7 | 多模型 | ✓ | — |
+| HB8 | 项目指令文件 | ？ | — |
+| HB9 | 非交互模式 | ✓ | SDK、CLI |
+| HB10 | MCP 客户端 | ？ | — |
+
+## 附加功能
+
+| 编码 | 功能 | 说明 | 对 Loom |
+|---|---|---|---|
+| HA28、HA29 | Agent Server 与 SDK | REST + SDK；工作区可在本机或临时容器 | — |
+| HA41 | 多后端切换 | 同一前端切换本机、共享服务器、云端后端 | 不适用（当前） |
+| HA35、HA37 | 自动化 | 定时或事件触发，接 Slack、GitHub、Linear、Notion | 不适用（当前） |
+| — | **外部 ACP Agent** | 把 Claude Code、Codex 等当作可选 Agent。[ACP_AGENTS.md](https://github.com/OpenHands/OpenHands/blob/820efc5da1f3ad1a87e093dcf9438f18c3b312d7/docs/ACP_AGENTS.md) | 与 Loom 路线一致 |
+
+## 值得参考的实现
+
+- 自托管文档专门写了安全加固（`SELF_HOSTING.md`），对 Loom 将来若做远程访问有参考价值。
+
+## 不宜照搬
+
+- 默认「无沙箱」安装直接给 Agent 全部文件权限。
+- 核心 Agent 已转移到 SDK 仓库，这个仓库的功能清单不能代表 OpenHands Agent 本身。
