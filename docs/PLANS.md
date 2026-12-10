@@ -2,7 +2,7 @@
 
 ## 2026-12-10
 
-- [06:56-permission-modes-terminal-polish.md](plans/2026-12-10/06:56-permission-modes-terminal-polish.md) — 已实现，未提交：Chat 权限改为问我 / 自动审核 / 全部授权三档，重做新建终端页与运行动画。
+- [06:56-permission-modes-terminal-polish.md](plans/2026-12-10/06:56-permission-modes-terminal-polish.md) — 已提交 `c2536df`：Chat 权限改为问我 / 自动审核 / 全部授权三档，重做新建终端页与运行动画。
 - [05:45-composer-pickers.md](plans/2026-12-10/05:45-composer-pickers.md) — 已提交 `70f1cd8`：输入框项目、Agent、模型、权限改为自定义弹出面板，模型可从本机列表选择；空白页去掉 Agent 选择。
 - [05:20-installed-app-helper-fallback.md](plans/2026-12-10/05:20-installed-app-helper-fallback.md) — 已提交 `19ce0c2`：临时签名的安装版无法注册 LaunchAgent 时，直接启动包内 loomd。
 
