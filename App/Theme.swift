@@ -216,7 +216,7 @@ struct TurnStatusBadge: View {
   var body: some View {
     HStack(spacing: 5) {
       if status == "running" {
-        ProgressView().controlSize(.mini)
+        RunningDots(tint: color, size: 3.5)
       } else {
         Circle().fill(color).frame(width: 6, height: 6)
       }
@@ -392,9 +392,10 @@ extension TextFieldStyle where Self == LoomFieldStyle {
 struct StatusPill: View {
   let text: String
   let tint: Color
+  var live = false
   var body: some View {
     HStack(spacing: 5) {
-      Circle().fill(tint).frame(width: 6, height: 6)
+      PulseDot(tint: tint, size: 6, active: live)
       Text(text)
     }
     .font(.system(size: 11, weight: .medium))

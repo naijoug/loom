@@ -14,15 +14,15 @@ public struct ACPLauncher: Codable, Equatable, Sendable {
   ]
 
   func start(
-    agent: Agent, executable: URL, directory: URL, snapshot: LaunchEnvironment, writable: Bool,
+    agent: Agent, executable: URL, directory: URL, snapshot: LaunchEnvironment, access: AccessMode,
     check: () throws -> Void
   ) throws -> Transport {
     var extra = [String: String]()
     if agent == .opencode {
       try OpenCode.verify(
         executable: executable, cwd: directory, snapshot: snapshot,
-        writeAccess: writable, approval: true, check: check)
-      extra = try OpenCode.environment(writeAccess: writable, approval: true)
+        access: access, approval: true, check: check)
+      extra = try OpenCode.environment(access: access, approval: true)
     }
     try check()
     return try Transport(
@@ -74,7 +74,7 @@ public struct ACPLauncher: Codable, Equatable, Sendable {
       if ProcessInfo.processInfo.systemUptime > until { throw LoomError("ACP 握手超时。") }
     }
     let pipe = try start(
-      agent: agent, executable: executable, directory: cwd, snapshot: snapshot, writable: false,
+      agent: agent, executable: executable, directory: cwd, snapshot: snapshot, access: .read,
       check: check)
     defer { pipe.close() }
     let peer = ACPPeer(pipe: pipe) {
@@ -231,7 +231,7 @@ extension AgentCall {
     } else {
       pipe = try launcher.start(
         agent: c.agent, executable: executable, directory: directory, snapshot: snapshot,
-        writable: writeAccess, check: check)
+        access: access, check: check)
       session.pipe = pipe
     }
 

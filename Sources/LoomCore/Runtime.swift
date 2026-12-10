@@ -101,13 +101,13 @@ struct RuntimeConfiguration {
   let binding: String
   init(
     conversation: Conversation, directory: URL, executable: URL, snapshot: LaunchEnvironment,
-    writable: Bool, acp: ACPLauncher? = nil
+    access: AccessMode, acp: ACPLauncher? = nil
   ) throws {
     let env = try snapshot.child(conversation.agent, executable: executable, cwd: directory)
     var identity = [
       "agent": conversation.agent.rawValue, "cwd": directory.path,
       "binary": executable.resolvingSymlinksInPath().path,
-      "model": conversation.model ?? "", "access": writable ? "write" : "read",
+      "model": conversation.model ?? "", "access": access.binding,
       "origin": snapshot.source == "terminal" ? "terminal" : "user",
     ]
     if let acp {

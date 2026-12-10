@@ -34,11 +34,9 @@ final class ACPTests: XCTestCase {
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("Hello ACP")
-    XCTAssertFalse(app.buttons["send"].isEnabled)
-    app.buttons["turn-write"].click()
-    app.buttons["write-mode-write"].click()
+    app.buttons["turn-access"].click()
+    app.buttons["access-mode-ask"].click()
     app.buttons["send"].click()
-    app.buttons["turn-confirm"].click()
     XCTAssertTrue(app.staticTexts["ACP OK"].waitForExistence(timeout: 12))
   }
 }

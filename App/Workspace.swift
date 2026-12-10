@@ -46,7 +46,15 @@ struct SourcePreview {
     } catch { self.error = error.localizedDescription }
   }
   @Published var active = Set<String>()
-  @Published var writeAccess = false
+  /// Who decides approvals in Chat. Ask and auto are remembered; full access lasts until relaunch.
+  @Published var access: AccessMode =
+    UserDefaults.standard.string(forKey: "accessMode").flatMap(AccessMode.init(rawValue:))
+    .flatMap { AccessMode.chat.contains($0) && $0 != .full ? $0 : nil } ?? .ask
+  {
+    didSet { if access != .full { UserDefaults.standard.set(access.rawValue, forKey: "accessMode") } }
+  }
+  /// The mode a send uses: an agent without the chosen mode falls back to ask.
+  func access(for agent: Agent) -> AccessMode { agent.supports(access) ? access : .ask }
   var db: DaemonClient?
   private var polling = false
   private var connected = false
@@ -191,7 +199,6 @@ struct SourcePreview {
     page = .conversations
     if id != selected { source = nil }
     selected = id
-    writeAccess = false
     reload()
   }
   func change(_ newKind: Kind) {
@@ -251,7 +258,7 @@ struct SourcePreview {
         ?? db.create(kind, project: project, agent: agent, model: model.isEmpty ? nil : model)
       let id = c.id
       guard !active.contains(id) else { return }
-      let writable = writeAccess && c.kind == .chat
+      let mode = c.kind == .chat ? access(for: c.agent) : AccessMode.read
       active.insert(id)
       let submittedDraft = drafts[oldKey]
       let editAtSubmission = draftEdits[id, default: 0]
@@ -263,7 +270,7 @@ struct SourcePreview {
           _ = try await readySettings(c.agent)
           _ = try await Task.detached(priority: .userInitiated) {
             try db.start(
-              id, question: question, allowWrite: writable, interactive: true, retryOf: retry?.id)
+              id, question: question, access: mode, interactive: true, retryOf: retry?.id)
           }.value
         } catch {
           self.error = error.localizedDescription

@@ -15,7 +15,8 @@ struct AgentCall {
   let directory: URL
   let prompt: String
   let replayPrompt: () -> String
-  let writeAccess: Bool
+  let access: AccessMode
+  var writeAccess: Bool { access.writable }
   let resume: String?
   let cancellation: Cancellation
   let deadline: TimeInterval
@@ -45,7 +46,7 @@ struct AgentCall {
     }
   }
   private func codex(_ session: RuntimeSession) throws -> String {
-    let args = Agent.codex.arguments(writeAccess: writeAccess)
+    let args = Agent.codex.arguments(access: access)
     var pipe =
       try session.pipe
       ?? Transport(
@@ -97,7 +98,14 @@ struct AgentCall {
       return servers.filter { ($0.value as? JSON)?["enabled"] as? Bool != false }
     }
     var input = prompt
-    let policy = writeAccess ? "on-request" : "never"
+    let policy = access == .ask || access == .auto ? "on-request" : "never"
+    let reviewer = access == .auto ? "auto_review" : "user"
+    let sandbox: (mode: String, type: String) =
+      switch access {
+      case .read: ("read-only", "readOnly")
+      case .ask, .auto: ("workspace-write", "workspaceWrite")
+      case .full: ("danger-full-access", "dangerFullAccess")
+      }
     if session.nativeID == nil {
       let servers = try handshake()
       if !servers.isEmpty {
@@ -118,8 +126,8 @@ struct AgentCall {
         }
       }
       var params: JSON = [
-        "cwd": directory.path, "approvalPolicy": policy,
-        "sandbox": writeAccess ? "workspace-write" : "read-only",
+        "cwd": directory.path, "approvalPolicy": policy, "approvalsReviewer": reviewer,
+        "sandbox": sandbox.mode,
       ]
       if let model = c.model { params["model"] = model }
       if let resume { params["threadId"] = resume }
@@ -136,8 +144,8 @@ struct AgentCall {
       }
       guard let thread = (info["thread"] as? JSON)?["id"] as? String,
         info["approvalPolicy"] as? String == policy,
-        (info["sandbox"] as? JSON)?["type"] as? String
-          == (writeAccess ? "workspaceWrite" : "readOnly")
+        access != .auto || info["approvalsReviewer"] as? String == reviewer,
+        (info["sandbox"] as? JSON)?["type"] as? String == sandbox.type
       else { throw LoomError("Codex did not grant the requested sandbox") }
       if let name = info["model"] as? String { try publish(.model(name)) }
       session.nativeID = thread
@@ -246,6 +254,12 @@ struct AgentCall {
   func ask(id: Any, tool: String, details: JSON?, reply: @escaping (Bool) throws -> Void)
     throws
   {
+    // Full access answers every request the agent still raises; nobody is asked.
+    if access == .full, c.kind == .chat {
+      try publish(.runtime("auto-approved " + tool))
+      try reply(true)
+      return
+    }
     guard let permissions else {
       try reply(false)
       return
@@ -273,7 +287,7 @@ struct AgentCall {
     }
   }
   private func claude(_ sessionState: RuntimeSession) throws -> String {
-    var args = Agent.claude.arguments(writeAccess: writeAccess)
+    var args = Agent.claude.arguments(access: access)
     if let resume { args += ["--resume", resume] }
     if let model = c.model { args += ["--model", model] }
     let pipe =
@@ -423,7 +437,8 @@ struct AgentCall {
 }
 
 extension Agent {
-  func arguments(writeAccess: Bool) -> [String] {
+  func arguments(access: AccessMode) -> [String] {
+    let writeAccess = access.writable
     switch self {
     case .acp: return []
     case .opencode: return ["run", "--standalone", "--format", "json", "--agent", OpenCode.profile]
@@ -434,11 +449,20 @@ extension Agent {
       ]
     case .claude:
       let tools = writeAccess ? "Read,Glob,Grep,Edit,Write,Bash" : "Read,Glob,Grep"
+      let mode =
+        switch access {
+        case .read: "dontAsk"
+        case .ask: "manual"
+        case .auto: "auto"
+        case .full: "bypassPermissions"
+        }
+      // Claude Code refuses bypassPermissions in restricted mode; --tools still bounds the tool list.
       return [
         "-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-        "--include-partial-messages", "--restricted", "--safe-mode", "--strict-mcp-config",
-        "--tools", tools, "--allowedTools", "Read,Glob,Grep", "--permission-mode",
-        writeAccess ? "manual" : "dontAsk",
+        "--include-partial-messages",
+      ] + (access == .full ? [] : ["--restricted"]) + [
+        "--safe-mode", "--strict-mcp-config",
+        "--tools", tools, "--allowedTools", "Read,Glob,Grep", "--permission-mode", mode,
         "--permission-prompts", writeAccess ? "host" : "none",
       ] + (writeAccess ? ["--permission-prompt-tool", "stdio"] : [])
     }
@@ -460,7 +484,7 @@ extension Agent {
     defer { try? FileManager.default.removeItem(at: root) }
     if self == .opencode {
       let deadline = ProcessInfo.processInfo.systemUptime + 12
-      try OpenCode.verify(executable: executable, cwd: root, snapshot: snapshot, writeAccess: false)
+      try OpenCode.verify(executable: executable, cwd: root, snapshot: snapshot, access: .read)
       {
         if ProcessInfo.processInfo.systemUptime > deadline {
           throw LoomError("OpenCode connection check timed out")
@@ -469,7 +493,7 @@ extension Agent {
       return executable.path
     }
     let pipe = try Transport(
-      agent: self, executable: executable, arguments: arguments(writeAccess: false), cwd: root,
+      agent: self, executable: executable, arguments: arguments(access: .read), cwd: root,
       snapshot: snapshot)
     defer { pipe.close() }
     let initMessage: JSON =

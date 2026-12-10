@@ -11,7 +11,8 @@ extension Store {
   /// Run on a worker thread. The calling host owns cancellation and receives committed events only.
   @discardableResult public func send(
     _ id: String, question: String, request: String = UUID().uuidString,
-    allowWrite: Bool = false, cancellation: Cancellation = Cancellation(),
+    allowWrite: Bool = false, access: AccessMode? = nil,
+    cancellation: Cancellation = Cancellation(),
     timeout: TimeInterval = 300, approvals: PermissionBroker? = nil, retryOf: String? = nil,
     environmentOverride: LaunchEnvironment? = nil, runID: String = UUID().uuidString,
     onStarted: ((String) throws -> Void)? = nil,
@@ -19,7 +20,12 @@ extension Store {
   ) throws -> Turn {
     let c = try conversation(id)
     try validateInput(question: question, request: request)
+    let access = access ?? (allowWrite ? .ask : .read)
+    let allowWrite = access.writable
     guard c.kind == .chat || !allowWrite else { throw LoomError("Research is read-only") }
+    guard c.agent.supports(access) || access == .read else {
+      throw LoomError("\(c.agent.name) 不支持「\(access.rawValue)」权限模式。")
+    }
     if c.agent.isCustomACP && (!allowWrite || c.kind != .chat) {
       throw LoomError("通用 ACP 启动器使用自己的工具权限。请在 Chat 中明确允许本回合编辑。")
     }
@@ -54,10 +60,10 @@ extension Store {
         else { throw LoomError("Retry no longer matches the last failed question") }
       }
       // Bind native handles to the selected launcher so changing the executable replays Loom history.
-      let permission = allowWrite ? "write:" : "read:"
+      let permission = access.binding + ":"
       let configuration = try RuntimeConfiguration(
         conversation: current, directory: cwd, executable: executable,
-        snapshot: settings.environment, writable: allowWrite, acp: settings.acp)
+        snapshot: settings.environment, access: access, acp: settings.acp)
       let mode = configuration.binding
       let oldMode = permission + Data(executable.path.utf8).base64EncodedString() + ":"
       let native = current.native.flatMap {
@@ -98,7 +104,7 @@ extension Store {
           "INSERT INTO events VALUES(?,?,?)",
           [
             run, "started",
-            "\(c.agent.rawValue) · \(allowWrite ? "workspace write":"read-only") · \(resume == nil ? "new/replay":"native resume")",
+            "\(c.agent.rawValue) · \(access.label) · \(resume == nil ? "new/replay":"native resume")",
           ])
         try rows(
           "INSERT INTO events VALUES(?,?,?)",
@@ -152,7 +158,7 @@ extension Store {
         let call = AgentCall(
           c: current, snapshot: settings.environment, executable: executable, directory: cwd,
           prompt: preparedPrompt(replay: resume == nil),
-          replayPrompt: { preparedPrompt(replay: true) }, writeAccess: allowWrite, resume: resume,
+          replayPrompt: { preparedPrompt(replay: true) }, access: access, resume: resume,
           cancellation: cancellation, deadline: deadline, permissions: channel,
           acpLauncher: settings.acp,
           tick: { if ProcessInfo.processInfo.systemUptime - lastFlush >= 0.06 { try flush() } }

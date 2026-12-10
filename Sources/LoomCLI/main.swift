@@ -11,7 +11,7 @@ let help = """
     loom agent list | agent doctor [codex|claude|opencode] [--test-model]
     --terminal-env uses explicitly exported terminal provider settings for this command.
     loom chat new --project ID [--agent codex|claude|opencode] [--model NAME]
-    loom chat send ID --stdin|--question TEXT [--allow-write] [--request-id ID]
+    loom chat send ID --stdin|--question TEXT [--access ask|auto|full | --allow-write] [--request-id ID]
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
     loom research ask ID --question TEXT | research retry ID
     loom chat|research list | show ID | logs ID
@@ -42,7 +42,7 @@ struct Args {
         flags.insert(key)
       } else if [
         "--command", "--arguments", "--project", "--agent", "--model", "--question", "--request-id",
-        "--turn", "--index",
+        "--turn", "--index", "--access",
         "--timeout-seconds", "--after-seq",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
@@ -83,6 +83,17 @@ func json<T: Encodable>(_ value: T) throws -> String {
   let encoder = JSONEncoder()
   encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
   return String(decoding: try encoder.encode(value), as: UTF8.self)
+}
+/// `--access ask|auto|full` picks who decides approvals; `--allow-write` is the older spelling of ask.
+private func accessMode(_ a: Args) throws -> AccessMode {
+  guard let raw = a.options["--access"] else { return a.flags.contains("--allow-write") ? .ask : .read }
+  guard let mode = AccessMode(rawValue: raw), AccessMode.chat.contains(mode) else {
+    throw Usage("--access must be ask, auto or full")
+  }
+  guard !a.flags.contains("--allow-write") || mode == .ask else {
+    throw Usage("Choose --access or --allow-write")
+  }
+  return mode
 }
 /// A foreground TTY owns its own approvals. Piped input, JSON mode and detached
 /// processes never steal input from the caller or wait for an invisible prompt.
@@ -343,7 +354,7 @@ func main() async throws -> Int32 {
       machine ? try json(list) : list.map { "\($0.id)  \($0.title)" }.joined(separator: "\n"))
     return 0
   }
-  if kind == .research && a.flags.contains("--allow-write") {
+  if kind == .research && (a.flags.contains("--allow-write") || a.options["--access"] != nil) {
     throw Usage("Research requires read-only access")
   }
   let rawTimeout = a.options["--timeout-seconds"] ?? "300"
@@ -462,10 +473,11 @@ func main() async throws -> Int32 {
   signalSource.resume()
   defer { signalSource.cancel() }
   var reused = false
+  let access = try accessMode(a)
   let turn = try db.send(
     c.id, question: question, request: request,
-    allowWrite: a.flags.contains("--allow-write"), cancellation: stop, timeout: Double(seconds),
-    approvals: terminalBroker(machine: machine, writable: a.flags.contains("--allow-write")),
+    access: access, cancellation: stop, timeout: Double(seconds),
+    approvals: terminalBroker(machine: machine, writable: access.writable),
     waitForApproval: a.flags.contains("--wait-for-approval"), retryOf: retryOf
   ) { event in
     if event.type == "existing" { reused = true }

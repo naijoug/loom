@@ -4,21 +4,24 @@ import Foundation
 enum OpenCode {
   static let profile = "loom-local"
   typealias Rule = [String: String]
-  private static func rules(writeAccess: Bool, approval: Bool) -> [Rule] {
-    let allow = ["read", "glob", "grep"] + (writeAccess ? ["edit"] : [])
+  private static func rules(access: AccessMode, approval: Bool) -> [Rule] {
+    let allow =
+      ["read", "glob", "grep"] + (access.writable ? ["edit"] : [])
+      + (access == .full ? ["shell", "webfetch", "websearch"] : [])
+    let asks = approval && access != .full
     var rules: [Rule] = [["action": "*", "resource": "*", "effect": "deny"]]
     rules += allow.map {
-      ["action": $0, "resource": "*", "effect": $0 == "edit" && approval ? "ask" : "allow"]
+      ["action": $0, "resource": "*", "effect": $0 == "edit" && asks ? "ask" : "allow"]
     }
     rules += ["*.env", "*.env.*"].map { ["action": "read", "resource": $0, "effect": "deny"] }
     return rules
   }
-  static func environment(writeAccess: Bool, approval: Bool = false) throws -> [String: String] {
+  static func environment(access: AccessMode, approval: Bool = false) throws -> [String: String] {
     let config: JSON = [
       "agents": [
         profile: [
           "description": "Loom local session", "mode": "primary",
-          "permissions": rules(writeAccess: writeAccess, approval: approval),
+          "permissions": rules(access: access, approval: approval),
         ]
       ],
       "policies": ["plugin.use", "mcp.use"].map {
@@ -29,17 +32,17 @@ enum OpenCode {
     return ["OPENCODE_CONFIG_CONTENT": String(decoding: data, as: UTF8.self)]
   }
   static func verify(
-    executable: URL, cwd: URL, snapshot: LaunchEnvironment, writeAccess: Bool,
+    executable: URL, cwd: URL, snapshot: LaunchEnvironment, access: AccessMode,
     approval: Bool = false,
     check: () throws -> Void
   ) throws {
     let pipe = try Transport(
       agent: .opencode, executable: executable, arguments: ["debug", "agents", "--standalone"],
       cwd: cwd,
-      snapshot: snapshot, environment: environment(writeAccess: writeAccess, approval: approval))
+      snapshot: snapshot, environment: environment(access: access, approval: approval))
     defer { pipe.close() }
     let data = try pipe.collectOutput(check: check)
-    let required = rules(writeAccess: writeAccess, approval: approval)
+    let required = rules(access: access, approval: approval)
     guard let agents = try? JSONSerialization.jsonObject(with: data) as? [JSON] else {
       throw LoomError("OpenCode 权限清单不是完整 JSON（\(data.count) 字节）。")
     }
@@ -64,15 +67,15 @@ extension AgentCall {
       if ProcessInfo.processInfo.systemUptime >= deadline { throw Stop.timeout }
     }
     try OpenCode.verify(
-      executable: executable, cwd: directory, snapshot: snapshot, writeAccess: writeAccess,
+      executable: executable, cwd: directory, snapshot: snapshot, access: access,
       check: check)
-    var args = Agent.opencode.arguments(writeAccess: writeAccess)
+    var args = Agent.opencode.arguments(access: access)
     if let model = c.model { args += ["--model", model] }
     if let resume { args += ["--session", resume] }
     try check()
     let pipe = try Transport(
       agent: .opencode, executable: executable, arguments: args, cwd: directory,
-      snapshot: snapshot, environment: OpenCode.environment(writeAccess: writeAccess))
+      snapshot: snapshot, environment: OpenCode.environment(access: access))
     defer { pipe.close() }
     try pipe.writePrompt(prompt)
     var session: String?
@@ -130,7 +133,7 @@ extension LocalAgentSettings {
     defer { try? FileManager.default.removeItem(at: directory) }
     let pipe = try Transport(
       agent: agent, executable: executable(), arguments: ["models", "--standalone"], cwd: directory,
-      snapshot: environment, environment: OpenCode.environment(writeAccess: false))
+      snapshot: environment, environment: OpenCode.environment(access: .read))
     defer { pipe.close() }
     let deadline = ProcessInfo.processInfo.systemUptime + 15
     let data = try pipe.collectOutput {
@@ -149,7 +152,7 @@ extension LocalAgentSettings {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let pipe = try Transport(
-      agent: agent, executable: executable(), arguments: Agent.codex.arguments(writeAccess: false),
+      agent: agent, executable: executable(), arguments: Agent.codex.arguments(access: .read),
       cwd: directory, snapshot: environment)
     defer { pipe.close() }
     let deadline = ProcessInfo.processInfo.systemUptime + 15

@@ -234,7 +234,7 @@ extension LocalAgentSettings {
     _ = try AgentCall(
       c: c, snapshot: environment, executable: executable(), directory: dir, prompt: prompt,
       replayPrompt: { prompt },
-      writeAccess: false, resume: nil, cancellation: Cancellation(),
+      access: .read, resume: nil, cancellation: Cancellation(),
       deadline: ProcessInfo.processInfo.systemUptime + 60,
       acpLauncher: acp, tick: {},
       publish: {
