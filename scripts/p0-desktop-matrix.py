@@ -42,7 +42,7 @@ env.update(TEST_RUNNER_LOOM_P0_MATRIX_IDS=ids,TEST_RUNNER_LOOM_P0_MATRIX_APP=str
 tag = uuid.uuid4().hex
 subprocess.run(["open","-n","--env","LOOM_DATA_DIR="+env["LOOM_DATA_DIR"],str(app),"--args","--loom-preview="+tag],check=True)
 try:
-    result=subprocess.run(["xcodebuild","-quiet","-project","LoomDesktop.xcodeproj","-scheme","Loom",
+    result=subprocess.run(["xcodebuild","-quiet","-project","src/macOS/LoomDesktop.xcodeproj","-scheme","Loom",
         "-destination","platform=macOS,arch=arm64","-derivedDataPath",".build/desktop","-parallel-testing-enabled","NO",
         "-only-testing:LoomUITests/WorkspaceTests/testP0LaunchServicesMatrix","test"],env=env)
     for item in cases:

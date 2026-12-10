@@ -10,7 +10,7 @@ import tempfile
 import time
 
 cli = str(Path(sys.argv[1]).resolve())
-fixture = Path(__file__).resolve().parents[1] / "Tests/Fixtures/claude"
+fixture = Path(__file__).resolve().parents[1] / "src/TestSupport/Fixtures/claude"
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)

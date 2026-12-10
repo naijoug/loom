@@ -15,7 +15,7 @@ import uuid
 
 CLI = Path(sys.argv[1]).resolve()
 REPO = Path(__file__).resolve().parents[1]
-PACKAGE = REPO / "Tests/RuntimeHost"
+PACKAGE = REPO / "src/TestSupport/RuntimeHost"
 subprocess.run(["swift", "build", "--package-path", PACKAGE], check=True, stdout=subprocess.DEVNULL)
 FAULT = Path(subprocess.check_output(["swift", "build", "--package-path", PACKAGE, "--show-bin-path"], text=True).strip()) / "RuntimeHost"
 
@@ -33,7 +33,7 @@ def wait_for(check):
 class Profile:
     def __init__(self, base):
         self.base = base
-        self.env = dict(os.environ, LOOM_DATA_DIR=str(base), LOOM_CLAUDE_PATH=str(REPO / "Tests/Fixtures/claude"))
+        self.env = dict(os.environ, LOOM_DATA_DIR=str(base), LOOM_CLAUDE_PATH=str(REPO / "src/TestSupport/Fixtures/claude"))
 
     def cli(self, *args, status=0):
         p = subprocess.run([CLI, *args], capture_output=True, env=self.env, text=True, timeout=20)
@@ -176,7 +176,7 @@ with tempfile.TemporaryDirectory(prefix="loom-p2-") as tmp:
         # Drive the actual SwiftUI app under XCTest; this process is the separate CLI client.
         env = dict(os.environ, TEST_RUNNER_LOOM_P2_UI_PROFILE=str(profile.base),
                    TEST_RUNNER_LOOM_P2_UI_CHAT=chat)
-        xctest = subprocess.Popen(["xcodebuild","-quiet","-project","LoomDesktop.xcodeproj","-scheme","Loom",
+        xctest = subprocess.Popen(["xcodebuild","-quiet","-project","src/macOS/LoomDesktop.xcodeproj","-scheme","Loom",
             "-destination","platform=macOS","-derivedDataPath",".build/desktop","-parallel-testing-enabled","NO",
             "-only-testing:LoomUITests/WorkspaceTests/testDetachedApprovalSurvivesAppExitAndReopen","test"],env=env)
         try:

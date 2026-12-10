@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix="loom-p3-") as tmp:
     root = Path(tmp)
     project = root/"project"
     project.mkdir()
-    env = dict(os.environ, LOOM_DATA_DIR=str(root/"profile"), LOOM_CLAUDE_PATH=str(repo/"Tests/Fixtures/terminal-agent"))
+    env = dict(os.environ, LOOM_DATA_DIR=str(root/"profile"), LOOM_CLAUDE_PATH=str(repo/"src/TestSupport/Fixtures/terminal-agent"))
     def command(*args):
         return subprocess.check_output([cli,*args],env=env,text=True,timeout=20).strip()
     project_id = command("project","add",project)

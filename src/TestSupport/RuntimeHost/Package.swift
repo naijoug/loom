@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "RuntimeHost", platforms: [.macOS(.v14)],
-  dependencies: [.package(name: "Loom", path: "../..")],
+  dependencies: [.package(name: "Loom", path: "../../..")],
   targets: [
     .executableTarget(
       name: "RuntimeHost", dependencies: [.product(name: "LoomCore", package: "Loom")],

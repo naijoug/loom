@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 artifacts="$PWD/.build/desktop"
 case "${1:-desktop}" in
   build|desktop)
-    xcodebuild -quiet -project LoomDesktop.xcodeproj -scheme Loom -configuration Debug -derivedDataPath "$artifacts" build
+    xcodebuild -quiet -project src/macOS/LoomDesktop.xcodeproj -scheme Loom -configuration Debug -derivedDataPath "$artifacts" build
     [[ "${1:-desktop}" == build ]] && exit 0 ;;
   stop) ;;
   *) echo "usage: scripts/debug.sh [desktop|build|stop]" >&2; exit 2 ;;

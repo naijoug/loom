@@ -11,7 +11,7 @@ import time
 
 cli=Path(sys.argv[1]).resolve()
 repo=Path(__file__).resolve().parents[1]
-fixtures=repo/"Tests/Fixtures"
+fixtures=repo/"src/TestSupport/Fixtures"
 with tempfile.TemporaryDirectory(prefix="loom-p4-") as tmp:
     root=Path(tmp)
     project=root/"project";project.mkdir()

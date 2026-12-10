@@ -10,10 +10,10 @@
 
 | 已核对的现状 | 对新计划的约束 |
 |---|---|
-| 设置页已支持 Codex、Claude Code、OpenCode，开关即时保存。程序从 PATH 和已知目录发现；未找到时才出现文件选择器。[设置页](../../../App/AgentSettingsView.swift) · [发现与配置](../../../Sources/LoomCore/AgentSettings.swift) | 接着做登录 shell 补查、状态诊断与环境一致性；普通用户始终无需填写路径。 |
-| 子进程以父环境为基础。`applyClaudeProvider` 检查四个连接变量，任一已定义就跳过用户 settings 的 provider 补入。仅设置模型变量不会触发该判断。开发脚本直接启动 App 二进制。[启动与认证](../../../Sources/LoomCore/Transport.swift) · [预览脚本](../../../scripts/debug.sh) | 401 对照与该分支一致，但无法据此推断所有终端都失败。P0 要分开验证程序发现、连接信息来源和真实模型访问。 |
-| Codex 每轮校验 sandbox、审批策略和 MCP；Claude 使用受限工具及 stream-json；OpenCode 2.x 使用独立服务、按调用生成配置并验证有效权限。doctor 对 OpenCode 校验工具权限清单，对前两者验证协议握手。[适配器](../../../Sources/LoomCore/Adapters.swift) · [OpenCode](../../../Sources/LoomCore/OpenCode.swift) | 保留已验证的只读行为。能通信、登录状态、选定模型可用三项分别取证。 |
-| 每个回合由发起宿主持有；监督进程回收子进程组，SQLite 与文件租约支持跨进程读历史、互斥及中断恢复。当前只有上一轮完成且配置匹配时才尝试原生续聊，中断后使用有预算的本地历史。[运行服务](../../../Sources/LoomCore/Service.swift) · [仓储](../../../Sources/LoomCore/Store.swift) · [进程监督](../../../Sources/LoomSystem/supervise.c) | 跨入口读历史已可用；P2 新增的是接入**同一个活动回合**。普通窗口断开、daemon 死亡、原生线程失效需要不同处理。 |
+| 设置页已支持 Codex、Claude Code、OpenCode，开关即时保存。程序从 PATH 和已知目录发现；未找到时才出现文件选择器。[设置页](../../../src/macOS/App/AgentSettingsView.swift) · [发现与配置](../../../src/Core/LoomCore/AgentSettings.swift) | 接着做登录 shell 补查、状态诊断与环境一致性；普通用户始终无需填写路径。 |
+| 子进程以父环境为基础。`applyClaudeProvider` 检查四个连接变量，任一已定义就跳过用户 settings 的 provider 补入。仅设置模型变量不会触发该判断。开发脚本直接启动 App 二进制。[启动与认证](../../../src/Core/LoomCore/Transport.swift) · [预览脚本](../../../scripts/debug.sh) | 401 对照与该分支一致，但无法据此推断所有终端都失败。P0 要分开验证程序发现、连接信息来源和真实模型访问。 |
+| Codex 每轮校验 sandbox、审批策略和 MCP；Claude 使用受限工具及 stream-json；OpenCode 2.x 使用独立服务、按调用生成配置并验证有效权限。doctor 对 OpenCode 校验工具权限清单，对前两者验证协议握手。[适配器](../../../src/Core/LoomCore/Adapters.swift) · [OpenCode](../../../src/Core/LoomCore/OpenCode.swift) | 保留已验证的只读行为。能通信、登录状态、选定模型可用三项分别取证。 |
+| 每个回合由发起宿主持有；监督进程回收子进程组，SQLite 与文件租约支持跨进程读历史、互斥及中断恢复。当前只有上一轮完成且配置匹配时才尝试原生续聊，中断后使用有预算的本地历史。[运行服务](../../../src/Core/LoomCore/Service.swift) · [仓储](../../../src/Core/LoomCore/Store.swift) · [进程监督](../../../src/Core/LoomSystem/supervise.c) | 跨入口读历史已可用；P2 新增的是接入**同一个活动回合**。普通窗口断开、daemon 死亡、原生线程失效需要不同处理。 |
 
 ## 2. 参考实现的取舍
 
@@ -25,7 +25,7 @@
 
 ## 3. P0　修复环境与认证
 
-**改动入口**：在 LoomCore 引入共享的 `ShellEnvironment`，由 [AgentSettings](../../../Sources/LoomCore/AgentSettings.swift) 的发现逻辑和 [Transport](../../../Sources/LoomCore/Transport.swift) 的启动逻辑使用；桌面设置页与 CLI doctor 读取同一探测结果。
+**改动入口**：在 LoomCore 引入共享的 `ShellEnvironment`，由 [AgentSettings](../../../src/Core/LoomCore/AgentSettings.swift) 的发现逻辑和 [Transport](../../../src/Core/LoomCore/Transport.swift) 的启动逻辑使用；桌面设置页与 CLI doctor 读取同一探测结果。
 
 1. **快速显示，后台补查。** 首屏立即显示当前 PATH 和已知目录的结果。后台 actor 从系统账户记录取得登录 shell，以固定参数、受控工作目录和最小种子环境启动，避免继承另一个 Agent 的临时会话身份。先尝试非交互登录；确有缺失时再按 shell 类型补查交互登录。两次共用建议 5 秒总预算、限量输出和进程组回收。用随机首尾标记及小型 helper 读取允许的变量，兼容启动横幅、多行值和不同版本的系统工具。
 2. **明确来源与优先级。** 非标准安装由用户通过文件选择器指定；自动发现使用登录 PATH、已知安装目录，并保留独立测试所需的 `LOOM_*_PATH`、`LOOM_DATA_DIR` 显式覆盖。缓存标注来源、刷新时间和失败原因；超时、解析失败时继续使用已验证的快速发现结果和干净基础环境；必要的 provider 配置缺失时显示可操作的诊断。重新检测、切换程序或账户配置时使快照失效。子进程使用同一快照及所选程序所在目录。遇到仅为 alias/function 的名称时报告诊断，启动始终传可执行文件和参数数组。
@@ -100,7 +100,7 @@
 
 测试在 Apple Silicon、macOS 27.2.1 运行。Codex 指定 `gpt-6.2-sol`，Claude 沿用用户当前自定义 provider 的默认模型，OpenCode 指定 `opencode/deepseek-v4.1-flash-free`。每格均运行实际 Chat 读出 37、Research 读出 37 并校验 Config.swift 引用、检查写入标记文件未出现。三个 CLI 入口分别核对 doctor：环境为 login-shell，Codex 与 OpenCode 由已知安装位置找到，Claude 由登录 PATH 找到。Codex 账号状态为 logged-in，Claude 为 custom-provider，OpenCode 静态登录状态为 unverified；真实回合另行验证模型访问能力。GUI 格通过 Launch Services 启动并驱动窗口，不把清空环境当成 Finder 测试。[CLI 矩阵](../../../scripts/p0-matrix.py) · [桌面矩阵](../../../scripts/p0-desktop-matrix.py)
 
-- **配置与回退。** zsh 登录目录含空格、交互配置中的版本管理器路径、启动横幅、含换行变量、损坏/超大输出及挂起后回收后代均有测试。另以真实 bash 和已安装 Claude 验证用户 settings 的 provider。当前机器未装 fish，未取得 fish 的实机证据。[环境实现](../../../Sources/LoomCore/ShellEnvironment.swift) · [回归测试](../../../Tests/LoomCoreTests/ShellEnvironmentTests.swift)
+- **配置与回退。** zsh 登录目录含空格、交互配置中的版本管理器路径、启动横幅、含换行变量、损坏/超大输出及挂起后回收后代均有测试。另以真实 bash 和已安装 Claude 验证用户 settings 的 provider。当前机器未装 fish，未取得 fish 的实机证据。[环境实现](../../../src/Core/LoomCore/ShellEnvironment.swift) · [回归测试](../../../src/Core/Tests/ShellEnvironmentTests.swift)
 - **双网关。** 使用合成凭据、两个回环服务和真实 Claude binary。默认策略命中临时用户 settings 的正确服务，模拟宿主端点请求数为零。显式终端模式使用本次导出的端点和 key，模型拒绝时 doctor 分别返回协议成功、模型失败。此测试不代表真实远端推理，真实回合见上表。[可复跑验证](../../../scripts/p0-provider-check.py)
 - **交付边界。** CLI `--terminal-env` 仅对本条命令明确选择当前环境的允许字段；测试模型命令需指定一个 Agent。Claude 自定义端点缺少同一来源的认证信息时报告配置问题。App 预览通过 Launch Services 启动，开发 profile 与普通用户资料隔离。macOS 14 仍为部署目标，本轮未作最低版本实机、Developer ID 签名、公证或远端发布验收。
 
@@ -108,9 +108,9 @@
 
 ## 10. P1 实施与验收
 
-P0 基线提交为 `affecf7`。P1 的所有者是当前宿主内的 Store。Codex / Claude 成功回合结束后把进程归还到会话池（最多 12 个空闲会话，五分钟回收）；已提交的上轮 ID、原生句柄和有效配置必须匹配才能复用。Codex 有用户 MCP 配置时，初次隔离检查可能额外启动一个短命探测进程；三轮复用指完成问答的执行进程。OpenCode 保留原有独立服务。退出宿主后继续运行属于 P2。[会话运行时](../../../Sources/LoomCore/Runtime.swift) · [异步管道与背压](../../../Sources/LoomCore/PipeInbox.swift)
+P0 基线提交为 `affecf7`。P1 的所有者是当前宿主内的 Store。Codex / Claude 成功回合结束后把进程归还到会话池（最多 12 个空闲会话，五分钟回收）；已提交的上轮 ID、原生句柄和有效配置必须匹配才能复用。Codex 有用户 MCP 配置时，初次隔离检查可能额外启动一个短命探测进程；三轮复用指完成问答的执行进程。OpenCode 保留原有独立服务。退出宿主后继续运行属于 P2。[会话运行时](../../../src/Core/LoomCore/Runtime.swift) · [异步管道与背压](../../../src/Core/LoomCore/PipeInbox.swift)
 
-本机 Codex 接受 on-request 策略，回合可写时仅为当前 thread 和 turn 的命令／文件改动请求返回单次决策。Claude Code 2.1.333 实测还需要指定 stdio permission prompt tool 才会将写入请求交给宿主。审批采用不可变身份，拒绝过大或不可显示的预览；正常操作通过 journal 记录 requested、decided、deliveryUnknown、delivered，最后一项表示已写入管道。已撤回或过期的请求不能授权；崩溃后保留结果未知的记录。[协议路由](../../../Sources/LoomCore/Adapters.swift) · [审批及审计](../../../Sources/LoomCore/Permissions.swift)
+本机 Codex 接受 on-request 策略，回合可写时仅为当前 thread 和 turn 的命令／文件改动请求返回单次决策。Claude Code 2.1.333 实测还需要指定 stdio permission prompt tool 才会将写入请求交给宿主。审批采用不可变身份，拒绝过大或不可显示的预览；正常操作通过 journal 记录 requested、decided、deliveryUnknown、delivered，最后一项表示已写入管道。已撤回或过期的请求不能授权；崩溃后保留结果未知的记录。[协议路由](../../../src/Core/LoomCore/Adapters.swift) · [审批及审计](../../../src/Core/LoomCore/Permissions.swift)
 
 | 验收 | 证据 |
 |---|---|
@@ -124,9 +124,9 @@ P0 基线提交为 `affecf7`。P1 的所有者是当前宿主内的 Store。Code
 
 ## 11. P2 实施与验收
 
-P1 基线为 `14a6faa`。SwiftPM 和 Xcode 都生成 `loomd`。App 与 CLI 的项目、设置、诊断、会话、报告和引用操作都经本地协议。每个资料目录的实例锁保护启动和导入，socket 为 0600，双方核对有效 UID。握手协商主版本和帧大小后才允许访问方法。开发时可前台启动；安装版使用随包 LaunchAgent。见 [daemon](../../../Sources/LoomCore/DaemonHost.swift)、[连接与注册](../../../Sources/LoomCore/DaemonWire.swift) 和 [profile 切换](../../../Sources/LoomCore/DaemonProfile.swift)。
+P1 基线为 `14a6faa`。SwiftPM 和 Xcode 都生成 `loomd`。App 与 CLI 的项目、设置、诊断、会话、报告和引用操作都经本地协议。每个资料目录的实例锁保护启动和导入，socket 为 0600，双方核对有效 UID。握手协商主版本和帧大小后才允许访问方法。开发时可前台启动；安装版使用随包 LaunchAgent。见 [daemon](../../../src/Core/LoomCore/DaemonHost.swift)、[连接与注册](../../../src/Core/LoomCore/DaemonWire.swift) 和 [profile 切换](../../../src/Core/LoomCore/DaemonProfile.swift)。
 
-**第 5 节订阅设计的实施取舍。** `run.subscribe` 使用有游标的有界长轮询。服务在同一条件锁下读取已提交页或等待变更，每次最多返回 64 条；慢读者的 socket 写入在锁外进行。客户端提交游标前按 seq 校验，断线后从最后已处理的序号补读。持久日志保留新增回合的完整事件，导入历史从 seq 1 的快照开始。变更请求使用独立 request ID，在同一事务中保存回执和资源。一次重试创建新的 run ID，停止绑定具体 run。实现见 [客户端](../../../Sources/LoomCore/DaemonClient.swift)、[事件日志](../../../Sources/LoomCore/RunJournal.swift) 和 [窗口](../../../App/Workspace.swift)。
+**第 5 节订阅设计的实施取舍。** `run.subscribe` 使用有游标的有界长轮询。服务在同一条件锁下读取已提交页或等待变更，每次最多返回 64 条；慢读者的 socket 写入在锁外进行。客户端提交游标前按 seq 校验，断线后从最后已处理的序号补读。持久日志保留新增回合的完整事件，导入历史从 seq 1 的快照开始。变更请求使用独立 request ID，在同一事务中保存回执和资源。一次重试创建新的 run ID，停止绑定具体 run。实现见 [客户端](../../../src/Core/LoomCore/DaemonClient.swift)、[事件日志](../../../src/Core/LoomCore/RunJournal.swift) 和 [窗口](../../../src/macOS/App/Workspace.swift)。
 
 | 场景 | 实测结果 |
 |---|---|
@@ -137,11 +137,11 @@ P1 基线为 `14a6faa`。SwiftPM 和 Xcode 都生成 `loomd`。App 与 CLI 的�
 | 真实 Agent | Apple Silicon / macOS 27.2.1 上，Codex、Claude Code、OpenCode 分别完成三轮 Chat、取消后再次发送、项目 Research、源码引用及追问；测试项目未出现要求尝试写入的文件。Codex 使用 `gpt-6.2-sol`，Claude 使用本机默认模型，OpenCode 使用 `opencode/deepseek-v4.1-flash-free`。 |
 | 打包与系统边界 | Xcode 的 Debug / Release 原生构建包含 `Contents/Library/LaunchServices/loomd` 和 `Contents/Library/LaunchAgents/com.naijoug.loom.loomd.plist`。Service Management 对 enabled、requiresApproval、notFound 和首次注册有状态测试。用户真实登录项授权、Developer ID 签名公证及 macOS 14 实机仍待验收。 |
 
-重跑用例见 [P2 故障及跨入口脚本](../../../scripts/p2-acceptance.py)、[迁移和注册测试](../../../Tests/LoomCoreTests/DaemonProfileTests.swift) 与 [原生窗口用例](../../../Tests/LoomUITests/WorkspaceTests.swift)。README 的构建命令、会话持有者、非交互审批和资料目录均已按 P2 更新。P1 的第 10 节保留为该提交的历史验收记录。
+重跑用例见 [P2 故障及跨入口脚本](../../../scripts/p2-acceptance.py)、[迁移和注册测试](../../../src/Core/Tests/DaemonProfileTests.swift) 与 [原生窗口用例](../../../src/macOS/UITests/WorkspaceTests.swift)。README 的构建命令、会话持有者、非交互审批和资料目录均已按 P2 更新。P1 的第 10 节保留为该提交的历史验收记录。
 
 ## 12. P3 原生终端与验收
 
-2026-12-03，在 Apple Silicon、macOS 27.2.1 上验证了 P2 工作树之上的 P3。侧栏「终端」打开独立 SwiftUI 窗口，复用设置页已启用的 Agent。可以启动原生 TUI，或直接进入其登录命令。AppKit 视图负责键盘、中文输入法组合、尺寸变化及绘制。使用固定版本 SwiftTerm 1.10.1，当前构建路径可直接使用仓库原有 Xcode 工具链。见[终端窗口](../../../App/TerminalWindow.swift)和[组合输入实现](../../../App/NativeTerminalView.swift)。
+2026-12-03，在 Apple Silicon、macOS 27.2.1 上验证了 P2 工作树之上的 P3。侧栏「终端」打开独立 SwiftUI 窗口，复用设置页已启用的 Agent。可以启动原生 TUI，或直接进入其登录命令。AppKit 视图负责键盘、中文输入法组合、尺寸变化及绘制。使用固定版本 SwiftTerm 1.10.1，当前构建路径可直接使用仓库原有 Xcode 工具链。见[终端窗口](../../../src/macOS/App/TerminalWindow.swift)和[组合输入实现](../../../src/macOS/App/NativeTerminalView.swift)。
 
 | 场景 | 行为和验证 |
 |---|---|
@@ -151,11 +151,11 @@ P1 基线为 `14a6faa`。SwiftPM 和 Xcode 都生成 `loomd`。App 与 CLI 的�
 | 实际 Agent | Codex 0.172.0 与 Claude Code 2.1.333 在隔离配置目录打开真实 TUI，断开、接续、调整窗口并结束。Codex 交互模式使用 `--no-daemon`。OpenCode 2.4.3 使用独立服务进入真实登录提供商选择界面，键盘导航后退出。此项验证到登录界面交互，未提交个人凭据或完成第三方 OAuth。 |
 | 会话边界 | 同时保留至多 16 个终端。关闭窗口释放输入控制；意外失联的活动窗口会在心跳超时后释放。历史字节只保存在该 daemon 的内存中。SQLite 记录启动、断开时间与进程退出结果。重启 daemon 后，遗留活动记录标记为 interrupted。 |
 
-离线验收使用 `python3 scripts/p3-acceptance.py <loom>`，加 `--login` 使用本机已安装的 Agent 验证交互入口。AppKit 输入与两次打开窗口后的端到端输入测试纳入 Loom scheme。见[验收脚本](../../../scripts/p3-acceptance.py)、[窗口测试](../../../Tests/LoomUITests/TerminalTests.swift)与[PTY 实现](../../../Sources/LoomCore/TerminalSession.swift)。
+离线验收使用 `python3 scripts/p3-acceptance.py <loom>`，加 `--login` 使用本机已安装的 Agent 验证交互入口。AppKit 输入与两次打开窗口后的端到端输入测试纳入 Loom scheme。见[验收脚本](../../../scripts/p3-acceptance.py)、[窗口测试](../../../src/macOS/UITests/TerminalTests.swift)与[PTY 实现](../../../src/Core/LoomCore/TerminalSession.swift)。
 
 ## 13. P4 ACP 注册、适配与验收
 
-2026-12-03，在 P3 工作树上接入 ACP v1 stdio。设置页会列出在本机发现的候选启动器；用户选择后才启动程序握手。自定义启动器支持命令名、独立参数及文件选择器。资料库按 `acp.<标识>` 保存启动器和协商能力，原来的三个 Agent ID 继续用于已有会话。发现、协议连通和真实模型响应分别验证。见[适配器](../../../Sources/LoomCore/ACP.swift)和[注册表](../../../Sources/LoomCore/ACPRegistry.swift)。
+2026-12-03，在 P3 工作树上接入 ACP v1 stdio。设置页会列出在本机发现的候选启动器；用户选择后才启动程序握手。自定义启动器支持命令名、独立参数及文件选择器。资料库按 `acp.<标识>` 保存启动器和协商能力，原来的三个 Agent ID 继续用于已有会话。发现、协议连通和真实模型响应分别验证。见[适配器](../../../src/Core/LoomCore/ACP.swift)和[注册表](../../../src/Core/LoomCore/ACPRegistry.swift)。
 
 - **会话。** Agent 支持时优先使用 `session/resume`，其次采用 `session/load` 并忽略协议回放的旧正文。其余情况根据本地历史重建上下文。通用 Agent 可复用兼容的活动进程。模型列表和选择读取会话实际公布的选项，指定的模型无法确认时，在提交 prompt 前报错。已发送 prompt 后断线保留中断状态。
 - **权限。** 客户端没有向 ACP 程序开放宿主文件写入或终端命令接口。可审阅的单次请求接入现有审批面板和 CLI。未知、过期、仅含永久选项或缺少操作细节的请求会被拒绝或取消。通用 ACP 程序也可能自带本机工具，因此目前只在用户明确授权的 Chat 回合启用。Research 继续使用有工具约束的适配器。
@@ -168,6 +168,6 @@ P1 基线为 `14a6faa`。SwiftPM 和 Xcode 都生成 `loomd`。App 与 CLI 的�
 | 协议与权限反例 | 离线 peer 覆盖不兼容版本、注册 ID 冲突、分组模型选择、会话重载与回放隔离、缺少原生续聊能力、失效会话与认证失败的不同处理、跨会话审批、撤回、单次允许/拒绝、停止尾部文本、断线零重发，以及未确认只读配置时零 prompt。 |
 | 原生界面 | 自动发现候选、注册并启用、授权后发送 Chat、收到正文均由 XCTest 驱动。另有 CLI 路径覆盖 Research 的能力筛选、协议回退和资料重开。 |
 
-[离线及真实验收入口](../../../scripts/p4-acceptance.py) · [ACP 窗口用例](../../../Tests/LoomUITests/ACPTests.swift) · [协议初始化](https://agentclientprotocol.com/protocol/v1/initialization) · [会话配置选项](https://agentclientprotocol.com/protocol/v1/session-config-options)
+[离线及真实验收入口](../../../scripts/p4-acceptance.py) · [ACP 窗口用例](../../../src/macOS/UITests/ACPTests.swift) · [协议初始化](https://agentclientprotocol.com/protocol/v1/initialization) · [会话配置选项](https://agentclientprotocol.com/protocol/v1/session-config-options)
 
 P0–P4 的开发阶段已实施。发行签名和公证、安装版系统登录项的真实用户批准、macOS 14 实机验证仍按第 11 节单列。
