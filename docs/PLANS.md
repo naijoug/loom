@@ -19,3 +19,5 @@
 - [04:58-swift-native-chat-research.md](plans/2026-12-02/04:58-swift-native-chat-research.md) — 已完成审查修复；真实 Codex 和 Claude Code 均通过 Chat、只读 Research 与追问，回归记录见第 8 节。
 
 [Herdr、Orca、Paseo 源码对照与 Loom 原生发现方案](research/local-agent-discovery.md) 记录已实现的免填路径交互，和设计取舍；登录环境以最新 P0 验收记录为准。
+
+[ADE 产品调研](research/ade-products.md) 按 GitHub 星数排名同类产品，并对其中 19 个逐个阅读源码（笔记在 [research/ade/](research/ade/)），汇总了跨产品功能矩阵和对 Loom 的启示，供后续迭代排期参考。
