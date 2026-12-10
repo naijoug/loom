@@ -195,7 +195,9 @@ public final class DaemonClient: @unchecked Sendable {
         T.self,
         connect(
           requiring: method.hasPrefix("terminal.")
-            ? "terminal" : method.hasPrefix("acp.") ? "acp" : nil
+            ? "terminal"
+            : method.hasPrefix("acp.")
+              ? "acp" : ["conversation.status", "conversation.read"].contains(method) ? "attention" : nil
         ).call(
           method, params: params, environment: env))
     }

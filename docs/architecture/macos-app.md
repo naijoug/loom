@@ -6,6 +6,7 @@
 
 - [Workspace.swift](../../src/macOS/App/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、终端、设置）、所选项目、Agent、模型与权限档位。
 - 每 0.5 秒调用 `revision`，只有版本号变化时才重新读取会话、回合与审批，空闲时请求很轻。
+- 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
 - 启动后后台读取登录 shell 环境（`hydrateEnvironment`），完成前先显示已找到的 Agent。
 - 所有写操作都走 `DaemonClient`，App 本身不打开数据库。
 
@@ -21,7 +22,15 @@
 | [AnswerText.swift](../../src/macOS/App/AnswerText.swift) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |
 | [TerminalPage.swift](../../src/macOS/App/TerminalPage.swift)、[NativeTerminalView.swift](../../src/macOS/App/NativeTerminalView.swift) | 终端启动页、会话标签、SwiftTerm 视图 |
 | [SettingsPage.swift](../../src/macOS/App/SettingsPage.swift) | Agent 设置、测试连接、添加 ACP Agent |
+| [Attention.swift](../../src/macOS/App/Attention.swift) | `AttentionCenter`：比较两次状态，发系统通知（审批带允许和拒绝按钮）、更新 Dock 角标、处理通知点击；`AppDelegate` |
+| [MenuBar.swift](../../src/macOS/App/MenuBar.swift) | 状态点 `AttentionIndicator`、菜单栏面板、设置页的通知分区 |
 | [Theme.swift](../../src/macOS/App/Theme.swift)、[AgentSkin.swift](../../src/macOS/App/AgentSkin.swift)、[Motion.swift](../../src/macOS/App/Motion.swift) | 设计系统、各 Agent 的图标与配色、运行动画 |
+
+## 通知、角标与菜单栏
+
+- 通知由 App 发出：`AttentionCenter` 比较前后两次 `statuses`，第一次只记基线。新审批、`running` 变为 `unread`（完成）或 `failed` 时提醒；窗口在前台时正在看的会话不提醒。通知只携带会话和审批 ID，问题与命令不进通知中心。
+- 设置页「通知」分区：审批和失败默认开，完成默认关。第一次打开开关时向系统申请权限。退出 Loom 后不再提醒，后台任务照常运行。
+- Dock 角标是待答审批数。菜单栏图标默认在有待处理会话（含运行中）时出现，也可设为始终显示或不显示。
 
 ## 后台服务的启动
 

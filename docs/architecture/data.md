@@ -31,6 +31,7 @@
 | `receipts` | 写请求的幂等回执（方法、请求编号、参数签名、结果） |
 | `approvals` | 审批请求、投递阶段与决定 |
 | `research_requests` | Research 创建请求与会话的对应关系 |
+| `reads` | 每个会话已读到的回合；升级时把已有的已结束回合记为已读 |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |
 | `terminal_launches` `terminal_hooks` | 终端受理回执与 Claude 状态钩子开关 |

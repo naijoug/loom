@@ -164,6 +164,7 @@ public final class Store {
     try rows(
       "CREATE TABLE IF NOT EXISTS agent_backends(agent TEXT PRIMARY KEY, backend TEXT NOT NULL)")
     try migrateResearchRequests()
+    try migrateReads()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
