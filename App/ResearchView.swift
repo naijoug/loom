@@ -97,7 +97,7 @@ private struct ReportSection: View {
         Spacer(minLength: 0)
       }
       if showTools { ToolList(tools: turn.tools) }
-      if turn.answer.isEmpty && turn.status == "running" { Thinking() }
+      if turn.answer.isEmpty && turn.status == "running" { Thinking(agent: agent, activity: turn.tools.last) }
       if !turn.answer.isEmpty {
         AnswerText(text: turn.answer) { url in
           if let ref = refs.first(where: { $0.matches(url) }) {

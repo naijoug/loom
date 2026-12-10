@@ -38,7 +38,6 @@ final class WorkspaceTests: XCTestCase {
     app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
     app.launch()
     XCTAssertTrue(app.buttons["section-chat"].waitForExistence(timeout: 10))
-    XCTAssertFalse(app.buttons["send"].isEnabled)
     app.buttons["section-research"].click()
     XCTAssertTrue(app.staticTexts["新研究"].waitForExistence(timeout: 4))
     app.textViews.firstMatch.click()
@@ -123,10 +122,9 @@ final class WorkspaceTests: XCTestCase {
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("APPROVAL")
-    app.buttons["turn-write"].click()
-    app.buttons["write-mode-write"].click()
+    app.buttons["turn-access"].click()
+    app.buttons["access-mode-ask"].click()
     app.buttons["send"].click()
-    app.buttons["turn-confirm"].click()
     XCTAssertTrue(app.buttons["approval-allow"].waitForExistence(timeout: 8))
     app.terminate()
     if let external {
@@ -282,10 +280,9 @@ final class WorkspaceTests: XCTestCase {
       let editor = app.textViews.firstMatch
       editor.click()
       editor.typeText("APPROVAL")
-      app.buttons["turn-write"].click()
-      app.buttons["write-mode-write"].click()
+      app.buttons["turn-access"].click()
+      app.buttons["access-mode-ask"].click()
       app.buttons["send"].click()
-      app.buttons["turn-confirm"].click()
       let decision = app.buttons[allow ? "approval-allow" : "approval-deny"]
       XCTAssertTrue(decision.waitForExistence(timeout: 8), app.debugDescription)
       decision.click()

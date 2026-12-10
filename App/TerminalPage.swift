@@ -15,6 +15,7 @@ struct TerminalPage: View {
   @State private var message: String?
   @State private var starting = false
   @State private var hook = false
+  @State private var directoryQuery = ""
 
   private var running: Int { sessions.filter { $0.exitCode == nil }.count }
 
@@ -156,7 +157,9 @@ struct TerminalPage: View {
           .lineLimit(1)
           .truncationMode(.middle)
           .textSelection(.enabled)
-        StatusPill(text: label(s), tint: color(s))
+        StatusPill(
+          text: label(s), tint: color(s),
+          live: s.exitCode == nil && ["working", "unknown", "blocked"].contains(s.status))
         Spacer(minLength: 8)
         Button {
           workspace.terminal = nil
@@ -197,25 +200,19 @@ struct TerminalPage: View {
 
   private var launcher: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
-        HStack(spacing: 14) {
-          AgentAvatar(agent: agent, size: 52)
-            .id(agent)
-            .transition(.scale(scale: 0.85).combined(with: .opacity))
-          VStack(alignment: .leading, spacing: 4) {
-            Text("启动 " + agent.name + " 终端").font(Typo.title).foregroundStyle(Palette.text)
-            Text("选择 Agent 与工作目录。终端由 loomd 托管，离开页面后进程继续运行，可随时从标签重新接入。")
-              .font(Typo.ui)
-              .foregroundStyle(Palette.text2)
-              .layoutPriority(1)
-          }
-        }
+      VStack(alignment: .leading, spacing: 20) {
+        hero
         VStack(alignment: .leading, spacing: 8) {
-          SectionLabel(text: "AGENT")
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 10)], spacing: 10) {
+          SectionLabel(text: "Agent")
+          LazyVGrid(
+            columns: Array(
+              repeating: GridItem(.flexible(), spacing: 10),
+              count: min(max(workspace.terminalAgents.count, 1), 4)),
+            spacing: 10
+          ) {
             ForEach(workspace.terminalAgents) { settings in
               Button {
-                withAnimation(.snappy(duration: 0.2)) { agent = settings.agent }
+                withAnimation(.snappy(duration: 0.22)) { agent = settings.agent }
               } label: {
                 AgentTile(settings: settings, selected: agent == settings.agent)
               }
@@ -224,116 +221,196 @@ struct TerminalPage: View {
             }
           }
         }
-        VStack(alignment: .leading, spacing: 8) {
-          SectionLabel(text: "工作目录")
-          ScrollView {
-            VStack(spacing: 2) {
-              directoryRow(nil, name: "独立目录", detail: "Loom 管理的临时工作目录", symbol: "tray")
-              ForEach(workspace.projects) { p in
-                directoryRow(p.id, name: p.name, detail: abbreviate(p.path), symbol: "folder")
-              }
-            }
-            .padding(6)
-          }
-          .frame(maxHeight: 220)
-          .fixedSize(horizontal: false, vertical: true)
-          .card()
-        }
-        VStack(alignment: .leading, spacing: 8) {
-          SectionLabel(text: "选项")
-          HStack(spacing: 12) {
-            Image(systemName: "bell.badge")
-              .font(.system(size: 13, weight: .medium))
-              .foregroundStyle(Palette.text2)
-              .frame(width: 28, height: 28)
-              .background(Palette.hover, in: RoundedRectangle(cornerRadius: 7))
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Claude Code 状态钩子").font(Typo.uiMedium).foregroundStyle(Palette.text)
-              Text("在会话标签上显示 Claude Code 的工作、等待和完成状态。")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.text3)
-            }
-            Spacer(minLength: 8)
-            Toggle(
-              "Claude Code 状态钩子",
-              isOn: Binding(
-                get: { hook },
-                set: { enabled in
-                  do {
-                    try workspace.db?.setTerminalHook(enabled)
-                    hook = enabled
-                  } catch { message = error.localizedDescription }
-                })
-            )
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .tint(Palette.accent)
-            .labelsHidden()
-          }
-          .padding(12)
-          .card()
-        }
-        HStack(spacing: 10) {
-          Button {
-            start(login: false)
-          } label: {
-            HStack(spacing: 6) {
-              if starting { ProgressView().controlSize(.small) } else { Image(systemName: "terminal") }
-              Text("新建终端")
-            }
-            .padding(.horizontal, 6)
-          }
-          .buttonStyle(.skin())
-          .environment(\.agentSkin, agent.skin)
-          .keyboardShortcut(.defaultAction)
-          .accessibilityIdentifier("terminal-new")
-          Button("登录") { start(login: true) }
-            .buttonStyle(.loom())
-            .help("运行该 Agent 的登录命令")
-            .accessibilityIdentifier("terminal-login")
-          Text("登录会运行 " + loginCommand)
-            .font(Typo.monoSmall)
-            .foregroundStyle(Palette.text3)
-            .lineLimit(1)
-          Spacer(minLength: 0)
-        }
-        .disabled(starting)
+        directories
+        if agent == .claude { hookOption.transition(.opacity) }
+        actionBar
       }
-      .frame(maxWidth: 640, alignment: .leading)
+      .frame(maxWidth: 700, alignment: .leading)
       .padding(.horizontal, 28)
-      .padding(.vertical, 32)
+      .padding(.vertical, 28)
       .frame(maxWidth: .infinity)
+    }
+    .environment(\.agentSkin, agent.skin)
+  }
+
+  /// Agent-coloured header with a small live preview of the command about to run.
+  private var hero: some View {
+    HStack(alignment: .center, spacing: 18) {
+      AgentAvatar(agent: agent, size: 58)
+        .shadow(color: agent.tint.opacity(0.35), radius: 14, y: 5)
+        .id(agent)
+        .transition(.scale(scale: 0.85).combined(with: .opacity))
+      VStack(alignment: .leading, spacing: 5) {
+        Text("新建终端")
+          .font(Typo.caption.weight(.semibold))
+          .foregroundStyle(agent.tint)
+        Text(agent.name)
+          .font(.system(size: 22, weight: .semibold))
+          .foregroundStyle(Palette.text)
+        Text("运行 \(agent.name) 的原生交互界面。终端由 loomd 托管，离开页面后继续运行，可从标签重新接入。")
+          .font(Typo.ui)
+          .foregroundStyle(Palette.text2)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .layoutPriority(1)
+      TerminalPreview(agent: agent, command: commandName, directory: directoryName)
+    }
+    .padding(20)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      ZStack {
+        Palette.surface
+        LinearGradient(
+          colors: [agent.tint.opacity(0.16), agent.tint.opacity(0.03)],
+          startPoint: .topLeading, endPoint: .bottomTrailing)
+      }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 16))
+    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(agent.tint.opacity(0.22), lineWidth: 1))
+    .animation(.snappy(duration: 0.25), value: agent)
+  }
+
+  private var filteredProjects: [Project] {
+    let q = directoryQuery.trimmingCharacters(in: .whitespaces).lowercased()
+    guard !q.isEmpty else { return workspace.projects }
+    return workspace.projects.filter {
+      $0.name.lowercased().contains(q) || $0.path.lowercased().contains(q)
     }
   }
 
-  private func directoryRow(_ id: String?, name: String, detail: String, symbol: String) -> some View {
-    Button {
-      project = id
-    } label: {
-      HStack(spacing: 10) {
-        Image(systemName: symbol)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundStyle(project == id ? agent.tint : Palette.text2)
-          .frame(width: 18)
-        Text(name).font(Typo.uiMedium).foregroundStyle(Palette.text)
-        Text(detail)
-          .font(Typo.monoSmall)
-          .foregroundStyle(Palette.text3)
-          .lineLimit(1)
-          .truncationMode(.middle)
+  private var directories: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        SectionLabel(text: "工作目录")
         Spacer(minLength: 8)
-        Image(systemName: project == id ? "largecircle.fill.circle" : "circle")
-          .font(.system(size: 13))
-          .foregroundStyle(project == id ? agent.tint : Palette.text3)
+        if workspace.projects.count > 5 {
+          SearchField(text: $directoryQuery, prompt: "搜索项目").frame(width: 200)
+        }
       }
+      ScrollView {
+        VStack(spacing: 2) {
+          if directoryQuery.isEmpty {
+            DirectoryRow(
+              name: "独立目录", detail: "Loom 管理的临时工作目录", symbol: "tray",
+              selected: project == nil, tint: agent.tint
+            ) { project = nil }
+          }
+          ForEach(filteredProjects) { p in
+            DirectoryRow(
+              name: p.name, detail: abbreviate(p.path), symbol: "folder",
+              selected: project == p.id, tint: agent.tint
+            ) { project = p.id }
+          }
+          if filteredProjects.isEmpty && !directoryQuery.isEmpty {
+            Text("没有匹配的项目")
+              .font(Typo.ui)
+              .foregroundStyle(Palette.text3)
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 18)
+          }
+        }
+        .padding(6)
+      }
+      .frame(maxHeight: 248)
+      .fixedSize(horizontal: false, vertical: true)
+      .card()
     }
-    .buttonStyle(RowButtonStyle(selected: project == id))
+  }
+
+  private var hookOption: some View {
+    HStack(spacing: 12) {
+      Image(systemName: "bell.badge")
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(agent.tint)
+        .frame(width: 30, height: 30)
+        .background(agent.skin.soft, in: RoundedRectangle(cornerRadius: 8))
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Claude Code 状态钩子").font(Typo.uiMedium).foregroundStyle(Palette.text)
+        Text("在会话标签上显示工作中、等待输入和已完成。")
+          .font(Typo.caption)
+          .foregroundStyle(Palette.text3)
+      }
+      Spacer(minLength: 8)
+      Toggle(
+        "Claude Code 状态钩子",
+        isOn: Binding(
+          get: { hook },
+          set: { enabled in
+            do {
+              try workspace.db?.setTerminalHook(enabled)
+              hook = enabled
+            } catch { message = error.localizedDescription }
+          })
+      )
+      .toggleStyle(.switch)
+      .controlSize(.small)
+      .tint(agent.tint)
+      .labelsHidden()
+    }
+    .padding(12)
+    .card()
+  }
+
+  /// What will run and where, with the login and start actions.
+  private var actionBar: some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text("将运行").font(Typo.caption).foregroundStyle(Palette.text3)
+        HStack(spacing: 6) {
+          Text(commandName).font(Typo.mono.weight(.medium)).foregroundStyle(Palette.text)
+          Text("于").font(Typo.caption).foregroundStyle(Palette.text3)
+          Text(directoryName)
+            .font(Typo.mono)
+            .foregroundStyle(Palette.text2)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+      }
+      .layoutPriority(1)
+      Spacer(minLength: 8)
+      Button("登录") { start(login: true) }
+        .buttonStyle(.loom(.ghost))
+        .help("运行 " + loginCommand)
+        .accessibilityIdentifier("terminal-login")
+      Button {
+        start(login: false)
+      } label: {
+        HStack(spacing: 7) {
+          if starting {
+            RunningDots(tint: agent.skin.ink, size: 4)
+          } else {
+            Image(systemName: "terminal")
+          }
+          Text(starting ? "正在启动" : "新建终端")
+          Text("↩").font(Typo.caption).opacity(0.7)
+        }
+        .padding(.horizontal, 8)
+      }
+      .buttonStyle(.skin())
+      .keyboardShortcut(.defaultAction)
+      .accessibilityIdentifier("terminal-new")
+    }
+    .disabled(starting)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .card()
+  }
+
+  private var commandName: String {
+    workspace.terminalAgents.first { $0.agent == agent }
+      .flatMap { $0.resolvedPath.map { URL(fileURLWithPath: $0).lastPathComponent } } ?? agent.rawValue
+  }
+
+  private var directoryName: String {
+    guard let project, let p = workspace.projects.first(where: { $0.id == project }) else {
+      return "独立目录"
+    }
+    return abbreviate(p.path)
   }
 
   private var loginCommand: String {
-    let name = workspace.terminalAgents.first { $0.agent == agent }
-      .flatMap { $0.resolvedPath.map { URL(fileURLWithPath: $0).lastPathComponent } } ?? agent.rawValue
-    return name + (agent == .codex ? " login" : " auth login")
+    commandName + (agent == .codex ? " login" : " auth login")
   }
 
   private func abbreviate(_ path: String) -> String {
@@ -416,7 +493,9 @@ private struct SessionTab: View {
   let tint: SwiftUI.Color
   var body: some View {
     HStack(spacing: 7) {
-      Circle().fill(tint).frame(width: 7, height: 7)
+      PulseDot(
+        tint: tint, size: 7,
+        active: session.exitCode == nil && ["working", "unknown", "blocked"].contains(session.status))
       if let agent = Agent(rawValue: session.agent) {
         AgentBadge(agent: agent, size: 14)
       }
@@ -467,34 +546,132 @@ private struct AgentTile: View {
   let settings: LocalAgentSettings
   let selected: Bool
   @State private var hovering = false
+  private var tint: SwiftUI.Color { settings.agent.tint }
   var body: some View {
-    HStack(spacing: 12) {
-      AgentAvatar(agent: settings.agent, size: 34)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(settings.agent.name).font(Typo.uiMedium).foregroundStyle(Palette.text)
+    HStack(spacing: 10) {
+      AgentAvatar(agent: settings.agent, size: 30)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(settings.agent.name).font(Typo.uiMedium).foregroundStyle(Palette.text).lineLimit(1)
         Text(settings.resolvedPath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "—")
           .font(Typo.monoSmall)
           .foregroundStyle(Palette.text3)
           .lineLimit(1)
       }
-      Spacer(minLength: 4)
-      Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-        .font(.system(size: 15))
-        .foregroundStyle(selected ? settings.agent.tint : Palette.text3.opacity(0.6))
+      Spacer(minLength: 0)
     }
-    .padding(12)
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .frame(maxWidth: .infinity, alignment: .leading)
     .background(
       selected ? settings.agent.skin.soft : hovering ? Palette.hover : Palette.surface,
       in: RoundedRectangle(cornerRadius: Theme.cardCorner)
     )
     .overlay(
       RoundedRectangle(cornerRadius: Theme.cardCorner)
-        .strokeBorder(selected ? settings.agent.tint.opacity(0.6) : Palette.line, lineWidth: selected ? 1.5 : 1)
+        .strokeBorder(selected ? tint.opacity(0.7) : Palette.line, lineWidth: selected ? 1.5 : 1)
     )
+    .overlay(alignment: .topTrailing) {
+      if selected {
+        Image(systemName: "checkmark")
+          .font(.system(size: 8.5, weight: .heavy))
+          .foregroundStyle(settings.agent.skin.ink)
+          .frame(width: 16, height: 16)
+          .background(settings.agent.skin.fill, in: Circle())
+          .offset(x: 5, y: -5)
+          .transition(.scale.combined(with: .opacity))
+      }
+    }
+    .shadow(color: selected ? tint.opacity(0.18) : .clear, radius: 8, y: 3)
     .contentShape(Rectangle())
     .onHover { hovering = $0 }
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+private struct DirectoryRow: View {
+  let name: String
+  let detail: String
+  let symbol: String
+  let selected: Bool
+  let tint: SwiftUI.Color
+  let action: () -> Void
+  @State private var hovering = false
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 11) {
+        Image(systemName: selected ? symbol + ".fill" : symbol)
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(selected ? tint : Palette.text2)
+          .frame(width: 28, height: 28)
+          .background(
+            selected ? tint.opacity(0.14) : Palette.hover, in: RoundedRectangle(cornerRadius: 7))
+        VStack(alignment: .leading, spacing: 1) {
+          Text(name).font(Typo.uiMedium).foregroundStyle(Palette.text).lineLimit(1)
+          Text(detail)
+            .font(Typo.monoSmall)
+            .foregroundStyle(Palette.text3)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        Spacer(minLength: 8)
+        if selected {
+          Image(systemName: "checkmark")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(tint)
+        }
+      }
+      .padding(.horizontal, 8)
+      .padding(.vertical, 6)
+      .background(
+        selected ? tint.opacity(0.08) : hovering ? Palette.hover : .clear,
+        in: RoundedRectangle(cornerRadius: Theme.corner)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering = $0 }
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+/// A tiny dark terminal showing the command the launcher will run.
+private struct TerminalPreview: View {
+  let agent: Agent
+  let command: String
+  let directory: String
+  var body: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      HStack(spacing: 4) {
+        ForEach(0..<3, id: \.self) { _ in
+          Circle().fill(SwiftUI.Color.white.opacity(0.16)).frame(width: 6, height: 6)
+        }
+      }
+      Text(directory)
+        .font(Typo.monoSmall)
+        .foregroundStyle(.white.opacity(0.42))
+        .lineLimit(1)
+        .truncationMode(.head)
+      HStack(spacing: 0) {
+        Text("$ ").foregroundStyle(.white.opacity(0.45))
+        Text(command).foregroundStyle(.white.opacity(0.92))
+        TimelineView(.periodic(from: .now, by: 0.55)) { context in
+          Rectangle()
+            .fill(SwiftUI.Color(nsColor: TerminalColors.caret(agent.rawValue)))
+            .frame(width: 7, height: 14)
+            .opacity(Int(context.date.timeIntervalSinceReferenceDate / 0.55) % 2 == 0 ? 1 : 0.15)
+        }
+        .padding(.leading, 3)
+      }
+      .font(Typo.mono)
+      .lineLimit(1)
+    }
+    .padding(12)
+    .frame(width: 196, alignment: .leading)
+    .background(SwiftUI.Color(nsColor: TerminalColors.background), in: RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.08), lineWidth: 1))
+    .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
+    .accessibilityHidden(true)
   }
 }
 

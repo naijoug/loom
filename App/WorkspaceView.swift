@@ -252,7 +252,7 @@ struct SidebarView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
               Spacer(minLength: 0)
-              if workspace.active.contains(item.id) { ProgressView().controlSize(.mini) }
+              if workspace.active.contains(item.id) { RunningDots(tint: item.agent.tint, size: 3.5) }
             }
           }
           .buttonStyle(RowButtonStyle(selected: item.id == workspace.selected && workspace.page == .conversations))

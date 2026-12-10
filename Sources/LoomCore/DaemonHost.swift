@@ -77,7 +77,8 @@ private final class DaemonHost {
     let run = UUID().uuidString
     let cancel = Cancellation()
     let started = StartReceipt()
-    let writable = p["write"] == "1"
+    let access = AccessMode(access: p["access"], write: p["write"] == "1")
+    let writable = access.writable
     let now = ProcessInfo.processInfo.systemUptime
     clients = clients.filter { $0.value > now }
     let approvals = writable && (p["interactive"] == "1" || !clients.isEmpty) ? broker : nil
@@ -88,7 +89,7 @@ private final class DaemonHost {
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       do {
         let result = try db.send(
-          conversation, question: question, request: request, allowWrite: writable,
+          conversation, question: question, request: request, access: access,
           cancellation: cancel, timeout: Double(timeout), approvals: approvals, retryOf: p["retry"],
           environmentOverride: env, runID: run,
           onStarted: { id in try self.remember("run.start", p, id) }

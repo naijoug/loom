@@ -128,7 +128,7 @@ struct EmptyState: View {
         Text(kind == .chat ? "开始一段对话" : "提出一个研究问题").font(Typo.title)
         Text(
           kind == .chat
-            ? "Agent 在所选项目中工作，默认只读。\n需要修改文件时，在输入框左下角切换权限模式。"
+            ? "Agent 在所选项目中工作。遇到编辑文件、运行命令等操作时，\n按输入框左下角的权限决定：问我、自动审核或全部授权。"
             : "Agent 只读取项目内容，生成一份可对照源码阅读的报告。\n报告中的每处引用都会重新校验文件与行号。"
         )
         .font(Typo.ui)
@@ -169,7 +169,9 @@ private struct ChatTurn: View {
           Spacer(minLength: 0)
         }
         if showTools { ToolList(tools: turn.tools) }
-        if turn.answer.isEmpty && turn.status == "running" { Thinking() }
+        if turn.answer.isEmpty && turn.status == "running" {
+          Thinking(agent: agent, activity: turn.tools.last)
+        }
         if !turn.answer.isEmpty { AnswerText(text: turn.answer) }
         TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
       }
@@ -177,12 +179,41 @@ private struct ChatTurn: View {
   }
 }
 
+/// Live mark before the first words arrive: agent-coloured dots, a shimmering label,
+/// the latest tool call and the time spent so far.
 struct Thinking: View {
+  let agent: Agent
+  var activity: String? = nil
+  @State private var started = Date()
+
   var body: some View {
-    HStack(spacing: 8) {
-      ProgressView().controlSize(.small)
-      Text("正在思考…").font(Typo.ui).foregroundStyle(Palette.text2)
+    HStack(spacing: 10) {
+      RunningDots(tint: agent.tint, size: 5.5)
+      ShimmerText(
+        text: activity.map { "正在执行 · " + $0 } ?? "正在思考", base: Palette.text3,
+        highlight: agent.tint
+      )
+      .lineLimit(1)
+      .truncationMode(.middle)
+      TimelineView(.periodic(from: started, by: 1)) { context in
+        Text(elapsed(context.date))
+          .font(Typo.monoSmall)
+          .foregroundStyle(Palette.text3)
+          .monospacedDigit()
+      }
     }
+    .padding(.horizontal, 12)
+    .frame(height: 30)
+    .background(agent.tint.opacity(0.07), in: Capsule())
+    .overlay(Capsule().strokeBorder(agent.tint.opacity(0.16), lineWidth: 1))
+    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(activity.map { "正在执行 " + $0 } ?? "正在思考")
+  }
+
+  private func elapsed(_ now: Date) -> String {
+    let s = max(0, Int(now.timeIntervalSince(started)))
+    return s < 60 ? "\(s)s" : "\(s / 60)m \(s % 60)s"
   }
 }
 

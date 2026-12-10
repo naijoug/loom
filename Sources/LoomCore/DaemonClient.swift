@@ -104,12 +104,15 @@ extension DaemonClient {
   }
   public func start(
     _ conversation: String, question: String, request: String = UUID().uuidString,
-    allowWrite: Bool = false, interactive: Bool = false, timeout: Int = 300, retryOf: String? = nil
+    allowWrite: Bool = false, access: AccessMode? = nil, interactive: Bool = false,
+    timeout: Int = 300, retryOf: String? = nil
   ) throws -> String {
+    let access = access ?? (allowWrite ? .ask : .read)
     var p = [
       "conversation": conversation, "question": question, "request": request,
       "timeout": String(timeout),
-      "write": allowWrite ? "1" : "0", "interactive": interactive ? "1" : "0",
+      "write": access.writable ? "1" : "0", "access": access.rawValue,
+      "interactive": interactive ? "1" : "0",
     ]
     p["retry"] = retryOf
     return try rpc("run.start", p, env: environment)
@@ -147,12 +150,13 @@ extension DaemonClient {
     }
   }
   public func send(
-    _ id: String, question: String, request: String, allowWrite: Bool,
+    _ id: String, question: String, request: String, allowWrite: Bool = false,
+    access: AccessMode? = nil,
     cancellation: Cancellation, timeout: TimeInterval, approvals: PermissionBroker?,
     waitForApproval: Bool = false, retryOf: String?, emit: (RunEvent) -> Void
   ) throws -> Turn {
     let run = try start(
-      id, question: question, request: request, allowWrite: allowWrite,
+      id, question: question, request: request, allowWrite: allowWrite, access: access,
       interactive: approvals != nil || waitForApproval, timeout: Int(timeout), retryOf: retryOf)
     var visible = [UUID: PermissionRequest]()
     defer { for r in visible.values { approvals?.dismiss(r) } }
