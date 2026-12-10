@@ -2,9 +2,9 @@
 
 ## 2026-12-09
 
-- [09:58-swiftui-agent-skins.md](plans/2026-12-09/09:58-swiftui-agent-skins.md) — 已实施，待提交：每个 Agent 的图标、小徽标与配色皮肤，选择与使用时界面随 Agent 换色。
-- [09:31-swiftui-terminal-and-markdown.md](plans/2026-12-09/09:31-swiftui-terminal-and-markdown.md) — 已实施，待提交：终端页改为启动页加会话标签，模型输出按格式分组件排版（列表、表格、提示块、代码高亮、diff）。
-- [09:10-swiftui-design-system.md](plans/2026-12-09/09:10-swiftui-design-system.md) — 已实施，待提交：自定义设计系统、侧栏重做、窗口比例，以及 Research 报告与源码左右对照。
+- [09:58-swiftui-agent-skins.md](plans/2026-12-09/09:58-swiftui-agent-skins.md) — 已提交 `9f0a46d`：每个 Agent 的图标、小徽标与配色皮肤，选择与使用时界面随 Agent 换色。
+- [09:31-swiftui-terminal-and-markdown.md](plans/2026-12-09/09:31-swiftui-terminal-and-markdown.md) — 已提交 `9f0a46d`：终端页改为启动页加会话标签，模型输出按格式分组件排版（列表、表格、提示块、代码高亮、diff）。
+- [09:10-swiftui-design-system.md](plans/2026-12-09/09:10-swiftui-design-system.md) — 已提交 `9f0a46d`：自定义设计系统、侧栏重做、窗口比例，以及 Research 报告与源码左右对照。
 - [08:47-swiftui-single-window-ui.md](plans/2026-12-09/08:47-swiftui-single-window-ui.md) — 已提交 `631789e`：单窗口导航，设置与终端改为页面，审批、确认、源码查看改为页内交互，统一中文界面。
 
 ## 2026-12-02

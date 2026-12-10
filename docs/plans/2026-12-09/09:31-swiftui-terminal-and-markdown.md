@@ -1,6 +1,6 @@
 # SwiftUI 第三轮：终端页重做与模型输出排版
 
-2026-12-09 · 已实施，待提交。承接 [09:10 设计系统](09:10-swiftui-design-system.md)。只改 `App/` 视图层，不改 LoomCore、CLI、daemon。
+2026-12-09 · 已提交 `9f0a46d`。承接 [09:10 设计系统](09:10-swiftui-design-system.md)。只改 `App/` 视图层，不改 LoomCore、CLI、daemon。
 
 ## 1. 现状问题
 

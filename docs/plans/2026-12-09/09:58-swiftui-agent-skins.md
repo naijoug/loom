@@ -1,6 +1,6 @@
 # SwiftUI 第四轮：Agent 图标与配色皮肤
 
-2026-12-09 · 已实施，待提交。承接 [09:31 终端与 Markdown](09:31-swiftui-terminal-and-markdown.md)。只改 `App/` 视图层。
+2026-12-09 · 已提交 `9f0a46d`。承接 [09:31 终端与 Markdown](09:31-swiftui-terminal-and-markdown.md)。只改 `App/` 视图层。
 
 ## 1. 目标
 
