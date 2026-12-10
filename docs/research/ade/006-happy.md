@@ -1,0 +1,75 @@
+# Happy
+
+[slopus/happy](https://github.com/slopus/happy) @ [`104ff1e`](https://github.com/slopus/happy/tree/104ff1e33f29883853076e8ec6a2077bf186b664)（2026-12-10）· 25.0k ★ · TypeScript CLI 与中继服务；原生 iOS（Swift / UIKit）与 Android（Kotlin / Compose）· MIT
+
+> 按固定提交通过 GitHub API 读取。本仓库是移动端、原始 CLI 和中继服务；桌面端（happy-desktop）和新的 Agent 运行时（happy-agent）在别的仓库，未调研。
+
+## 定位
+
+「离开电脑也能继续」：`happy claude` / `happy codex` 在终端包装原生 CLI，同一会话同步到手机端；设备间传输端到端加密。新版本强调多模型（Claude、Codex、Grok、Gemini、OpenCode、ACP Agent）、复用已有订阅、多人同时观看与操控同一会话。
+
+## 底层与通信
+
+| 底层 | 实现 |
+|---|---|
+| U1 客户端 | 原生 iOS、Android；终端 CLI |
+| U2 后台 | `happy` CLI 包装进程 + 云端加密中继 |
+| U3 与本机 Agent 的通信 | Claude：在终端时是原生界面，手机接管时改用 SDK 驱动；Codex：app-server |
+| U4 / U5 状态与审批 | 协议事件；审批推送到手机 |
+| U6 客户端与后台 | 端到端加密中继 |
+| U7 存储 | 中继只存密文 |
+
+相关功能：
+
+- **包装原生 CLI**（U3）：`happy claude`、`happy codex`，终端体验不变。对 Loom：部分已有（终端页托管 Agent）。
+
+### 实现细节
+
+- `packages/happy-cli`：包装 Claude Code 与 Codex。Claude 会话在 **local 和 remote 两种模式间循环切换**：local 时用户直接在终端交互（原生 TUI）；手机端发来消息时切到 remote，通过 SDK 以程序方式驱动 Claude；用户回到终端按键时再切回 local，同一个 Claude 会话继续。[claude/loop.ts#L78-L115](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/loop.ts#L78-L115)
+- 统一的权限模式类型共 7 种，Codex 的模式在 SDK 边界映射。[loop.ts#L11-L20](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/loop.ts#L11-L20)
+- **加密**：tweetnacl（libsodium 兼容）box 加密；中继服务只存密文。[api/encryption.ts](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/encryption.ts)
+- `happy-server`（Prisma）与 `happy-server-rs`（Rust 重写）做加密同步中继；`happy-push-server` 是 Cloudflare Worker，通过 APNs / FCM 推送。
+- 测试夹具覆盖 Claude 会话 JSONL 的边界情况：重复的 assistant 回复、被中断取消的权限请求、SDK 与非 SDK 任务、限流错误、goal 状态（active / cleared / completed）。
+
+## 基础功能
+
+✓ 具备 · 部分 · ✗ 不具备 · — 不适用 · ？ 未核实。
+
+| 编码 | 基础功能 | 本产品 | 相关功能与说明 | 对 Loom |
+|---|---|---|---|---|
+| B1 | 接入多个 Agent | ✓ | — | — |
+| B2 | 会话管理 | ✓ | — | — |
+| B3 | 结构化消息流 | ✓ | — | — |
+| B4 | 工具审批与权限档位 | ✓ | — | — |
+| B5 | 多会话并行 | ✓ | — | — |
+| B6 | 项目 / 工作区 | ✓ | — | — |
+| B7 | 模型选择 | ✓ | **多模型、子 Agent 委派**：每个任务选合适的模型 | 部分已有 |
+| B8 | 内置终端 | 部分（包装） | — | — |
+
+## 附加功能
+
+「也具备的产品」按 [功能报告](../ade-feature-report.md#5-附加功能哪些产品具备) 的编号列出。
+
+| 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
+|---|---|---|---|---|
+| A07 | **Codex 线程分叉**（A07 分叉、编辑早先消息） | [codexThreadFork.ts](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/codex/codexThreadFork.ts) | A07：001、005、007、011、012、018 | 可借鉴 |
+| A22 | **本地 ↔ 远程模式切换**（A22 终端界面与结构化聊天切换） | 同一会话在原生 TUI 与程序驱动之间来回 | A22：011 | 可借鉴：Loom 终端页与 Chat 共享会话 |
+| A23 | **Claude goal 状态**（A23 会话目标与自动继续） | 从会话 JSONL 读取 goal 状态 | A23：013 | 可借鉴 |
+| A33、A13 | **手机端**（A33 远程、Web、手机访问；A13 通知与注意力分级） | 查看会话、发消息、审批、推送 | A33：001、003、004、005、007、008、010、011、012、013、014、015、017；A13：004、005、008、011、012、013、019 | 不适用（当前） |
+| A33 | **端到端加密同步**（A33 远程、Web、手机访问） | 中继只见密文 | A33：001、003、004、005、007、008、010、011、012、013、014、015、017 | 不适用（当前）；如做远程访问必须如此 |
+| A35 | **多人会话**（A35 多人协作） | 邀请他人观看和操控 | A35：014 | 不适用 |
+
+其他功能（不在功能分层中）：
+
+| 功能 | 说明 | 对 Loom |
+|---|---|---|
+| 复用订阅 | 使用已登录的 Claude / Codex 账号 | 已有（Loom 调用本机 CLI） |
+
+## 值得参考的实现
+
+- **local / remote 循环**：用一个状态机在「人直接用终端」和「程序驱动」之间切换，避免同一会话两个控制者同时在线。Agent Orchestrator 的 TUI ↔ Chat 交接是同一思路。
+- **JSONL 边界夹具**：Loom 的 Claude stream-json 解析可以对照这些夹具补测试（重复回复、权限请求被中断）。
+
+## 不宜照搬
+
+- 依赖云中继与推送服务；Loom 目前只做本机。

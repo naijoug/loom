@@ -8,22 +8,55 @@
 
 不托管 Agent，而是做「人与 Agent 之间的评审层」：Agent 提交计划、文档、HTML、代码改动或消息时，在浏览器打开本地页面，人做批注、评论、建议代码，然后把反馈发回 Agent。支持 Claude Code、Codex、Copilot CLI、Gemini CLI、OpenCode、Pi、Droid、Amp 等。
 
-## 架构
+## 底层与通信
+
+| 底层 | 实现 |
+|---|---|
+| U1 客户端 | 浏览器页面、VS Code 扩展 |
+| U2 后台 | Bun 本机服务（按需启动） |
+| U3 与本机 Agent 的通信 | 不托管 Agent，通过各 Agent 的插件、hooks 介入 |
+| U4 / U5 状态与审批 | `PermissionRequest` hook 拦截 `ExitPlanMode`，阻塞等待评审结果 |
+| U6 客户端与后台 | 本机 HTTP |
+| U7 存储 | ？ |
+
+### 实现细节
 
 - `apps/hook`：Claude Code 插件。核心是 `PermissionRequest` hook 匹配 `ExitPlanMode`：Claude 退出计划模式时运行 `plannotator`，打开评审页并阻塞等待（timeout 345600 秒，即 4 天），批准或带批注的拒绝作为权限结果返回给 Claude。另有 `PreToolUse` 匹配 `EnterPlanMode`，以及压缩后在 `SessionStart` 打印 Inbox 未处理事项的提醒。[apps/hook/hooks/hooks.json](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/apps/hook/hooks/hooks.json)
 - `packages/server`（本地服务）、`packages/ui` 与 `review-editor`（批注和 diff 评审）、`packages/inbox`（收件箱）、`packages/ai`（引导式评审）。
 - 其他 Agent 通过各自插件接入；没有插件的 Agent 通过 MCP（`plannotator inbox mcp`）接入收件箱。
 
-## 功能清单
+## 基础功能
+
+✓ 具备 · 部分 · ✗ 不具备 · — 不适用 · ？ 未核实。
+
+| 编码 | 基础功能 | 本产品 | 相关功能与说明 | 对 Loom |
+|---|---|---|---|---|
+| B1 | 接入多个 Agent | — 评审层 | — | — |
+| B2 | 会话管理 | — | — | — |
+| B3 | 结构化消息流 | — | — | — |
+| B4 | 工具审批与权限档位 | 部分（计划） | — | — |
+| B5 | 多会话并行 | — | — | — |
+| B6 | 项目 / 工作区 | — | — | — |
+| B7 | 模型选择 | — | — | — |
+| B8 | 内置终端 | — | — | — |
+
+## 附加功能
+
+「也具备的产品」按 [功能报告](../ade-feature-report.md#5-附加功能哪些产品具备) 的编号列出。
+
+| 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
+|---|---|---|---|---|
+| A02 | **代码评审**（A02 Diff 审阅与行评论回送） | 本地改动或远程 PR；行评论和建议代码发回 Agent；支持 Git、GitButler、jj、Perforce、GitHub、GitLab | A02：005、008、010、012、014、016、018 | 可借鉴 |
+| A05 | **引导式评审**（A05 AI 辅助评审） | Agent 把大 diff 按重要性分章节，每章概述配原始 diff | A05：002、011、013、017 | 可借鉴 |
+| A10 | **计划评审**（A10 计划评审） | 拦截 `ExitPlanMode`，人批注后批准或退回 | A10：005 | 可借鉴：Loom 审批卡片可以专门渲染计划 |
+| A10 | **文档 / 消息批注**（A10 计划评审） | 对计划、规格、Agent 回复逐段评论后发回 | A10：005 | 可借鉴 |
+| A28 | **Inbox**（A28 把 App 能力开放给外部 Agent） | Agent 留下问题、文件、评审，不阻塞；人一次性回复，作为下一回合输入 | A28：001、004、005、008、011 | 可借鉴：非阻塞的「待处理」列表 |
+
+其他功能（不在功能分层中）：
 
 | 功能 | 说明 | 对 Loom |
 |---|---|---|
-| 计划评审 | 拦截 `ExitPlanMode`，人批注后批准或退回 | 可借鉴：Loom 审批卡片可以专门渲染计划 |
-| 文档 / 消息批注 | 对计划、规格、Agent 回复逐段评论后发回 | 可借鉴 |
-| 代码评审 | 本地改动或远程 PR；行评论和建议代码发回 Agent；支持 Git、GitButler、jj、Perforce、GitHub、GitLab | 可借鉴 |
-| 引导式评审 | Agent 把大 diff 按重要性分章节，每章概述配原始 diff | 可借鉴 |
 | HTML 与本地站点批注 | 通过本地代理直接在运行中的页面上评论，热重载照常 | 不适用于当前范围 |
-| Inbox | Agent 留下问题、文件、评审，不阻塞；人一次性回复，作为下一回合输入 | 可借鉴：非阻塞的「待处理」列表 |
 | 压缩后提醒 | `SessionStart` (compact) 注入未结事项 | 可借鉴 |
 | 终端版 | Herdr 插件、独立 TUI | 不适用 |
 

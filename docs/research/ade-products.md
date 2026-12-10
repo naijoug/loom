@@ -1,6 +1,6 @@
 # ADE 产品调研：GitHub 星数排名
 
-2026-12-10。状态：**排名与 19 个项目的详细调研已完成**。每个项目一篇笔记，放在 [ade/](ade/) 下；本文末尾是[跨产品功能矩阵](#跨产品功能矩阵)和[对 Loom 的启示](#对-loom-的启示)。
+2026-12-10。状态：**排名与 19 个项目的详细调研已完成**。每个项目一篇笔记，按星数编号 001–019，放在 [ade/](ade/) 下；功能分层、通信方式和逐产品功能见 [ADE 功能报告](ade-feature-report.md)；本文末尾是[跨产品功能矩阵](#跨产品功能矩阵)和[对 Loom 的启示](#对-loom-的启示)。
 
 ## 范围与方法
 
@@ -124,27 +124,27 @@ ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Cod
 
 大仓库没有完整下载，而是按固定提交通过 GitHub API 读取文件树和具体文件；笔记开头注明了读取范围。实现细节以笔记中的源码链接为准。
 
-| # | 笔记 | 一句话 |
-|---|---|---|
-| 2 | [t3code](ade/t3code.md) | 四种权限模式与各 provider 差异表；Queue / Steer；编辑早先提示并回退文件 |
-| 3 | [warp](ade/warp.md) | 终端里的结构化 CLI Agent 协议（OSC 777，带版本协商） |
-| 5 | [aionui](ade/aionui.md) | 通用 Cowork 应用；ACP 权限 PRD 写得细 |
-| 6 | [cmux](ade/cmux.md) | Swift 终端；`--settings` 注入 hook、通知分类、Agent 间消息 |
-| 7 | [vibe-kanban](ade/vibe-kanban.md) | 看板驱动工作区；`--resume-session-at`；已停止维护 |
-| 9 | [happy](ade/happy.md) | 终端 / 手机之间 local ↔ remote 切换；端到端加密 |
-| 10 | [opcode](ade/opcode.md) | Claude Code 桌面 GUI；会话浏览、检查点 |
-| 11 | [paradev](ade/paradev.md) | pty-daemon 升级时交接 PTY fd，终端不断 |
-| 12 | [plannotator](ade/plannotator.md) | 拦截 `ExitPlanMode` 做计划批注；引导式代码评审 |
-| 13 | [cc-haha](ade/cc-haha.md) | 中文桌面工作台；代码来源存疑，只记产品形态 |
-| 14 | [agent-orchestrator](ade/agent-orchestrator.md) | provider host 独立于 daemon；显示状态由事实推导 |
-| 15 | [cloudcli](ade/cloudcli.md) | Claude Code 的 Web / 移动 UI |
-| 16 | [openchamber](ade/openchamber.md) | Session Goals 自动继续；Changes Walkthrough；用量页 |
-| 17 | [humanlayer](ade/humanlayer.md) | 任务 > 会话；审批白名单；多仓库 worktree |
-| 18 | [ekko-studio](ade/ekko-studio.md) | 多 Agent 工作室；按会话隔离 CLI 配置目录 |
-| 19 | [claude-squad](ade/claude-squad.md) | tmux + worktree 的 TUI |
-| 20 | [thinkrail](ade/thinkrail.md) | JetBrains 的三层架构；SPEC 图与上下文工件 |
-| 34 | [morph-code](ade/morph-code.md) | SwiftUI + Go；Claude 双向 stream-json、按回合 git 检查点、侧问、steer |
-| 49 | [open-vibe-island](ade/open-vibe-island.md) | Swift 刘海 / 菜单栏控制中心；hook 桥接失败时放行 |
+| 编号 | 星数排名 | 笔记 | 一句话 |
+|---|---|---|---|
+| 001 | 2 | [t3code](ade/001-t3code.md) | 四种权限模式与各 provider 差异表；Queue / Steer；编辑早先提示并回退文件 |
+| 002 | 3 | [warp](ade/002-warp.md) | 终端里的结构化 CLI Agent 协议（OSC 777，带版本协商） |
+| 003 | 5 | [aionui](ade/003-aionui.md) | 通用 Cowork 应用；ACP 权限 PRD 写得细 |
+| 004 | 6 | [cmux](ade/004-cmux.md) | Swift 终端；`--settings` 注入 hook、通知分类、Agent 间消息 |
+| 005 | 7 | [vibe-kanban](ade/005-vibe-kanban.md) | 看板驱动工作区；`--resume-session-at`；已停止维护 |
+| 006 | 9 | [happy](ade/006-happy.md) | 终端 / 手机之间 local ↔ remote 切换；端到端加密 |
+| 007 | 10 | [opcode](ade/007-opcode.md) | Claude Code 桌面 GUI；会话浏览、检查点 |
+| 008 | 11 | [paradev](ade/008-paradev.md) | pty-daemon 升级时交接 PTY fd，终端不断 |
+| 009 | 12 | [plannotator](ade/009-plannotator.md) | 拦截 `ExitPlanMode` 做计划批注；引导式代码评审 |
+| 010 | 13 | [cc-haha](ade/010-cc-haha.md) | 中文桌面工作台；代码来源存疑，只记产品形态 |
+| 011 | 14 | [agent-orchestrator](ade/011-agent-orchestrator.md) | provider host 独立于 daemon；显示状态由事实推导 |
+| 012 | 15 | [cloudcli](ade/012-cloudcli.md) | Claude Code 的 Web / 移动 UI |
+| 013 | 16 | [openchamber](ade/013-openchamber.md) | Session Goals 自动继续；Changes Walkthrough；用量页 |
+| 014 | 17 | [humanlayer](ade/014-humanlayer.md) | 任务 > 会话；审批白名单；多仓库 worktree |
+| 015 | 18 | [ekko-studio](ade/015-ekko-studio.md) | 多 Agent 工作室；按会话隔离 CLI 配置目录 |
+| 016 | 19 | [claude-squad](ade/016-claude-squad.md) | tmux + worktree 的 TUI |
+| 017 | 20 | [thinkrail](ade/017-thinkrail.md) | JetBrains 的三层架构；SPEC 图与上下文工件 |
+| 018 | 34 | [morph-code](ade/018-morph-code.md) | SwiftUI + Go；Claude 双向 stream-json、按回合 git 检查点、侧问、steer |
+| 019 | 49 | [open-vibe-island](ade/019-open-vibe-island.md) | Swift 刘海 / 菜单栏控制中心；hook 桥接失败时放行 |
 
 ## 跨产品功能矩阵
 
