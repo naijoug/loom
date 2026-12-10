@@ -4,7 +4,7 @@
 
 ## 范围与方法
 
-ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Code、Codex、OpenCode、ACP 程序等）为中心，提供会话托管、并行运行、worktree 隔离、diff 审阅、终端托管或远程接续的产品。编码 Agent 本身（OpenCode、Qwen Code 等）、skill/插件、账号与 provider 切换器、用量统计、记忆和上下文工具不计入。
+ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Code、Codex、OpenCode、ACP 程序等）为中心，提供会话托管、并行运行、worktree 隔离、diff 审阅、终端托管或远程接续的产品。编码 Agent 本身（OpenCode、Qwen Code 等）、skill/插件、账号与 provider 切换器、用量统计、记忆和上下文工具不计入；编码 Agent 本身见 [Harness 调研](harness-products.md)。
 
 检索过程：
 

@@ -1,0 +1,58 @@
+# Crush
+
+[charmbracelet/crush](https://github.com/charmbracelet/crush) @ [`262d1d9`](https://github.com/charmbracelet/crush/tree/262d1d998ec7d564e0999438b024f9e8a0b24619)（2026-12-10）· 29.3k ★ · Go · FSL-1.1-MIT（两年后转 MIT 的源码可用许可）
+
+> 读取 README 与 `docs/`。
+
+## 定位
+
+Charm 出品的终端编码 Agent，界面精致，LSP 是核心能力。可从单进程切成「后台服务 + 多个 TUI 客户端」。
+
+## 底层与接入
+
+| 底层 | 实现 |
+|---|---|
+| HU1 语言与分发 | Go 单二进制 |
+| HU2 核心架构 | 默认本地模式（TUI、Agent、LSP、MCP、会话库同在一个进程）；设 `CRUSH_CLIENT_SERVER` 后由后台 `crush server` 运行 Agent，TUI 经 HTTP 连接。[server/index.md](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/server/index.md) |
+| HU3 模型层 | 多 provider、本地模型；provider 目录可在线更新；Bash 插件可加 provider |
+| HU4 工具执行与隔离 | 本机执行，权限规则 |
+| HU5 会话存储 | 会话数据库 |
+| HU6 前端形态 | TUI |
+| HU7 对外接入 | HTTP API：workspaces、events、prompts、宿主集成端点；`crush run` 非交互 |
+
+## 基础功能
+
+✓ 具备 · 部分 · ✗ 不具备 · ？ 未核实。
+
+| 编码 | 基础功能 | 本产品 | 说明 |
+|---|---|---|---|
+| HB1–HB3 | 文件、Shell、检索 | ✓ | — |
+| HB4 | 权限与审批档位 | ✓ | allow、deny、safe、block、unblock；只读 Bash 防护；`--yolo` |
+| HB5 | 会话续接与历史 | ✓ | — |
+| HB6 | 上下文压缩 | ？ | — |
+| HB7 | 多模型 | ✓ | — |
+| HB8 | 项目指令文件 | ✓ | initialization、global context |
+| HB9 | 非交互模式 | ✓ | — |
+| HB10 | MCP 客户端 | ✓ | — |
+
+## 附加功能
+
+| 编码 | 功能 | 说明 | 对 Loom |
+|---|---|---|---|
+| HA06 | LSP | 诊断等信息提供给 Agent | — |
+| HA43 | **共享工作区** | 多个客户端按解析后的 `--cwd` 归入同一工作区，共享会话列表、消息、审批队列、LSP 与 MCP 状态 | 可借鉴：Loom App 与 CLI 共用会话已类似 |
+| — | **宿主集成端点** | 编辑器把主题、当前文件和光标、备注交给 Crush；备注随下一条提示送达，不触发运行、不进聊天记录。[05-host-applications.md](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/server/api/05-host-applications.md) | 可借鉴 |
+| — | **Channels（实验）** | MCP 服务主动推事件进会话（webhook、CI 失败、聊天消息），协议采用 Claude Channels | — |
+| HA16 | Hooks | 输入输出格式、执行方式有独立文档 | — |
+| HA17、HA18、HA20 | 技能、命令、Bash 插件 | 插件是 Bash 脚本，可从 GitHub 安装，有信任控制 | — |
+| HA39 | 指标 | metrics | — |
+| — | 署名 | 提交带 Crush 署名（可配置） | — |
+
+## 值得参考的实现
+
+- **「下一条提示附带的备注」**：宿主补充上下文而不打断 Agent，可用于 Loom 把选中文本或文件交给下一回合。
+
+## 不宜照搬
+
+- FSL 许可证在两年内限制竞争性商用，Loom 不应复制其代码。
+- 未见 ACP；接入只能走 HTTP API 或 `crush run`。
