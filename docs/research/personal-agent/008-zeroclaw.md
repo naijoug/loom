@@ -1,0 +1,46 @@
+# ZeroClaw
+
+[zeroclaw-labs/zeroclaw](https://github.com/zeroclaw-labs/zeroclaw) @ [`669cf07`](https://github.com/zeroclaw-labs/zeroclaw/tree/669cf079548e309a10c652f8ba91b4459e2a5414)（2026-12-10）· 33.7k ★ · Rust · MIT 或 Apache-2.0
+
+> 只读了 README；`docs/book/` 只看了目录。
+
+## 定位
+
+「你拥有 Agent、数据和运行它的机器」。一个单一 Rust 二进制的 Agent runtime：约 20 家模型 provider，30 多个渠道（Discord、Telegram、Matrix、邮件、语音、webhook、CLI），工具、沙箱和硬件外设。官网有与 Hermes Agent、OpenClaw 的对比页。[README.md](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/README.md)
+
+## 底层
+
+| 底层 | 实现 |
+|---|---|
+| U1 客户端 | CLI（`zeroclaw agent`）、Web dashboard |
+| U2 常驻进程 | 单二进制；HTTP / WebSocket gateway |
+| U3 Agent loop | 自研；crate 划分为 channels、providers、tools、hardware 等 |
+| U4 模型 | 可插拔 provider；fallback 链与路由；可导入 `~/.codex/auth.json` 使用 Codex 订阅，Claude Max 用 `claude setup-token` |
+| U6 控制面协议 | HTTP / WS；ACP（JSON-RPC 2.0 over stdio） |
+| U7 配置 | 单个 TOML `~/.zeroclaw/config.toml`，带 `schema_version`，配置参考由 schema 生成 |
+| U8 执行隔离 | 工作区边界、命令策略；OS 沙箱 Landlock / Bubblewrap / Seatbelt / Docker |
+
+## 基础功能
+
+B1–B4、B6–B8 具备；B5 技能未在 README 中看到。默认自治级别为 `supervised`：中风险操作要审批，高风险操作直接阻止；开发机可开 YOLO 模式。
+
+## 附加功能
+
+| 编码 | 功能 | 说明 | 对 Loom |
+|---|---|---|---|
+| A11 | SOP 引擎 | 由 MQTT、webhook、cron、外设事件触发的标准作业流程，带审批门，可续跑 | 参考 |
+| A18 | OS 沙箱 | macOS 用 Seatbelt | 参考 |
+| A21 | Tool receipts | 给工具执行生成加密回执 | 参考（审计） |
+| A27 | 硬件外设 | 通过 `Peripheral` trait 支持树莓派、STM32、Arduino、ESP32 的 GPIO / I2C / SPI / USB | 不适用 |
+| A30 | ACP | 编辑器集成 | — |
+| A32 | dashboard | 聊天、记忆浏览、配置编辑、cron 管理、工具检查 | 参考 |
+| A35 | 复用 Codex / Claude 订阅 | 见上 | 已有（Loom 直接驱动 CLI） |
+
+## 值得参考的实现
+
+- **风险分级的默认自治档**：按操作风险分「直接执行 / 需审批 / 禁止」，而不是按工具类型。可作为 Loom 三档权限的补充说明。
+- **配置带 schema 版本**：配置文件写 `schema_version`，参考文档由 schema 生成。Loom 若增加用户可编辑的配置文件，可沿用这一做法。
+
+## 不宜照搬
+
+- 渠道、provider、硬件全部塞进一个二进制，功能面太宽；Loom 不需要硬件和 IM 这层。
