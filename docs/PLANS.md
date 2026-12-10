@@ -1,5 +1,9 @@
 # Loom 实施计划
 
+## 2026-12-10
+
+- [05:20-installed-app-helper-fallback.md](plans/2026-12-10/05:20-installed-app-helper-fallback.md) — 已实施，待提交：临时签名的安装版无法注册 LaunchAgent 时，直接启动包内 loomd。
+
 ## 2026-12-09
 
 - [09:58-swiftui-agent-skins.md](plans/2026-12-09/09:58-swiftui-agent-skins.md) — 已提交 `9f0a46d`：每个 Agent 的图标、小徽标与配色皮肤，选择与使用时界面随 Agent 换色。

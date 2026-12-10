@@ -135,16 +135,16 @@ public final class DaemonClient: @unchecked Sendable {
     }
     return socket
   }
-  static func enableService(status: () -> SMAppService.Status, register: () throws -> Void) throws {
-    if status() == .notRegistered {
-      do { try register() } catch {
-        if status() == .notRegistered { throw error }
-      }
-    }
+  /// Returns false when macOS cannot register the bundled LaunchAgent (for example an
+  /// ad-hoc signed local build); the caller then starts the bundled helper directly.
+  static func enableService(status: () -> SMAppService.Status, register: () throws -> Void) throws
+    -> Bool
+  {
+    if status() == .notRegistered { try? register() }
     switch status() {
-    case .enabled: return
+    case .enabled: return true
     case .requiresApproval: throw LoomError("请在系统设置的登录项中允许 Loom 后重试。")
-    default: throw LoomError("Loom 后台服务不可用。请检查应用安装位置。")
+    default: return false
     }
   }
   private func startHelper() throws -> Process? {
@@ -156,8 +156,9 @@ public final class DaemonClient: @unchecked Sendable {
       ProcessInfo.processInfo.environment["LOOM_DATA_DIR"] == nil
     {
       let service = SMAppService.agent(plistName: "com.naijoug.loom.loomd.plist")
-      try Self.enableService(status: { service.status }, register: { try service.register() })
-      return nil
+      if try Self.enableService(status: { service.status }, register: { try service.register() }) {
+        return nil
+      }
     }
     let dir = (bundle.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
       .deletingLastPathComponent()
