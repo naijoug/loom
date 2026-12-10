@@ -166,6 +166,13 @@ private final class DaemonHost {
       return try settings.agent == .codex ? settings.codexModels() : settings.openCodeModels()
     case "conversation.list": return try wireValue(db.conversations(kind()))
     case "conversation.get": return try wireValue(db.conversation(p.field("id")))
+    case "conversation.status":
+      let filter = try p["kind"].map { _ in try kind() }
+      return try wireValue(db.statuses(filter, pending: broker.pending))
+    case "conversation.read":
+      // Idempotent and forward-only by itself, so it needs no receipt.
+      try db.markRead(p.field("id"), turn: p.field("turn"))
+      return true
     case "turn.list":
       let id = try p.field("id")
       guard let offset = Int(p["offset"] ?? "0"), offset >= 0 else {
@@ -292,7 +299,7 @@ private final class DaemonHost {
           socket.limit = min(offered, wireLimit)
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
-            "capabilities": "subscribe,approve,stop,terminal,acp",
+            "capabilities": "subscribe,approve,stop,terminal,acp,attention",
           ]
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }

@@ -15,6 +15,7 @@ let help = """
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
     loom research ask ID --question TEXT | research retry ID
     loom chat|research list | show ID | logs ID
+    loom status   conversations waiting for approval, failed, running or unread
     loom run watch ID [--after-seq N] | run stop ID | runtime info
     loom terminal list | new [--agent NAME] [--project ID] [--login] | stop ID
     loom hook status | install claude | uninstall claude
@@ -146,7 +147,7 @@ func main() async throws -> Int32 {
   let a = try Args(raw)
   let w = a.words
   let machine = a.flags.contains("--json")
-  guard w.count >= 2 else { throw Usage(help) }
+  guard w.count >= 2 || w == ["status"] else { throw Usage(help) }
   let db = try DaemonClient()
   let mutationID = a.options["--request-id"] ?? UUID().uuidString
   if w == ["terminal", "list"] {
@@ -240,6 +241,19 @@ func main() async throws -> Int32 {
   if w.count == 4, w.prefix(3) == ["agent", "backend", "opencode"] {
     try db.openCodeBackend(w[3])
     writeLine(machine ? try json(["backend": w[3]]) : w[3])
+    return 0
+  }
+  if w == ["status"] {
+    let waiting = try db.statuses().filter { $0.attention != .idle }
+    if machine {
+      writeLine(try json(waiting))
+    } else {
+      for s in waiting {
+        let title = s.title.isEmpty ? "(untitled)" : s.title
+        let extra = s.approvals > 1 ? " ×\(s.approvals)" : ""
+        writeLine("\(s.id)  \(s.kind.rawValue)  \(s.attention.rawValue)\(extra)  \(title)")
+      }
+    }
     return 0
   }
   if w == ["runtime", "info"] {
@@ -350,8 +364,14 @@ func main() async throws -> Int32 {
   guard let kind = Kind(rawValue: w[0]) else { throw Usage("Unknown command") }
   if w == [kind.rawValue, "list"] {
     let list = try db.conversations(kind)
+    // JSON keeps the conversation shape scripts rely on; `loom status --json` has the states.
+    let states =
+      machine ? [:] : Dictionary(uniqueKeysWithValues: try db.statuses(kind).map { ($0.id, $0.attention) })
     writeLine(
-      machine ? try json(list) : list.map { "\($0.id)  \($0.title)" }.joined(separator: "\n"))
+      machine
+        ? try json(list)
+        : list.map { "\($0.id)  \((states[$0.id] ?? .idle).rawValue)  \($0.title)" }.joined(
+          separator: "\n"))
     return 0
   }
   if kind == .research && (a.flags.contains("--allow-write") || a.options["--access"] != nil) {

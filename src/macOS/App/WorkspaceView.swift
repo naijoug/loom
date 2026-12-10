@@ -198,9 +198,17 @@ struct SidebarView: View {
   }
 
   @ViewBuilder private var history: some View {
-    let items = workspace.items.filter {
-      query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
+    // Conversations that need the user come first; within a state, latest activity first.
+    let states = workspace.statuses
+    let items = workspace.items.enumerated().filter {
+      query.isEmpty || $0.element.title.localizedCaseInsensitiveContains(query)
     }
+    .sorted {
+      let a = states[$0.element.id], b = states[$1.element.id]
+      return (a?.attention ?? .idle, -(a?.activity ?? 0), $0.offset)
+        < (b?.attention ?? .idle, -(b?.activity ?? 0), $1.offset)
+    }
+    .map(\.element)
     let groups =
       workspace.projects.map { p in (key: p.id, name: p.name, items: items.filter { $0.project == p.id }) }
       + [(key: "-", name: "无项目", items: items.filter { $0.project == nil })]
@@ -252,7 +260,10 @@ struct SidebarView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
               Spacer(minLength: 0)
-              if workspace.active.contains(item.id) { RunningDots(tint: item.agent.tint, size: 3.5) }
+              let state = workspace.statuses[item.id]?.attention
+                ?? (workspace.active.contains(item.id) ? .running : .idle)
+              AttentionIndicator(attention: state, tint: item.agent.tint)
+                .accessibilityIdentifier("sidebar-status-" + item.id)
             }
           }
           .buttonStyle(RowButtonStyle(selected: item.id == workspace.selected && workspace.page == .conversations))

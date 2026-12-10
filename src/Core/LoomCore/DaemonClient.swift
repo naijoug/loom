@@ -32,6 +32,13 @@ extension DaemonClient {
   public func conversation(_ id: String) throws -> Conversation {
     try rpc("conversation.get", ["id": id])
   }
+  /// Conversations with what each needs from the user; both kinds when `kind` is nil.
+  public func statuses(_ kind: Kind? = nil) throws -> [ConversationStatus] {
+    try rpc("conversation.status", kind.map { ["kind": $0.rawValue] } ?? [:])
+  }
+  public func markRead(_ conversation: String, turn: String) throws {
+    let _: Bool = try rpc("conversation.read", ["id": conversation, "turn": turn])
+  }
   public func history(_ id: String) throws -> [Turn] {
     var turns = [Turn]()
     while true {

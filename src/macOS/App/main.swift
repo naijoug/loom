@@ -6,7 +6,16 @@ LoomApp.main()
 
 /// Loom keeps one window: Chat, Research, terminals and settings are pages inside it.
 struct LoomApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   @StateObject private var workspace = Workspace()
+  @AppStorage(AttentionSettings.menuBar) private var menuBar = "active"
+  private var showsMenuBar: Binding<Bool> {
+    Binding(
+      get: {
+        menuBar == "always" || (menuBar == "active" && !workspace.needingAttention.isEmpty)
+      },
+      set: { if !$0 { menuBar = "off" } })
+  }
   var body: some Scene {
     Window("Loom", id: "main") {
       WorkspaceView(workspace: workspace).frame(minWidth: 900, minHeight: 560)
@@ -32,5 +41,13 @@ struct LoomApp: App {
         Button("Agent 设置") { workspace.page = .settings }.keyboardShortcut("4")
       }
     }
+    MenuBarExtra(isInserted: showsMenuBar) {
+      MenuBarPanel(workspace: workspace)
+    } label: {
+      let approvals = workspace.approvalCount
+      Image(systemName: approvals > 0 ? "bell.badge.fill" : "circle.hexagongrid")
+      if approvals > 0 { Text("\(approvals)") }
+    }
+    .menuBarExtraStyle(.window)
   }
 }

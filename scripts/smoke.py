@@ -58,6 +58,10 @@ with tempfile.TemporaryDirectory() as tmp:
             time.sleep(.03)
         else: raise AssertionError("Tool survived host exit")
     run("chat","send",chat,"--question","WAIT","--timeout-seconds","1",status=124)
+    # Nobody has looked at the timed-out turn yet, so the conversation needs attention.
+    waiting = {s["id"]: s for s in json.loads(run("status","--json"))}
+    assert waiting[chat]["attention"] == "failed" and waiting[chat]["lastStatus"] == "timedOut", waiting
+    assert f"{chat}  failed" in run("chat","list")
     # Two independent clients may retry creation after losing the first response.
     def create_research(_):
         args = ["research","new","--agent","claude","--question","same","--request-id","create-1","--json"]

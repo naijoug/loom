@@ -46,6 +46,75 @@ struct SourcePreview {
     } catch { self.error = error.localizedDescription }
   }
   @Published var active = Set<String>()
+  /// What each conversation needs from the user, from loomd; empty when loomd predates it.
+  @Published var statuses = [String: ConversationStatus]()
+  /// False once loomd reports it has no `attention` capability; the App then behaves as before.
+  private var attentionSupported = true
+  private var statusBaseline = false
+  /// Every approval waiting, for the menu bar and notifications.
+  @Published var pending = [PermissionRequest]()
+  /// Answers an approval by ID, from a notification button.
+  func answer(approval id: String, allow: Bool) {
+    do {
+      let result = try db?.answer(id, allow: allow)
+      if result == .conflict || result == .expired { error = "此审批已处理或已过期。" }
+      pending = try db?.pending(client: clientID) ?? []
+      permission = pending.first
+      refreshStatuses()
+    } catch { self.error = error.localizedDescription }
+  }
+  /// Brings the window forward on a conversation, from a notification or the menu bar.
+  func open(_ id: String, kind target: Kind) {
+    NSApp.activate(ignoringOtherApps: true)
+    NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+    if kind != target { change(target) }
+    select(id)
+  }
+  /// The conversation the user is looking at right now, if any.
+  var visibleConversation: String? {
+    NSApp.isActive && page == .conversations ? selected : nil
+  }
+  var approvalCount: Int { statuses.values.reduce(0) { $0 + $1.approvals } }
+  /// Conversations that want the user, most urgent first.
+  var needingAttention: [ConversationStatus] {
+    statuses.values.filter { $0.attention != .idle }
+      .sorted { ($0.attention, -$0.activity) < ($1.attention, -$1.activity) }
+  }
+  func refreshStatuses() {
+    guard attentionSupported, connected, let db else { return }
+    do {
+      apply(try db.statuses())
+    } catch {
+      // An older loomd: keep the window working without states.
+      attentionSupported = false
+      statuses = [:]
+    }
+  }
+  private func apply(_ list: [ConversationStatus]) {
+    let alerts = AttentionAlert.changes(from: statuses, to: list, visible: visibleConversation)
+    let latest = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+    if latest != statuses { statuses = latest }
+    let center = AttentionCenter.shared
+    center.workspace = self
+    center.badge(approvalCount)
+    if statusBaseline, !alerts.isEmpty {
+      center.post(alerts, pending: pending)
+    }
+    statusBaseline = true
+    markVisibleRead()
+  }
+  /// Seeing a finished turn on screen marks it read; a running one stays unread until seen done.
+  func markVisibleRead() {
+    guard let id = visibleConversation, let s = statuses[id],
+      [.unread, .failed].contains(s.attention), let turn = s.lastTurn, let db
+    else { return }
+    do {
+      try db.markRead(id, turn: turn)
+      var seen = s
+      seen.attention = .idle
+      statuses[id] = seen
+    } catch { self.error = error.localizedDescription }
+  }
   /// Who decides approvals in Chat. Ask and auto are remembered; full access lasts until relaunch.
   @Published var access: AccessMode =
     UserDefaults.standard.string(forKey: "accessMode").flatMap(AccessMode.init(rawValue:))
@@ -148,9 +217,16 @@ struct SourcePreview {
         }.value
         connected = true
         permission = pending.first
+        let changed = pending.map(\.id) != self.pending.map(\.id)
+        if changed { self.pending = pending }
         if latest != revision {
           reload()
           refreshAgents()
+        } else if changed {
+          refreshStatuses()
+          AttentionCenter.shared.withdraw(keeping: pending)
+        } else {
+          markVisibleRead()
         }
       } catch { self.error = error.localizedDescription }
     }
@@ -193,6 +269,7 @@ struct SourcePreview {
       items = try db.conversations(kind)
       turns = try selected.map(db.history) ?? []
       followSelection()
+      refreshStatuses()
     } catch { self.error = error.localizedDescription }
   }
   func select(_ id: String?) {
