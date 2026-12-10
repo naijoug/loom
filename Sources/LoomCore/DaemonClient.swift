@@ -83,8 +83,12 @@ extension DaemonClient {
     if config.acp != nil {
       return try rpc("acp.models", ["agent": agent.rawValue], env: environment)
     }
-    if agent == .opencode { return try openCodeModels() }
-    throw LoomError("此 Agent 未提供模型列表。")
+    switch agent {
+    case .opencode, .codex: return try rpc("agent.models", ["agent": agent.rawValue], env: environment)
+    // Claude Code has no listing command; `--model` takes these aliases or a full model name.
+    case .claude: return ["fable", "opus", "sonnet", "haiku"]
+    default: throw LoomError("此 Agent 未提供模型列表。")
+    }
   }
   public func openCodeModels() throws -> [String] { try rpc("agent.models", env: environment) }
   public func pending(client: String? = nil) throws -> [PermissionRequest] {

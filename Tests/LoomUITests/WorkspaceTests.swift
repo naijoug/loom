@@ -123,8 +123,8 @@ final class WorkspaceTests: XCTestCase {
     let editor = app.textViews.firstMatch
     editor.click()
     editor.typeText("APPROVAL")
-    app.menuButtons["turn-write"].click()
-    app.menuItems["可编辑 · 逐项审批"].click()
+    app.buttons["turn-write"].click()
+    app.buttons["write-mode-write"].click()
     app.buttons["send"].click()
     app.buttons["turn-confirm"].click()
     XCTAssertTrue(app.buttons["approval-allow"].waitForExistence(timeout: 8))
@@ -282,8 +282,8 @@ final class WorkspaceTests: XCTestCase {
       let editor = app.textViews.firstMatch
       editor.click()
       editor.typeText("APPROVAL")
-      app.menuButtons["turn-write"].click()
-      app.menuItems["可编辑 · 逐项审批"].click()
+      app.buttons["turn-write"].click()
+      app.buttons["write-mode-write"].click()
       app.buttons["send"].click()
       app.buttons["turn-confirm"].click()
       let decision = app.buttons[allow ? "approval-allow" : "approval-deny"]

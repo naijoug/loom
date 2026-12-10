@@ -88,30 +88,7 @@ struct Composer: View {
   }
   @ViewBuilder private var access: some View {
     if workspace.kind == .chat {
-      Menu {
-        Picker("权限模式", selection: $workspace.writeAccess) {
-          Label(readTitle, systemImage: isACP ? "lock.slash" : "lock").tag(false)
-          Label(writeTitle, systemImage: "pencil").tag(true)
-        }
-        .pickerStyle(.inline)
-        .labelsHidden()
-        Divider()
-        Text(
-          isACP
-            ? "ACP 程序使用自身的本机工具权限，每条消息发送前需授权。"
-            : "可编辑只对下一条消息生效，发送后恢复只读。")
-      } label: {
-        ControlLabel(
-          text: workspace.writeAccess ? writeTitle : readTitle,
-          symbol: workspace.writeAccess ? "pencil" : (isACP ? "lock.slash" : "lock"),
-          tint: workspace.writeAccess ? Palette.warning : nil)
-      }
-      .menuStyle(.button)
-      .buttonStyle(.plain)
-      .menuIndicator(.hidden)
-      .fixedSize()
-      .help("权限模式")
-      .accessibilityIdentifier("turn-write")
+      AccessChoice(workspace: workspace, isACP: isACP, readTitle: readTitle, writeTitle: writeTitle)
     } else {
       ControlLabel(text: "只读", symbol: "lock", chevron: false).fixedSize()
     }
@@ -183,62 +160,10 @@ struct Composer: View {
 
   /// Project, agent and model for a conversation that has not started yet.
   @ViewBuilder private var options: some View {
-    Menu {
-      Picker("项目", selection: $workspace.project) {
-        if workspace.kind == .research { Text("无项目").tag(String?.none) }
-        ForEach(workspace.projects) { Text($0.name).tag(Optional($0.id)) }
-      }
-      .pickerStyle(.inline)
-      .labelsHidden()
-      Divider()
-      Button("打开项目文件夹…") { workspace.addProject() }
-    } label: {
-      ControlLabel(
-        text: workspace.projectName ?? (workspace.kind == .research ? "无项目" : "选择项目"),
-        symbol: "folder")
-    }
-    .menuStyle(.button)
-      .buttonStyle(.plain)
-    .menuIndicator(.hidden)
-    .fixedSize()
-    .accessibilityIdentifier("composer-project")
+    ProjectChoice(workspace: workspace)
     if !workspace.composers.isEmpty {
-      Menu {
-        Picker("Agent", selection: $workspace.agent) {
-          ForEach(workspace.composers) { settings in
-            Label {
-              Text(settings.agent.name)
-            } icon: {
-              Image(nsImage: settings.agent.menuIcon)
-            }
-            .tag(settings.agent)
-          }
-        }
-        .pickerStyle(.inline)
-        .labelsHidden()
-      } label: {
-        ControlLabel(
-          text: workspace.selectedAgent?.agent.name ?? "Agent", symbol: "",
-          tint: workspace.agent.tint, agent: workspace.agent)
-      }
-      .menuStyle(.button)
-      .buttonStyle(.plain)
-      .menuIndicator(.hidden)
-      .fixedSize()
-      .accessibilityIdentifier("composer-agent")
-      .onChange(of: workspace.agent) { _, _ in workspace.model = "" }
-      HStack(spacing: 5) {
-        Image(systemName: "cpu").font(.system(size: 10.5, weight: .semibold))
-          .foregroundStyle(Palette.text2)
-        TextField(workspace.selectedAgent?.model ?? "默认模型", text: $workspace.model)
-          .textFieldStyle(.plain)
-          .font(Typo.caption)
-          .frame(width: 96)
-          .accessibilityLabel("模型")
-      }
-      .padding(.horizontal, 8)
-      .frame(height: 24)
-      .background(Palette.hover, in: RoundedRectangle(cornerRadius: 6))
+      AgentChoice(workspace: workspace)
+      ModelChoice(workspace: workspace)
     }
   }
 }

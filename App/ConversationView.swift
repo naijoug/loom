@@ -136,10 +136,6 @@ struct EmptyState: View {
         .multilineTextAlignment(.center)
         .lineSpacing(3)
       }
-      if workspace.composers.count > 1 {
-        AgentPicker(agents: workspace.composers.map(\.agent), selection: $workspace.agent)
-          .padding(.top, 4)
-      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(24)

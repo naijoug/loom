@@ -141,4 +141,51 @@ extension LocalAgentSettings {
     return String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
       .filter { $0.contains("/") && !$0.contains(where: \.isWhitespace) && $0.count <= 160 }
   }
+
+  /// Models reported by `codex app-server` (`model/list`), without hidden entries.
+  public func codexModels() throws -> [String] {
+    guard agent == .codex else { throw LoomError("Model listing requires Codex") }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let pipe = try Transport(
+      agent: agent, executable: executable(), arguments: Agent.codex.arguments(writeAccess: false),
+      cwd: directory, snapshot: environment)
+    defer { pipe.close() }
+    let deadline = ProcessInfo.processInfo.systemUptime + 15
+    func request(_ id: Int, _ method: String, _ params: JSON) throws -> JSON {
+      try pipe.send(["id": id, "method": method, "params": params])
+      while true {
+        if ProcessInfo.processInfo.systemUptime >= deadline {
+          throw LoomError("Codex model listing timed out")
+        }
+        guard let obj = try pipe.next(), obj["method"] == nil, obj["id"] as? Int == id else {
+          continue
+        }
+        guard let result = obj["result"] as? JSON else {
+          throw LoomError("\(method): " + safeDiagnostic(String(describing: obj["error"])))
+        }
+        return result
+      }
+    }
+    _ = try request(1, "initialize", ["clientInfo": ["name": "loom", "version": "1"]])
+    try pipe.send(["method": "initialized"])
+    var models = [String]()
+    var cursor: String?
+    for page in 0..<5 {
+      var params: JSON = [:]
+      if let cursor { params["cursor"] = cursor }
+      let result = try request(2 + page, "model/list", params)
+      for item in result["data"] as? [JSON] ?? [] where item["hidden"] as? Bool != true {
+        if let id = (item["model"] ?? item["id"]) as? String, id.utf8.count <= 160,
+          !models.contains(id)
+        {
+          models.append(id)
+        }
+      }
+      cursor = result["nextCursor"] as? String
+      if cursor == nil { break }
+    }
+    return models
+  }
 }

@@ -246,43 +246,6 @@ extension ButtonStyle where Self == SkinButtonStyle {
   static func skin(small: Bool = false) -> SkinButtonStyle { SkinButtonStyle(small: small) }
 }
 
-/// Agent choice cards shown where the user picks who to talk to.
-struct AgentPicker: View {
-  let agents: [Agent]
-  @Binding var selection: Agent
-  var body: some View {
-    HStack(spacing: 8) {
-      ForEach(agents, id: \.self) { agent in
-        let selected = agent == selection
-        Button {
-          withAnimation(.snappy(duration: 0.2)) { selection = agent }
-        } label: {
-          HStack(spacing: 8) {
-            AgentAvatar(agent: agent, size: 22)
-            Text(agent.name).font(Typo.uiMedium).foregroundStyle(selected ? agent.tint : Palette.text)
-          }
-          .padding(.leading, 6)
-          .padding(.trailing, 12)
-          .frame(height: 34)
-          .background(
-            selected ? agent.skin.soft : Palette.surface,
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-          )
-          .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-              .strokeBorder(selected ? agent.tint.opacity(0.55) : Palette.line, lineWidth: selected ? 1.5 : 1)
-          )
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(agent.name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("pick-agent-" + agent.rawValue)
-      }
-    }
-  }
-}
-
 /// Agent name with its badge, used in page headers.
 struct AgentChip: View {
   let agent: Agent

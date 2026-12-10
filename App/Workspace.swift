@@ -30,6 +30,10 @@ struct SourcePreview {
   @Published var localAgents = [LocalAgentSettings]()
   @Published var agent = Agent.codex
   @Published var model = ""
+  /// Models each agent reported, loaded when the model picker first opens.
+  @Published var modelLists = [Agent: [String]]()
+  @Published var modelFailures = [Agent: String]()
+  @Published var loadingModels = Set<Agent>()
   @Published var drafts = [String: String]()
   @Published var error: String?
   private let clientID = UUID().uuidString
@@ -91,6 +95,20 @@ struct SourcePreview {
       db?.useEnvironment(snapshot)
       environmentWarning = snapshot.warning
       refreshAgents()
+    }
+  }
+  func loadModels(_ agent: Agent, refresh: Bool = false) {
+    guard let db, !loadingModels.contains(agent), refresh || modelLists[agent] == nil else { return }
+    loadingModels.insert(agent)
+    modelFailures[agent] = nil
+    Task {
+      await hydration?.value
+      do {
+        modelLists[agent] = try await Task.detached { try db.models(agent) }.value
+      } catch {
+        modelFailures[agent] = error.localizedDescription
+      }
+      loadingModels.remove(agent)
     }
   }
   func readySettings(_ agent: Agent) async throws -> LocalAgentSettings {
