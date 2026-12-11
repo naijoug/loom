@@ -1,6 +1,6 @@
 # 每回合用量、耗时与错误归类
 
-2026-12-10 · 计划，未实施。对应 [ADE 路线图](08:50-ade-roadmap.md) 的 1.4–1.5（A14、A15）。三份优先计划中的第二份，与 [注意力与通知](09:23-attention-notifications.md) 互不依赖，可以并行。
+2026-12-10 · 已实施，见第 7 节。对应 [ADE 路线图](08:50-ade-roadmap.md) 的 1.4–1.5（A14、A15）。三份优先计划中的第二份，与 [注意力与通知](09:23-attention-notifications.md) 互不依赖，可以并行。
 
 ## 1. 目标
 
@@ -142,4 +142,37 @@ public enum ErrorKind: String, Codable {
 
 ## 6. 实测记录
 
-（任务 1 完成后填写：两种 Agent 的版本、用量字段含义、同一进程连续两回合的数值关系。）
+2026-12-10，本机。
+
+- **Codex 0.175.0**（app-server，同一进程同一线程两回合，各一次模型请求；模型 `auto/gpt-6.2-astra`，`modelContextWindow` 950000）：
+  - 第二回合的 `total` 从 28982 增至 58046，差值 29064 正好等于该回合的 `last`。所以 `total` 是线程累计，`last` 是最近一次请求。
+  - `inputTokens` 包含 `cachedInputTokens`（OpenAI 口径）。
+  - 去掉提示词与回答后的录制：[`codex-0.175.0-usage.json`](../../../src/TestSupport/Fixtures/recordings/codex-0.175.0-usage.json)，`MetricsTests` 用它校验差值算法。
+- **Claude Code 2.1.340**：**没有录到有效数据，属于账号限制**。本机 `~/.claude/settings.json` 把 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` 和模型变量指向第三方服务，回合返回「Failed to authenticate. API Error: 401 Invalid bearer token」，用量全为 0；stderr 另有一行 `[claude-code:unrecognized_model]`。字段含义改按 Agent SDK 文档（经 Context7 查询）确定：
+  - 流式输入模式下 `result.usage` 是单回合的（只含主循环）。
+  - `total_cost_usd` 与 `modelUsage` 在同一进程内累计，`--resume` 时包含恢复会话的历史花费。
+  - `input_tokens` 不含缓存读写，需要加回。
+  - 换成官方账号后应补录一次，确认以上三点。
+
+## 7. 实施记录
+
+2026-12-10。
+
+- **LoomCore**：新文件 `Metrics.swift`（`TurnUsage`、`TurnMetrics`、`ErrorKind`、`Diagnostic` 常量、`turn_metrics` 迁移与读写、中文摘要格式）。`Store`/`Service`/`Adapters`/`Runtime`/`Transport`/`PipeInbox` 按第 3 节接入，规则见 [runtime.md](../../architecture/runtime.md#用量与错误类别)。
+- **CLI**：`chat show --json` 每回合多出 `metrics`（`started`、`finished`、`usage`）与 `errorKind`；文本输出在状态后附类别，并加一行用量，例如「0 秒 · 输入 1.0k（缓存 900） · 输出 40 · $0.01」。
+- **App**：新文件 `UsageViews.swift`。回合页脚显示耗时与用量；对话头部显示上下文占用条、累计 token、费用和耗时；失败回合显示中文标题、原文与一个按钮：
+  - `notLoggedIn` →「去登录」：切到终端页，选中该 Agent 并直接启动登录终端（`codex login` / `claude auth login`），由用户在终端里完成。
+  - `auth`、`model`、`missingCLI`、`outdatedCLI` →「检查设置」：切到设置页并对该 Agent 运行连接检测。
+  - 其他 → 重试（Chat 的最后一回合也可重试）。
+  - 运行中的计时改为基于 `metrics.started`，重新打开对话后不归零。
+- **测试**：`MetricsTests`（录制差值、Claude 口径、合计、16 条诊断样例、stderr 只升级）、`TurnMetricsStoreTests`（读写、旧回合为空、旧格式解码、升级建表）。fixture：Codex 每回合发两次 `thread/tokenUsage/updated`，新增 `unauthorized` 场景；Claude 的 `result` 带 `usage`、累计 `total_cost_usd`、`modelUsage`，新增 `LOGIN`、`UNAUTHORIZED` 提示。`scripts/smoke.py` 断言两种 Agent 的 `metrics`、文本用量行和 `notLoggedIn`/`auth`/`agent` 类别。
+- **与计划的差异**：
+  - 没有给 `LoomError` 加 `kind`，而是在写终态时由 `ErrorKind.of(detail)` 从固定说明归类：`detail` 本来就是这些固定说明，少改 8 处调用。
+  - 多了 `context` 列（上下文占用），用量嵌套在 `metrics.usage` 里。
+  - 断开连接时，任何具体诊断（不只是未登录）都会让回合记为失败。
+  - 「去登录」直接启动登录终端，而不是只填入命令等用户回车：终端页的登录按钮本来就是这样，保持一致。
+  - fixture 的 `fixture failure` 保持不变（它测重试路径），未登录改用新的 `LOGIN` 提示。
+- **未完成**：
+  - App 截图没有拍。新增的 `LoomUITests/UsageTests` 在本机启动失败（「Timed out while enabling automation mode」，需要在本机批准一次 UI 自动化）；计算机控制只能定位到已安装的 `/Applications/Loom.app`，不能点预览版，全屏控制的请求没有获批。App 只验证了编译。
+  - OpenCode 与 ACP 只记耗时，没有接用量。
+  - 真实 Claude 回合受上述账号限制，未验证。

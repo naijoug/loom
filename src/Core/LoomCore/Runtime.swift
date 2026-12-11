@@ -7,6 +7,10 @@ final class RuntimeSession {
   var pipe: Transport?
   var nativeID: String?
   var lastRun: String?
+  /// Codex thread totals after the last usage update; nil when no baseline is known.
+  var codexTotal: TurnUsage?
+  /// Claude's running cost in this process after the last result; nil when unknown.
+  var claudeCost: Double?
   fileprivate(set) var configurationChanged = false
   private let lock = NSLock()
   private var active: (Cancellation, TurnPermissions?)?
@@ -29,6 +33,9 @@ final class RuntimeSession {
   func close() {
     pipe?.close()
     pipe = nil
+    // A new process starts its own totals.
+    codexTotal = nil
+    claudeCost = nil
   }
   deinit { close() }
 }

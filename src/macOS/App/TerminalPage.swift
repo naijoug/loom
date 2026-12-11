@@ -68,6 +68,12 @@ struct TerminalPage: View {
         agent = first.agent
       }
       project = workspace.project
+      if let login = workspace.loginAgent {
+        // Sent here by a failure card: run that agent's login command at once.
+        workspace.loginAgent = nil
+        agent = login
+        start(login: true)
+      }
       while !Task.isCancelled {
         if let db = workspace.db {
           do {

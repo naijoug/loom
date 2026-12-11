@@ -1,0 +1,71 @@
+import LoomCore
+import XCTest
+
+/// Per-turn usage, conversation totals and the failure card's fix buttons, with the
+/// Claude fixture. Screenshots are attached to the test result.
+final class UsageTests: XCTestCase {
+  func testUsageLineAndFailureFixes() throws {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let fixture = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let store = try Store(root: tmp.appendingPathComponent("data"))
+    let project = try store.register(tmp.path)
+    let c = try store.create(.chat, project: project.id, agent: .claude, title: "用量与错误")
+    let app = XCUIApplication()
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": store.root.path, "LOOM_CLAUDE_PATH": fixture.path,
+      "LOOM_CODEX_PATH": "/dev/null", "LOOM_OPENCODE_PATH": "/dev/null",
+    ]
+    app.launch()
+    defer { app.terminate() }
+    func shot(_ name: String) {
+      let a = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+      a.name = name
+      a.lifetime = .keepAlways
+      add(a)
+    }
+    func send(_ text: String) {
+      let editor = app.textViews.firstMatch
+      editor.click()
+      editor.typeText(text)
+      app.buttons["send"].click()
+    }
+
+    let row = app.buttons["conversation-" + c.id]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.click()
+    send("解释一下项目结构")
+    let usage = app.staticTexts.matching(identifier: "turn-usage")
+    XCTAssertTrue(usage.firstMatch.waitForExistence(timeout: 12))
+    send("再看看 README")
+    let deadline = Date().addingTimeInterval(12)
+    while usage.count < 2 && Date() < deadline { usleep(200_000) }
+    XCTAssertEqual(usage.count, 2)
+    XCTAssertTrue(usage.element(boundBy: 1).label.contains("输入 1.0k（缓存 900）"))
+    XCTAssertTrue(app.descendants(matching: .any)["usage-summary"].exists)
+    shot("chat-usage")
+
+    send("UNAUTHORIZED")
+    let check = app.buttons["检查设置"]
+    XCTAssertTrue(check.waitForExistence(timeout: 12))
+    XCTAssertTrue(app.staticTexts["认证或访问失败"].exists)
+    shot("failure-auth")
+    check.click()
+    XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
+    shot("settings-check")
+
+    app.buttons["conversation-" + c.id].click()
+    send("LOGIN")
+    let login = app.buttons["去登录"]
+    XCTAssertTrue(login.waitForExistence(timeout: 12))
+    XCTAssertTrue(app.staticTexts["Agent 未登录"].exists)
+    shot("failure-login")
+    login.click()
+    XCTAssertTrue(app.buttons["terminal-login"].waitForExistence(timeout: 5))
+    sleep(2)
+    shot("terminal-login")
+  }
+}

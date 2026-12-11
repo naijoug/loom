@@ -48,6 +48,13 @@ sequenceDiagram
 - 超时由 `run.start` 的 `timeout` 指定，范围 1–1200 秒，默认 300。`run.stop` 触发 `Cancellation`，进程树由 `loom_supervise` 回收。
 - [Transport.swift](../../src/Core/LoomCore/Transport.swift) 的工作线程独占子进程管道，用 `poll` 保证静默时也能响应取消；[PipeInbox.swift](../../src/Core/LoomCore/PipeInbox.swift) 并发排空 stdout / stderr，只对 stdout 施加背压。stderr 只记录分类，不保存原文（可能含凭据或提示词）。
 
+### 用量与错误类别
+
+- 适配器用 `Update.usage(TurnUsage)` 上报本回合的累计用量，Service 写入 `turn_metrics`（字段只覆盖本次带来的值）。回合开始和结束时间与 `turns` 的插入、终态写在同一事务里。类型与迁移在 [Metrics.swift](../../src/Core/LoomCore/Metrics.swift)。
+- **Codex**：`thread/tokenUsage/updated` 的 `total` 是整个线程的累计，`last` 是最近一次模型请求。`thread/start` 之后基线为 0，本回合用量 = `total` − 基线；`thread/resume` 之后基线未知，改为累加本回合的 `last`。`inputTokens` 已包含缓存部分。上下文取 `last.inputTokens` 与 `modelContextWindow`。基线存在 `RuntimeSession.codexTotal`，进程关闭时清空。
+- **Claude**：`result.usage` 是单回合的；`total_cost_usd` 和 `modelUsage` 是进程内累计（`--resume` 时包含恢复会话的历史花费）。输入 = `input_tokens` + 缓存读 + 缓存写。费用 = 本次 `total_cost_usd` − 同一进程上一回合的值；新进程的新对话基线为 0，新进程 `--resume` 时不显示费用。上下文取最后一个 `message_start` 的输入，窗口取 `modelUsage[*].contextWindow` 的最大值。
+- 错误类别：`safeDiagnostic` 把原文映射为 `Diagnostic` 中的固定英文说明（未登录、找不到 CLI、CLI 版本过旧、鉴权、额度、模型、网络、其他）。`PipeInbox` 只升级不降级：已有具体类别时，泛化的「Agent reported an error」不覆盖它。失败回合由 `ErrorKind.of(detail)` 归类后写入 `turn_metrics.errorKind`；取消、超时、中断不写。
+
 ## Agent 适配器
 
 [Adapters.swift](../../src/Core/LoomCore/Adapters.swift) 按 `Agent` 分派：

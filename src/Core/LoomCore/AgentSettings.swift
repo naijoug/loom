@@ -202,7 +202,7 @@ extension LocalAgentSettings {
           } else if agent == .codex {
             if status == 0 {
               report["authentication"] = "logged-in"
-            } else if p.lastDiagnostic == "Agent is not logged in" {
+            } else if p.lastDiagnostic == Diagnostic.notLoggedIn {
               report["authentication"] = "not-logged-in"
             }
           }

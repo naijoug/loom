@@ -54,6 +54,10 @@ public struct Conversation: Codable, Identifiable {
 public struct Turn: Codable, Identifiable {
   public let id, request, question, answer, status, detail: String
   public let tools: [String]
+  /// Timing and usage; nil for turns recorded before Loom kept them.
+  public var metrics: TurnMetrics? = nil
+  /// Why a failed turn failed.
+  public var errorKind: ErrorKind? = nil
 }
 public struct RunEvent: Codable {
   public let type, runID, value: String
@@ -165,6 +169,7 @@ public final class Store {
       "CREATE TABLE IF NOT EXISTS agent_backends(agent TEXT PRIMARY KEY, backend TEXT NOT NULL)")
     try migrateResearchRequests()
     try migrateReads()
+    try migrateTurnMetrics()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
@@ -398,9 +403,10 @@ public final class Store {
         "SELECT value FROM events WHERE turn=? AND type IN ('toolStarted','toolFinished') ORDER BY rowid",
         [r[0]]
       ).compactMap { $0[0] }
+      let (metrics, kind) = try metrics(r[0]!)
       return Turn(
         id: r[0]!, request: r[1]!, question: r[2]!, answer: r[3]!, status: r[4]!, detail: r[5]!,
-        tools: tools)
+        tools: tools, metrics: metrics, errorKind: kind)
     }
   }
   public func directory(_ c: Conversation) throws -> URL {

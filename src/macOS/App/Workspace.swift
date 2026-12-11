@@ -21,6 +21,9 @@ struct SourcePreview {
   @Published var sidebarVisible = true
   /// Terminal session shown on the terminal page; kept across page switches.
   @Published var terminal: String?
+  /// Set by a failure card: the terminal page starts this agent's login, the settings page checks it.
+  @Published var loginAgent: Agent?
+  @Published var checkAgent: Agent?
   @Published var projects = [Project]()
   @Published var items = [Conversation]()
   @Published var turns = [Turn]()

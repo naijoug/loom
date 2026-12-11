@@ -7,6 +7,8 @@ enum Update {
   case replay(String)
   case text(String)
   case tool(String, String)
+  /// The turn's usage so far; fields left nil keep their stored value.
+  case usage(TurnUsage)
 }
 struct AgentCall {
   let c: Conversation
@@ -148,6 +150,8 @@ struct AgentCall {
         (info["sandbox"] as? JSON)?["type"] as? String == sandbox.type
       else { throw LoomError("Codex did not grant the requested sandbox") }
       if let name = info["model"] as? String { try publish(.model(name)) }
+      // A new thread starts from zero; a resumed one has totals Loom has not seen.
+      session.codexTotal = params["threadId"] == nil ? TurnUsage() : nil
       session.nativeID = thread
       try publish(.runtime("opened pid=\(pipe.pid)"))
     } else {
@@ -162,6 +166,8 @@ struct AgentCall {
     }
     var streamed = Set<String>()
     var fileChanges = [String: Any]()
+    let baseline = session.codexTotal
+    var summed = TurnUsage()
     while true {
       guard
         let obj = try early.isEmpty
@@ -237,6 +243,23 @@ struct AgentCall {
               completed ? "toolFinished" : "toolStarted",
               type + " · " + (item["id"] as? String ?? "")))
         }
+      case "thread/tokenUsage/updated":
+        // `total` runs over the thread and `last` covers the latest model request.
+        guard let report = p["tokenUsage"] as? JSON,
+          let total = TurnUsage.codex(report["total"] as? JSON)
+        else { continue }
+        let last = TurnUsage.codex(report["last"] as? JSON)
+        var used: TurnUsage
+        if let baseline {
+          used = total.since(baseline)
+        } else {
+          summed = summed + (last ?? TurnUsage())
+          used = summed
+        }
+        session.codexTotal = total
+        used.context = last?.input
+        used.contextWindow = (report["modelContextWindow"] as? NSNumber)?.intValue
+        try publish(.usage(used))
       case "turn/completed":
         guard let result = p["turn"] as? JSON, result["id"] as? String == turn else { continue }
         if let reason = pipe.interruptReason { throw reason }
@@ -290,6 +313,9 @@ struct AgentCall {
     var args = Agent.claude.arguments(access: access)
     if let resume { args += ["--resume", resume] }
     if let model = c.model { args += ["--model", model] }
+    // total_cost_usd runs over the process and includes spend restored by --resume.
+    let costBaseline = sessionState.pipe == nil ? (resume == nil ? 0 : nil) : sessionState.claudeCost
+    var context: Int?
     let pipe =
       try sessionState.pipe
       ?? Transport(
@@ -382,6 +408,8 @@ struct AgentCall {
         guard let e = obj["event"] as? JSON else { continue }
         if e["type"] as? String == "message_start" {
           streamedBlocks.removeAll(keepingCapacity: true)
+          let usage = TurnUsage.claude((e["message"] as? JSON)?["usage"] as? JSON)
+          context = usage?.input ?? context
         }
         if let d = e["delta"] as? JSON, let text = d["text"] as? String {
           streamedBlocks[e["index"] as? Int ?? 0, default: ""] += text
@@ -418,6 +446,18 @@ struct AgentCall {
         }
       case "result":
         let result = obj["result"] as? String ?? ""
+        if var used = TurnUsage.claude(obj["usage"] as? JSON) {
+          // usage covers this turn only; cost and modelUsage are running totals.
+          let cost = (obj["total_cost_usd"] as? NSNumber)?.doubleValue
+          if let cost, let costBaseline, cost > costBaseline {
+            used.costMicros = Int(((cost - costBaseline) * 1_000_000).rounded())
+          }
+          sessionState.claudeCost = cost
+          used.context = context
+          used.contextWindow = (obj["modelUsage"] as? JSON)?.values
+            .compactMap { (($0 as? JSON)?["contextWindow"] as? NSNumber)?.intValue }.max()
+          try publish(.usage(used))
+        }
         if let reason = pipe.interruptReason {
           if !hasText && obj["subtype"] as? String == "success" && !result.isEmpty {
             try publish(.text(result))
