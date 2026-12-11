@@ -74,6 +74,10 @@ struct ScrollToBottom<Content: View>: View {
       .onChange(of: workspace.turns.last?.answer) { _, _ in
         if workspace.turns.last?.status == "running" { proxy.scrollTo("bottom", anchor: .bottom) }
       }
+      // A finished turn grows (usage line, failure card): keep its end in view.
+      .onChange(of: workspace.turns.last?.status) { _, _ in
+        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
+      }
     }
   }
 }
