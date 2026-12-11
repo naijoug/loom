@@ -39,7 +39,9 @@ final class PipeInbox {
         stdout.cancel()
       }
     } else if isError {
-      diagnostic = safeDiagnostic(String(decoding: bytes.prefix(n), as: UTF8.self))
+      // A later generic chunk must not hide a precise cause found earlier.
+      let found = safeDiagnostic(String(decoding: bytes.prefix(n), as: UTF8.self))
+      if found != Diagnostic.generic || diagnostic.isEmpty { diagnostic = found }
     } else {
       buffer.append(contentsOf: bytes.prefix(n))
       if buffer.count >= highWater && !paused {

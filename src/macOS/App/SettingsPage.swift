@@ -206,6 +206,13 @@ private struct LocalAgentRow: View {
     .padding(.vertical, 14)
     .animation(.snappy(duration: 0.2), value: confirmProbe)
     .animation(.snappy(duration: 0.2), value: editingModel)
+    .task {
+      // Sent here by a failure card: check this agent at once.
+      if workspace.checkAgent == settings.agent {
+        workspace.checkAgent = nil
+        checkConnection()
+      }
+    }
   }
 
   private var summary: String {

@@ -1,0 +1,46 @@
+{
+ "cli": "codex-cli 0.175.0",
+ "recorded": "2026-12-10",
+ "method": "thread/tokenUsage/updated",
+ "note": "Two turns in one app-server process and one thread, one model request each. Prompts and answers removed. total runs over the thread; last is the latest request.",
+ "turns": [
+  {
+   "total": {
+    "totalTokens": 28982,
+    "inputTokens": 28977,
+    "cachedInputTokens": 3840,
+    "cacheWriteInputTokens": 0,
+    "outputTokens": 5,
+    "reasoningOutputTokens": 0
+   },
+   "last": {
+    "totalTokens": 28982,
+    "inputTokens": 28977,
+    "cachedInputTokens": 3840,
+    "cacheWriteInputTokens": 0,
+    "outputTokens": 5,
+    "reasoningOutputTokens": 0
+   },
+   "modelContextWindow": 950000
+  },
+  {
+   "total": {
+    "totalTokens": 58046,
+    "inputTokens": 58036,
+    "cachedInputTokens": 32768,
+    "cacheWriteInputTokens": 0,
+    "outputTokens": 10,
+    "reasoningOutputTokens": 0
+   },
+   "last": {
+    "totalTokens": 29064,
+    "inputTokens": 29059,
+    "cachedInputTokens": 28928,
+    "cacheWriteInputTokens": 0,
+    "outputTokens": 5,
+    "reasoningOutputTokens": 0
+   },
+   "modelContextWindow": 950000
+  }
+ ]
+}

@@ -19,7 +19,7 @@
 
 ## SQLite 表
 
-定义在 [Store.swift](../../src/Core/LoomCore/Store.swift)、[RunJournal.swift](../../src/Core/LoomCore/RunJournal.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/NativeTerminals.swift)。
+定义在 [Store.swift](../../src/Core/LoomCore/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/RunJournal.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/NativeTerminals.swift)。
 
 | 表 | 内容 |
 | --- | --- |
@@ -32,6 +32,7 @@
 | `approvals` | 审批请求、投递阶段与决定 |
 | `research_requests` | Research 创建请求与会话的对应关系 |
 | `reads` | 每个会话已读到的回合；升级时把已有的已结束回合记为已读 |
+| `turn_metrics` | 每回合的开始/结束时间（Unix 秒）、输入/缓存读/缓存写/输出/推理 token、上下文占用与窗口、费用（百万分之一美元）、失败类别 `errorKind`；旧回合没有这一行（[Metrics.swift](../../src/Core/LoomCore/Metrics.swift)） |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |
 | `terminal_launches` `terminal_hooks` | 终端受理回执与 Claude 状态钩子开关 |

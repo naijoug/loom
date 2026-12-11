@@ -99,6 +99,7 @@ extension Store {
         try rows(
           "INSERT INTO turns(id,conversation,request,question,status) VALUES(?,?,?,?,'running')",
           [run, id, request, question])
+        try startMetrics(run)
         try onStarted?(run)
         try rows(
           "INSERT INTO events VALUES(?,?,?)",
@@ -168,6 +169,8 @@ extension Store {
             try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "runtime", status])
             emit(RunEvent("runtime", run, status))
           case .model: break
+          case .usage(let usage):
+            try self.recordUsage(run, usage)
           case .replay(let reason):
             detail = reason
             try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "contextRebuilt", reason])
@@ -225,6 +228,7 @@ extension Store {
         try saveReferences(references, for: run)
         try rows("INSERT INTO events VALUES(?,?,?)", [run, "finished", state])
         try rows("UPDATE turns SET status=?,detail=? WHERE id=?", [state, detail, run])
+        try finishMetrics(run, errorKind: state == "failed" ? ErrorKind.of(detail) : nil)
         try rows(
           "UPDATE conversations SET native=? WHERE id=?",
           [state == "completed" ? nextNative.map { mode + $0 } : nil, id])

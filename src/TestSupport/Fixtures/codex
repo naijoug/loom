@@ -19,6 +19,13 @@ def notify(method, **params):
 def delta(text):
     notify("item/agentMessage/delta",itemId="item",delta=text)
 
+# Same shape as codex-cli 0.175.0 (see recordings/): `total` runs over the thread.
+total = dict(totalTokens=0,inputTokens=0,cachedInputTokens=0,cacheWriteInputTokens=0,outputTokens=0,reasoningOutputTokens=0)
+def usage(input_tokens, cached, output):
+    last = dict(totalTokens=input_tokens+output,inputTokens=input_tokens,cachedInputTokens=cached,cacheWriteInputTokens=0,outputTokens=output,reasoningOutputTokens=0)
+    for key in total: total[key] += last[key]
+    notify("thread/tokenUsage/updated",tokenUsage={"total":dict(total),"last":last,"modelContextWindow":950000})
+
 for line in sys.stdin:
     msg = json.loads(line)
     if "result" in msg and msg.get("id") == "ask":
@@ -49,7 +56,12 @@ for line in sys.stdin:
                 "threadId":thread,"turnId":turn,"itemId":"cmd","command":"/bin/pwd","cwd":os.getcwd()}})
             continue
         delta("first")
-        if mode != "tail":
+        # Two model requests in one turn.
+        usage(1000,600,30)
+        usage(1200,1000,20)
+        if mode == "unauthorized":
+            notify("turn/completed",turn={"id":turn,"status":"failed","error":{"message":"unexpected status 401 Unauthorized"}})
+        elif mode != "tail":
             notify("turn/completed",turn={"id":turn,"status":"failed" if mode=="failed" else "completed"})
         continue
     elif method == "turn/interrupt":

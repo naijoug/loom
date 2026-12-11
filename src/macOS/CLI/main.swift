@@ -464,8 +464,11 @@ func main() async throws -> Int32 {
       writeLine(
         machine
           ? try json(history)
-          : history.map { "\($0.question)\n\($0.answer)\n[\($0.status)] \($0.detail)" }.joined(
-            separator: "\n\n"))
+          : history.map { t in
+            let kind = t.errorKind.map { " (\($0.rawValue))" } ?? ""
+            let usage = t.metrics.map(\.summary).flatMap { $0.isEmpty ? nil : "\n" + $0 } ?? ""
+            return "\(t.question)\n\(t.answer)\n[\(t.status)]\(kind) \(t.detail)\(usage)"
+          }.joined(separator: "\n\n"))
       return 0
     }
     if kind == .research && w[1] == "retry" {

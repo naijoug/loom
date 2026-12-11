@@ -40,6 +40,7 @@ struct ConversationHeader: View {
           MetaChip(text: workspace.projectName ?? "无项目", symbol: "folder")
           if let model = item.model { MetaChip(text: model, symbol: "cpu") }
           if item.kind == .research { MetaChip(text: "只读", symbol: "lock") }
+          UsageSummary(turns: workspace.turns)
         }
       } else {
         Text(
@@ -170,7 +171,7 @@ private struct ChatTurn: View {
         }
         if showTools { ToolList(tools: turn.tools) }
         if turn.answer.isEmpty && turn.status == "running" {
-          Thinking(agent: agent, activity: turn.tools.last)
+          Thinking(agent: agent, activity: turn.tools.last, since: turn.metrics?.started)
         }
         if !turn.answer.isEmpty { AnswerText(text: turn.answer) }
         TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
@@ -184,7 +185,10 @@ private struct ChatTurn: View {
 struct Thinking: View {
   let agent: Agent
   var activity: String? = nil
-  @State private var started = Date()
+  /// When the daemon started the turn, so the timer survives reopening the conversation.
+  var since: Double? = nil
+  @State private var appeared = Date()
+  private var started: Date { since.map { Date(timeIntervalSince1970: $0) } ?? appeared }
 
   var body: some View {
     HStack(spacing: 10) {
@@ -269,12 +273,16 @@ struct TurnFooter: View {
   let isLast: Bool
   @State private var copied = false
   var body: some View {
-    let showStatus = turn.status != "completed"
-    let retry =
-      workspace.kind == .research && isLast && turn.status != "running" && turn.status != "completed"
+    let failure = turn.status == "failed" ? turn.errorKind : nil
+    let showStatus = turn.status != "completed" && failure == nil
+    let ended = isLast && turn.status != "running" && turn.status != "completed"
+    let retry = workspace.kind == .research && ended && failure == nil
+    if let failure {
+      FailureCard(workspace: workspace, turn: turn, kind: failure, canRetry: ended)
+    }
     HStack(spacing: 8) {
       if showStatus { TurnStatusBadge(status: turn.status) }
-      if !turn.detail.isEmpty {
+      if failure == nil, !turn.detail.isEmpty {
         Text(turn.detail).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(2)
           .textSelection(.enabled)
       }
@@ -284,6 +292,15 @@ struct TurnFooter: View {
         } label: {
           Label("重试", systemImage: "arrow.clockwise")
         }.buttonStyle(.loom(small: true))
+      }
+      if turn.status != "running", let line = turn.metrics?.summary, !line.isEmpty {
+        Text(line)
+          .font(Typo.caption)
+          .foregroundStyle(Palette.text3)
+          .monospacedDigit()
+          .lineLimit(1)
+          .help(turn.metrics?.usage.context.map { "上下文 " + TurnUsage.count($0) } ?? "")
+          .accessibilityIdentifier("turn-usage")
       }
       Spacer(minLength: 0)
       if !turn.answer.isEmpty {

@@ -5,8 +5,8 @@
 ## 2026-12-10
 
 - [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 计划：路线图 3.1–3.3。私有 git 快照库记录每回合前后状态，显示改动、按文件安全撤销、diff 行评论放进输入框。
-- [09:23-usage-and-errors.md](2026-12-10/09:23-usage-and-errors.md) — 计划：路线图 1.4–1.5。`turn_metrics` 表记录耗时、token 与费用，错误归为固定类别并给出处理按钮。
-- [09:23-attention-notifications.md](2026-12-10/09:23-attention-notifications.md) — 已实施（未提交）：路线图 1.1–1.3。`loomd` 计算每个对话的「需要我」状态，App 据此发系统通知、显示 Dock 角标、排序侧栏，可选菜单栏。
+- [09:23-usage-and-errors.md](2026-12-10/09:23-usage-and-errors.md) — 已实施：路线图 1.4–1.5。`turn_metrics` 表记录耗时、token 与费用，错误归为固定类别并给出处理按钮。
+- [09:23-attention-notifications.md](2026-12-10/09:23-attention-notifications.md) — 已实施（00fb067）：路线图 1.1–1.3。`loomd` 计算每个对话的「需要我」状态，App 据此发系统通知、显示 Dock 角标、排序侧栏，可选菜单栏。
 - [08:56-project-restructure.md](2026-12-10/08:56-project-restructure.md) — 已在工作树完成：清理根目录遗留，代码移入 `src/Core`、`src/macOS`、`src/TestSupport`，文档收拢到 `docs/` 并新增架构文档与 iOS 规划。
 - [08:50-ade-roadmap.md](2026-12-10/08:50-ade-roadmap.md) — 草案（已按目录重整修订）：从 ADE 调研中选取可用 Swift / SwiftUI 原生实现的功能，分八个阶段：注意力与用量、抽出 `LoomProtocol`、每回合改动与回退、worktree、回合控制、审批规则与会话资料、iOS 客户端、daemon 升级不中断。
 - [06:56-permission-modes-terminal-polish.md](2026-12-10/06:56-permission-modes-terminal-polish.md) — 已提交 `c2536df`：Chat 权限改为问我 / 自动审核 / 全部授权三档，重做新建终端页与运行动画。

@@ -36,6 +36,16 @@ with tempfile.TemporaryDirectory() as tmp:
     run("chat","send",chat,"--question","one","--request-id","r1")
     assert len(json.loads(run("chat","show",chat,"--json"))) == 1
     assert run("chat","send",chat,"--question","two") == "Native resume."
+    # Claude reports per-turn usage and a running cost; Loom stores each turn's share.
+    for t in json.loads(run("chat","show",chat,"--json")):
+        m = t["metrics"]
+        assert m["finished"] >= m["started"] > 0, m
+        assert m["usage"] == {"input":1012,"cached":900,"cacheWrite":100,"output":40,"context":1012,"contextWindow":200000,"costMicros":12500}, m
+    assert "输入 1.0k（缓存 900） · 输出 40 · $0.01" in run("chat","show",chat)
+    login = run("chat","new","--project",project,"--agent","claude")
+    run("chat","send",login,"--question","LOGIN",status=1)
+    failed = json.loads(run("chat","show",login,"--json"))[-1]
+    assert failed["errorKind"] == "notLoggedIn" and failed["detail"] == "Agent is not logged in", failed
     for sig, expected in [(signal.SIGINT,"cancelled"),(signal.SIGKILL,"interrupted")]:
         child_file.unlink(missing_ok=True)
         p = subprocess.Popen([cli,"chat","send",chat,"--question","WAIT"],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -104,6 +114,12 @@ with tempfile.TemporaryDirectory() as tmp:
         calls = [json.loads(line) for line in trace.read_text().splitlines()]
         starts = [c for c in calls if c["method"] == "turn/start"]
         assert sum(c["method"]=="thread/resume" for c in calls)==1
+        # Two requests in the turn; a resumed thread has no baseline, so the requests are summed.
+        usage = json.loads(run("chat","show",cid,"--json"))[0]["metrics"]["usage"]
+        assert usage == {"input":2200,"cached":1600,"cacheWrite":0,"output":50,"reasoning":0,"context":1200,"contextWindow":950000}, usage
+        if mode == "failed":
+            last = json.loads(run("chat","show",cid,"--json"))[-1]
+            assert last["errorKind"] == "agent" and last["metrics"]["usage"]["input"] == 2200, last
         if mode == "missing":
             assert "contextRebuilt" in events and len(starts)==1
             assert "original question" in starts[0]["params"]["input"][0]["text"]
@@ -112,6 +128,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert all(c["method"]!="thread/start" for c in calls)
             assert len(starts)==(1 if mode=="failed" else 0)
 
+    restart_runtime()
+    env["LOOM_TEST_CODEX_CASE"] = "unauthorized"
+    cid = run("chat","new","--project",project,"--agent","codex")
+    run("chat","send",cid,"--question","q",status=1)
+    assert json.loads(run("chat","show",cid,"--json"))[-1]["errorKind"] == "auth"
     restart_runtime()
     env["LOOM_TEST_CODEX_CASE"] = "tail"
     for agent in ("codex","claude"):

@@ -156,12 +156,7 @@ final class Transport {
         throw LoomError("Agent output exceeded limit")
       }
     } catch Stop.disconnected {
-      if !command
-        && [
-          "Agent authentication or access failed", "Agent quota or rate limit reached",
-          "Agent connection unavailable",
-        ].contains(lastDiagnostic)
-      {
+      if !command && Diagnostic.specific.contains(lastDiagnostic) {
         throw LoomError(lastDiagnostic)
       }
       throw Stop.disconnected
@@ -181,19 +176,30 @@ final class Transport {
 // Store a category instead of third-party stderr, which can include credentials and prompt text.
 func safeDiagnostic(_ raw: String) -> String {
   let s = raw.lowercased()
-  if s.contains("not logged in") { return "Agent is not logged in" }
+  if s.contains("not logged in") { return Diagnostic.notLoggedIn }
+  if ["command not found", "enoent"].contains(where: s.contains) { return Diagnostic.missingCLI }
+  if ["unknown option", "unexpected argument", "unrecognized option", "unsupported protocol"]
+    .contains(where: s.contains)
+  {
+    return Diagnostic.outdatedCLI
+  }
   if ["401", "403", "authentication", "unauthorized", "log in", "login", "api key"].contains(
     where: s.contains)
   {
-    return "Agent authentication or access failed"
+    return Diagnostic.auth
   }
   if ["429", "rate limit", "quota", "credit"].contains(where: s.contains) {
-    return "Agent quota or rate limit reached"
+    return Diagnostic.quota
+  }
+  if ["model not found", "invalid model", "model is not supported", "unknown model"].contains(
+    where: s.contains)
+  {
+    return Diagnostic.model
   }
   if ["connection", "network", "timeout", "502", "503"].contains(where: s.contains) {
-    return "Agent connection unavailable"
+    return Diagnostic.network
   }
-  return "Agent reported an error"
+  return Diagnostic.generic
 }
 
 // Claude's restricted mode skips user settings. Carry just the user's model provider into
