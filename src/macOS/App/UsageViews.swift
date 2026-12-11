@@ -81,6 +81,7 @@ struct FailureCard: View {
       RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(
         Palette.danger.opacity(0.18), lineWidth: 1)
     )
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("failure-card")
   }
 
@@ -140,6 +141,7 @@ struct UsageSummary: View {
         }
         if seconds > 0 { MetaChip(text: TurnMetrics.duration(seconds), symbol: "clock") }
       }
+      .accessibilityElement(children: .contain)
       .accessibilityIdentifier("usage-summary")
     }
   }

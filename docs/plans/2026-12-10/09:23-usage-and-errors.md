@@ -166,6 +166,8 @@ public enum ErrorKind: String, Codable {
   - 其他 → 重试（Chat 的最后一回合也可重试）。
   - 运行中的计时改为基于 `metrics.started`，重新打开对话后不归零。
 - **测试**：`MetricsTests`（录制差值、Claude 口径、合计、16 条诊断样例、stderr 只升级）、`TurnMetricsStoreTests`（读写、旧回合为空、旧格式解码、升级建表）。fixture：Codex 每回合发两次 `thread/tokenUsage/updated`，新增 `unauthorized` 场景；Claude 的 `result` 带 `usage`、累计 `total_cost_usd`、`modelUsage`，新增 `LOGIN`、`UNAUTHORIZED` 提示。`scripts/smoke.py` 断言两种 Agent 的 `metrics`、文本用量行和 `notLoggedIn`/`auth`/`agent` 类别。
+  - `LoomUITests/UsageTests`（本机在用户批准 UI 自动化后通过）：两回合后出现两行用量与头部汇总；`UNAUTHORIZED` 显示「认证或访问失败」，「检查设置」进入设置页；`LOGIN` 显示「Agent 未登录」，卡片滚入可视区域，「去登录」打开终端页并出现「· 登录」会话。
+  - 这个测试发现了一个问题：回合失败后卡片变高，但对话只在新回合和流式文字时滚动，卡片停在输入框下方。`ScrollToBottom` 现在也跟随最后一回合的状态变化。
 - **与计划的差异**：
   - 没有给 `LoomError` 加 `kind`，而是在写终态时由 `ErrorKind.of(detail)` 从固定说明归类：`detail` 本来就是这些固定说明，少改 8 处调用。
   - 多了 `context` 列（上下文占用），用量嵌套在 `metrics.usage` 里。
@@ -173,6 +175,6 @@ public enum ErrorKind: String, Codable {
   - 「去登录」直接启动登录终端，而不是只填入命令等用户回车：终端页的登录按钮本来就是这样，保持一致。
   - fixture 的 `fixture failure` 保持不变（它测重试路径），未登录改用新的 `LOGIN` 提示。
 - **未完成**：
-  - App 截图没有拍。新增的 `LoomUITests/UsageTests` 在本机启动失败（「Timed out while enabling automation mode」，需要在本机批准一次 UI 自动化）；计算机控制只能定位到已安装的 `/Applications/Loom.app`，不能点预览版，全屏控制的请求没有获批。App 只验证了编译。
+  - App 截图没有拍。测试运行器截图失败（「Image creation failed」，缺少屏幕录制权限）；Xcode 的自动录屏拍到的是桌面上的其他窗口，没有测试窗口，已删除。计算机控制只能定位到已安装的 `/Applications/Loom.app`，不能点预览版。界面改由下面的 UI 测试按辅助功能树验证。
   - OpenCode 与 ACP 只记耗时，没有接用量。
   - 真实 Claude 回合受上述账号限制，未验证。

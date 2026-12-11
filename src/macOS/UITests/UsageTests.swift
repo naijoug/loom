@@ -2,7 +2,7 @@ import LoomCore
 import XCTest
 
 /// Per-turn usage, conversation totals and the failure card's fix buttons, with the
-/// Claude fixture. Screenshots are attached to the test result.
+/// Claude fixture.
 final class UsageTests: XCTestCase {
   func testUsageLineAndFailureFixes() throws {
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -21,12 +21,6 @@ final class UsageTests: XCTestCase {
     ]
     app.launch()
     defer { app.terminate() }
-    func shot(_ name: String) {
-      let a = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-      a.name = name
-      a.lifetime = .keepAlways
-      add(a)
-    }
     func send(_ text: String) {
       let editor = app.textViews.firstMatch
       editor.click()
@@ -44,28 +38,37 @@ final class UsageTests: XCTestCase {
     let deadline = Date().addingTimeInterval(12)
     while usage.count < 2 && Date() < deadline { usleep(200_000) }
     XCTAssertEqual(usage.count, 2)
-    XCTAssertTrue(usage.element(boundBy: 1).label.contains("输入 1.0k（缓存 900）"))
+    let line = usage.element(boundBy: 1)
+    XCTAssertTrue(((line.value as? String) ?? line.label).contains("输入 1.0k（缓存 900）"))
     XCTAssertTrue(app.descendants(matching: .any)["usage-summary"].exists)
-    shot("chat-usage")
 
     send("UNAUTHORIZED")
     let check = app.buttons["检查设置"]
     XCTAssertTrue(check.waitForExistence(timeout: 12))
     XCTAssertTrue(app.staticTexts["认证或访问失败"].exists)
-    shot("failure-auth")
     check.click()
     XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
-    shot("settings-check")
 
     app.buttons["conversation-" + c.id].click()
     send("LOGIN")
     let login = app.buttons["去登录"]
     XCTAssertTrue(login.waitForExistence(timeout: 12))
+    // The card must be scrolled into view, not left under the composer.
+    let visible = Date().addingTimeInterval(3)
+    while !login.isHittable && Date() < visible { usleep(100_000) }
+    XCTAssertTrue(login.isHittable)
     XCTAssertTrue(app.staticTexts["Agent 未登录"].exists)
-    shot("failure-login")
     login.click()
-    XCTAssertTrue(app.buttons["terminal-login"].waitForExistence(timeout: 5))
-    sleep(2)
-    shot("terminal-login")
+    // The login terminal starts at once, so its tab shows instead of the launcher.
+    let tab = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "· 登录", "· 登录")
+    ).firstMatch
+    if !tab.waitForExistence(timeout: 8) {
+      let tree = XCTAttachment(string: app.windows.firstMatch.debugDescription)
+      tree.name = "terminal-page-tree"
+      tree.lifetime = .keepAlways
+      add(tree)
+      XCTFail("Login terminal tab did not appear")
+    }
   }
 }
