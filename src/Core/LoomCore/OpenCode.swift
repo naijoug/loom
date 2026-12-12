@@ -102,11 +102,7 @@ extension AgentCall {
           hasText = true
         }
       case "tool_use":
-        let label = [
-          part["tool"] as? String ?? "tool",
-          (part["callID"] ?? part["callId"] ?? part["id"]) as? String,
-        ].compactMap { $0 }.joined(separator: " · ")
-        try publish(.tool("toolFinished", label))
+        try publish(.tool("toolFinished", .openCode(part)))
       case "step_start": finished = false
       case "step_finish": finished = true
       case "error":

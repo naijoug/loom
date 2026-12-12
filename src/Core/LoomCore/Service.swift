@@ -43,8 +43,13 @@ extension Store {
       throw LoomError("通用 ACP 启动器使用自己的工具权限。请在 Chat 中明确允许本回合编辑。")
     }
     func existing() throws -> Turn? {
-      guard let found = try self.history(id).first(where: { $0.request == request }) else {
+      guard var found = try self.turnSlice(id, offset: 0, limit: 1, request: request).first else {
         return nil
+      }
+      if found.status == "running", try recoverIfAbandoned(c),
+        let recovered = try turnSlice(id, offset: 0, limit: 1, run: found.id).first
+      {
+        found = recovered
       }
       guard found.question == question else {
         throw LoomError("Request ID already used for another question")
@@ -62,10 +67,10 @@ extension Store {
       try recover(id)
       if let found = try existing() { return found }
       let original = try conversation(id)
-      let prior = try history(id)
+      let last = try turnSlice(id, offset: 0, limit: 1, newest: true).first
       let chatRetry = original.kind == .chat && retryOf != nil
       if let retryOf {
-        guard let last = prior.last, last.id == retryOf, last.question == question,
+        guard let last, last.id == retryOf, last.question == question,
           chatRetry
             ? ["failed", "cancelled", "interrupted", "timedOut"].contains(last.status)
             : !["completed", "running"].contains(last.status)
@@ -96,11 +101,13 @@ extension Store {
         return nil
       }
       // A model change invalidates legacy native handles too, even without a live process.
-      let candidate = !modelChanged && prior.last?.status == "completed" ? native : nil
+      let candidate = !modelChanged && last?.status == "completed" ? native : nil
       let session = runtime.startOrResume(
-        id, configuration: configuration.live, previousRun: prior.last?.id, native: candidate)
+        id, configuration: configuration.live, previousRun: last?.id, native: candidate)
       defer { runtime.end(id) }
       let resume = session.configurationChanged ? nil : candidate
+      let prior = Array(try turnSlice(id, offset: 0, limit: 8, newest: true,
+        completedOnly: chatRetry || modelChanged, contextOnly: true).reversed())
       func preparedPrompt(replay: Bool) -> String {
         let prompt = replay
           ? Self.replayPrompt(question, prior: prior, chatRetry: chatRetry || modelChanged) : question
@@ -133,10 +140,12 @@ extension Store {
           "UPDATE conversations SET title=? WHERE id=? AND title=''",
           [String(question.prefix(68)), id])
       }
-      emit(RunEvent("started", run, resume != nil ? "native" : (prior.isEmpty ? "new" : "replay")))
+      emit(RunEvent("started", run, resume != nil ? "native" : (last == nil ? "new" : "replay")))
       var pending = ""
       var byteCount = 0
       var toolCount = 0
+      var recorder = ToolRecorder()
+      var planBytes = 0
       var hasContent = false
       var state = "completed"
       var detail = ""
@@ -196,6 +205,8 @@ extension Store {
           case .usage(let usage):
             try self.recordUsage(run, usage)
           case .replay(let reason):
+            try flush()
+            recorder.newAttempt()
             detail = reason
             try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "contextRebuilt", reason])
             emit(RunEvent("contextRebuilt", run, reason))
@@ -205,13 +216,19 @@ extension Store {
             pending += text
             hasContent = hasContent || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if pending.utf8.count >= 2048 { try flush() }
-          case .tool(let event, let label):
+          case .plan(let text):
+            guard ToolRecorder.safe(text), planBytes + text.utf8.count <= 16384 else { break }
+            try flush()
+            planBytes += text.utf8.count
+            try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "plan", text])
+            emit(RunEvent("plan", run, text))
+          case .tool(let event, let update):
             try flush()
             toolCount += 1
             guard toolCount <= 4096 else { throw LoomError("Tool event budget exceeded") }
-            let value = String(label.prefix(256))
-            try self.rows("INSERT INTO events VALUES(?,?,?)", [run, event, value])
-            emit(RunEvent(event, run, value))
+            let recorded = recorder.record(update, root: cwd)
+            try self.recordTool(run, type: event, label: recorded.label, tool: recorded.event)
+            emit(RunEvent(event, run, recorded.label))
           }
         }
         nextNative = try session.send(call)
@@ -265,7 +282,7 @@ extension Store {
         runtime.park(session, id: id, configuration: configuration.live, run: run)
       }
       emit(RunEvent("finished", run, state))
-      guard let result = try history(id).last else { throw LoomError("Run missing from history") }
+      guard let result = try turnSlice(id, offset: 0, limit: 1, run: run).first else { throw LoomError("Run missing from history") }
       return result
     }
   }

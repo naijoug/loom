@@ -214,6 +214,36 @@ with tempfile.TemporaryDirectory(prefix="loom-p2-") as tmp:
     check_model("default fresh replay", True, expectedModel="sonnet", nextModel="")
     print("Passed live model change, bounded replay, native resume and default restoration")
 
+    start_timeline = dict(conversation=retry_chat, question="TIMELINE", request=str(uuid.uuid4()))
+    run = retry_profile.mutation("run.start", start_timeline)["result"]
+    retry_profile.cli("run", "watch", run)
+    def snapshot():
+        return retry_profile.mutation("turn.snapshot", {"id": run})["result"]["snapshot"]
+    saved = snapshot()
+    assert saved["turn"]["answer"] == "准备检查项目。\n同时读取源文件。\n检查结束。", saved
+    assert len(saved["turn"]["tools"]) == 5
+    markers = saved["markers"]
+    assert [x["tool"]["state"] for x in markers] == ["succeeded", "failed"], markers
+    assert markers[0]["tool"]["target"] == "swift test" and markers[0]["tool"]["output"] == "Tests passed"
+    assert markers[1]["tool"]["target"] == "Sources/Example.swift"
+    assert markers[0]["offset"] == len("准备检查项目。\n".encode())
+    assert markers[1]["offset"] == len("准备检查项目。\n同时读取源文件。\n".encode())
+    args = dict(id=run, afterSeq="0")
+    plain = retry_profile.mutation("run.subscribe", args)["result"]["events"]
+    rich = retry_profile.mutation("run.subscribe", dict(args, details="1"))["result"]["events"]
+    assert not any("tool" in e for e in plain)
+    assert sum("tool" in e for e in rich) == 5 and rich[-1]["seq"] == saved["highSeq"]
+    assert "private fixture output" not in json.dumps(rich)
+    recent = retry_profile.mutation("turn.recent", dict(id=retry_chat,limit="2"))["result"]
+    assert len(recent["snapshots"]) == 2 and recent["snapshots"][-1] == saved
+    previous = retry_profile.mutation("turn.recent",dict(id=retry_chat,before=recent["older"]))["result"]
+    exported = json.loads(retry_profile.cli("chat","show",retry_chat,"--json"))
+    assert [s["turn"] for s in previous["snapshots"] + recent["snapshots"]] == exported
+    retry_profile.stop_daemon()
+    retry_profile.socket = retry_profile.info()["socket"]
+    assert snapshot() == saved
+    print("Passed ordered timeline, reverse completion, restart, paged history and legacy projection")
+
     if "--ui" in sys.argv[2:]:
         # Drive the actual SwiftUI app under XCTest; this process is the separate CLI client.
         env = dict(os.environ, TEST_RUNNER_LOOM_P2_UI_PROFILE=str(profile.base),

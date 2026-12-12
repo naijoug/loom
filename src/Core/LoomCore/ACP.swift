@@ -388,6 +388,10 @@ extension AgentCall {
       {
         try publish(.text(text))
       }
+    case "plan":
+      if let entries = update["entries"] as? [JSON] {
+        try publish(.plan(entries.prefix(24).compactMap { $0["content"] as? String }.joined(separator: "\n")))
+      }
     case "tool_call", "tool_call_update":
       guard let key = update["toolCallId"] as? String, !key.isEmpty, key.utf8.count <= 1024 else {
         throw LoomError("Invalid ACP tool call ID")
@@ -395,9 +399,18 @@ extension AgentCall {
       let isNew = tools[key] == nil
       let record = (tools[key] ?? [:]).merging(update) { _, new in new }
       let name = acpLabel(record["title"] as? String ?? record["kind"] as? String ?? "tool")
-      if isNew { try publish(.tool("toolStarted", name + " · " + acpLabel(key))) }
-      if ["completed", "failed"].contains(update["status"] as? String ?? "") {
-        try publish(.tool("toolFinished", name + " · " + acpLabel(key)))
+      let tool = ToolUpdate.acp(record, key: key, name: name)
+      if isNew {
+        var start = tool
+        start.state = .running
+        start.output = nil
+        start.exitCode = nil
+        try publish(.tool("toolStarted", start))
+      } else if tool.state == .running {
+        try publish(.tool("toolUpdated", tool))
+      }
+      if tool.state != .running {
+        try publish(.tool("toolFinished", tool))
         tools.removeValue(forKey: key)
       } else {
         // Retain only fields needed for reviewing a subsequent permission request.
