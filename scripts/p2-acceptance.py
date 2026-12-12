@@ -172,6 +172,28 @@ with tempfile.TemporaryDirectory(prefix="loom-p2-") as tmp:
         assert sql.execute("SELECT COUNT(*) FROM journal WHERE run=? AND type='approval' AND value LIKE '%delivered · allow'",(run,)).fetchone()[0] == 1
     print("Passed cold start, UID-local socket, protocol mismatch, profile isolation, lost reply, write rollback, replay and post-delivery crash")
 
+    # Exercise Chat's one-shot retry through the real daemon and offline Claude peer.
+    retry_profile = Profile(root / "retry")
+    retry_profile.env["LOOM_TEST_CHILD"] = str(root / "retry-child")
+    retry_profile.socket = retry_profile.info()["socket"]
+    retry_project = retry_profile.cli("project", "add", project)
+    retry_chat = retry_profile.cli("chat", "new", "--project", retry_project, "--agent", "claude")
+    retry_profile.cli("chat", "send", retry_chat, "--question", "RETRY", status=1)
+    original = json.loads(retry_profile.cli("chat", "show", retry_chat, "--json"))[-1]
+    assert original["status"] == "failed"
+    retry = dict(conversation=retry_chat, question="RETRY", retry=original["id"], access="ask",
+                 interactive="1", request=str(uuid.uuid4()))
+    assert "error" in retry_profile.mutation("run.start", dict(retry, question="changed"))
+    retry_profile.mutation("run.start", retry, drop_reply=True)
+    retried = retry_profile.mutation("run.start", retry)["result"]
+    retry_profile.cli("run", "watch", retried)
+    assert retry_profile.mutation("run.start", retry)["result"] == retried
+    assert "error" in retry_profile.mutation("run.start", dict(retry, request=str(uuid.uuid4())))
+    history = json.loads(retry_profile.cli("chat", "show", retry_chat, "--json"))
+    assert [t["status"] for t in history] == ["failed", "completed"], history
+    assert history[0] == original and history[1]["id"] == retried
+    print("Passed Chat retry after lost reply, request deduplication and stale retry rejection")
+
     if "--ui" in sys.argv[2:]:
         # Drive the actual SwiftUI app under XCTest; this process is the separate CLI client.
         env = dict(os.environ, TEST_RUNNER_LOOM_P2_UI_PROFILE=str(profile.base),

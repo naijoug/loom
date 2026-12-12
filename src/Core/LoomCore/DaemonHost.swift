@@ -299,7 +299,7 @@ private final class DaemonHost {
           socket.limit = min(offered, wireLimit)
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
-            "capabilities": "subscribe,approve,stop,terminal,acp,attention",
+            "capabilities": "subscribe,approve,stop,terminal,acp,attention,chatRetry",
           ]
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }
