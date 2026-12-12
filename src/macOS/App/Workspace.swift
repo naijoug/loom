@@ -26,7 +26,16 @@ struct SourcePreview {
   @Published var checkAgent: Agent?
   @Published var projects = [Project]()
   @Published var items = [Conversation]()
-  @Published var turns = [Turn]()
+  @Published private(set) var timelines = [TurnSnapshot]()
+  var turns: [Turn] { timelines.map(\.turn) }
+  @Published private(set) var earlierMetrics: TurnMetrics?
+  @Published private(set) var olderBoundary: String?
+  @Published private(set) var loadingOlder = false
+  @Published private(set) var recoveringTimeline = false
+  private var timelineSupported = false
+  private var historyGeneration = 0
+  private var historyTask: Task<Void, Never>?
+  private var loadedConversation: String?
   @Published var kind = Kind.chat
   @Published var selected: String?
   @Published var project: String? {
@@ -177,6 +186,7 @@ struct SourcePreview {
   private var polling = false
   private var connected = false
   private var followingRun: String?
+  private var legacyCursor = 0
   private var followTask: Task<Void, Never>?
   private var timer: Timer?
   private var hydration: Task<Void, Never>?
@@ -278,12 +288,14 @@ struct SourcePreview {
         let attention = server.capabilities.contains("attention")
         let retry = server.capabilities.contains("chatRetry")
         let chatModel = server.capabilities.contains("chatModel")
+        let timeline = server.capabilities.contains("chatTimeline")
         let capabilitiesChanged = !connected || attention != attentionSupported
-          || retry != chatRetrySupported || chatModel != chatModelSupported
+          || retry != chatRetrySupported || chatModel != chatModelSupported || timeline != timelineSupported
         if capabilitiesChanged {
           attentionSupported = attention
           chatRetrySupported = retry
           chatModelSupported = chatModel
+          timelineSupported = timeline
           if !attention {
             statuses = [:]
             statusBaseline = false
@@ -297,8 +309,15 @@ struct SourcePreview {
           self.pending = pending
           AttentionCenter.shared.withdraw(keeping: pending)
         }
-        if server.revision != revision || capabilitiesChanged {
-          reload()
+        if !capabilitiesChanged, followingRun != nil, server.revision != revision {
+          // Text deltas advance the global revision as well. Only refresh the list
+          // when something besides the current stream actually changed.
+          let old = statuses
+          refreshStatuses()
+          if statuses != old { items = try db.conversations(kind) }
+          revision = server.revision
+        } else if server.revision != revision || capabilitiesChanged {
+          reload(force: capabilitiesChanged)
           refreshAgents()
         } else if changed || statusRetry {
           refreshStatuses()
@@ -311,52 +330,169 @@ struct SourcePreview {
       }
     }
   }
-  private func followSelection() {
-    let run = turns.last.flatMap { $0.status == "running" ? $0.id : nil }
-    guard followingRun != run else { return }
+  private func resetHistory() {
+    historyGeneration += 1
+    historyTask?.cancel()
+    historyTask = nil
     followTask?.cancel()
+    followTask = nil
+    followingRun = nil
+    loadedConversation = nil
+    olderBoundary = nil
+    earlierMetrics = nil
+    loadingOlder = false
+    recoveringTimeline = false
+    timelines = []
+  }
+
+  private func followSelection() {
+    followTask?.cancel()
+    followingRun = nil
+    guard let tail = timelines.last, tail.turn.status == "running", let db else { return }
+    let run = tail.turn.id
+    let generation = historyGeneration
+    let rich = timelineSupported
+    let conversation = selected
+    legacyCursor = 0
     followingRun = run
-    guard let run, let db else { return }
     followTask = Task.detached { [weak self] in
       do {
-        try db.follow(
-          run, tick: { try Task.checkCancellation() },
-          onPage: { [weak self] in
-            Task { @MainActor in
-              guard let self, self.followingRun == run else { return }
-              self.reload()
-            }
+        if rich {
+          try await db.followTimeline(tail) { [weak self] update in
+            await self?.receive(update, generation: generation)
           }
-        ) { _ in }
-        if !Task.isCancelled { await self?.reload() }
+        } else {
+          // An older daemon can only supply labels and plain history.
+          var cursor = 0
+          try db.follow(run, tick: { try Task.checkCancellation() }, onPage: { [weak self] in
+            guard !Task.isCancelled, let id = conversation,
+              let page = try? db.history(id), page.last?.id == run else { return }
+            let seq = cursor
+            Task { @MainActor in
+              guard let self, self.historyGeneration == generation, self.followingRun == run,
+                seq > self.legacyCursor else { return }
+              self.legacyCursor = seq
+              self.timelines = page.map(TurnSnapshot.init(legacy:))
+            }
+          }) { cursor = $0.seq }
+          if !Task.isCancelled { await self?.recoverHistory(generation, delay: false) }
+        }
       } catch {
-        if !Task.isCancelled { await self?.subscriptionFailed(run) }
+        if !Task.isCancelled { await self?.recoverHistory(generation, delay: true) }
       }
     }
   }
-  private func subscriptionFailed(_ run: String) {
-    if followingRun == run {
+
+  private func receive(_ update: TurnSnapshot, generation: Int) {
+    guard historyGeneration == generation, followingRun == update.turn.id,
+      timelines.last?.turn.id == update.turn.id else { return }
+    timelines[timelines.count - 1] = update
+    if update.turn.status != "running" {
       followingRun = nil
       revision = ""
     }
   }
-  func reload() {
+
+  private func recoverHistory(_ generation: Int, delay: Bool) async {
+    guard historyGeneration == generation else { return }
+    recoveringTimeline = delay
+    if delay { try? await Task.sleep(for: .milliseconds(750)) }
+    guard !Task.isCancelled, historyGeneration == generation else { return }
+    followingRun = nil
+    revision = ""
+    loadHistory()
+  }
+
+  func loadOlder() {
+    guard !loadingOlder, let before = olderBoundary, let id = selected, let db else { return }
+    let generation = historyGeneration
+    loadingOlder = true
+    Task {
+      defer { if generation == historyGeneration { loadingOlder = false } }
+      do {
+        let page = try await Task.detached { try db.recent(id, before: before) }.value
+        guard generation == historyGeneration, selected == id, olderBoundary == before else { return }
+        timelines.insert(contentsOf: page.snapshots, at: 0)
+        earlierMetrics = page.earlier
+        olderBoundary = page.older
+      } catch {
+        if generation == historyGeneration { self.error = error.localizedDescription }
+      }
+    }
+  }
+
+  private func loadHistory() {
+    guard let id = selected, let db else { return }
+    historyGeneration += 1
+    let generation = historyGeneration
+    historyTask?.cancel()
+    followTask?.cancel()
+    followingRun = nil
+    loadingOlder = false
+    let rich = timelineSupported
+    let paginate = kind == .chat
+    historyTask = Task {
+      do {
+        let (snapshots, older, earlier) = try await Task.detached {
+          () throws -> ([TurnSnapshot], String?, TurnMetrics?) in
+          guard rich else { return (try db.history(id).map(TurnSnapshot.init(legacy:)), nil, nil) }
+          var page = try db.recent(id)
+          var result = page.snapshots
+          // Research citation numbers depend on preceding reports.
+          while !paginate, let before = page.older {
+            page = try db.recent(id, before: before)
+            result.insert(contentsOf: page.snapshots, at: 0)
+          }
+          return (result, page.older, page.earlier)
+        }.value
+        guard !Task.isCancelled, selected == id, generation == historyGeneration else { return }
+        if loadedConversation == id, let first = snapshots.first,
+          let index = timelines.firstIndex(where: { $0.turn.id == first.turn.id }), index > 0 {
+          timelines.replaceSubrange(index..., with: snapshots)
+        } else {
+          timelines = snapshots
+          olderBoundary = older
+          earlierMetrics = earlier
+        }
+        loadedConversation = id
+        historyTask = nil
+        recoveringTimeline = false
+        followSelection()
+        // A CLI start during the initial fetch can race the polling revision.
+        if let status = statuses[id], status.lastTurn != snapshots.last?.turn.id {
+          revision = ""
+        }
+      } catch {
+        guard generation == historyGeneration else { return }
+        historyTask = nil
+        recoveringTimeline = true
+        revision = ""
+        self.error = error.localizedDescription
+      }
+    }
+  }
+
+  func reload(force: Bool = false) {
     guard let db else { return }
     do {
       revision = try db.revision()
       projects = try db.projects()
       if project == nil && kind == .chat { project = projects.first?.id }
       items = try db.conversations(kind)
-      turns = try selected.map(db.history) ?? []
-      followSelection()
       refreshStatuses()
+      guard let selected else { return }
+      let status = statuses[selected]
+      if force || !timelineSupported || recoveringTimeline || loadedConversation != selected
+        || status?.lastTurn != turns.last?.id || status?.lastStatus != turns.last?.status {
+        if historyTask == nil || force { loadHistory() }
+      }
     } catch { self.error = error.localizedDescription }
   }
   func select(_ id: String?) {
     page = .conversations
     if id != selected {
       source = nil
-      turns = []
+      resetHistory()
       newAccess = .ask
     }
     selected = id
@@ -442,6 +578,7 @@ struct SourcePreview {
       let submittedDraft = drafts[oldKey]
       let editAtSubmission = draftEdits[id, default: 0]
       if retry == nil { drafts[oldKey] = "" }
+      if creating { resetHistory() }
       selected = id
       if creating {
         if c.kind == .chat { access = mode }
@@ -468,7 +605,7 @@ struct SourcePreview {
           }
         }
         active.remove(id)
-        reload()
+        reload(force: selected == id)
       }
     } catch { self.error = error.localizedDescription }
   }

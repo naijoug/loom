@@ -5,8 +5,10 @@
 ## 状态与数据流
 
 - [Workspace.swift](../../src/macOS/App/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、终端、设置）、所选项目、Agent、模型与权限档位。
-- 每 0.5 秒查询 `revision` 和 `permit.list`，后者同时登记交互客户端。版本或能力变化时刷新会话与回合。活动订阅目前每页仍会触发历史重读。
-- 从 `revision` 同一次握手读取 `chatRetry`、`chatModel` 和 `attention`。临时状态读取失败保留旧状态并重试。旧后台缺少 `chatRetry` 时可取回原文编辑，隐藏 Chat 重试按钮。
+- 每 0.5 秒查询 `revision` 和 `permit.list`，后者同时登记交互客户端。普通流式更新只检查状态和审批变化。支持 `chatTimeline` 的后台通过 `turn.recent` 异步加载最近一页 Chat 和未加载部分的用量。Research 为保留引用编号继续读完所有报告页。
+- [Workspace.swift](../../src/macOS/App/Workspace.swift) 以选择代次和运行 ID 隔离异步结果。后台按 `highSeq` 串行合并事件，每批只替换当前尾轮，结束时取一次单轮快照。切换时取消跟随，断线后延迟重取。旧后台仍通过 `turn.list` 重读历史。
+- [TranscriptScroll.swift](../../src/macOS/App/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。尚未记录跨会话滚动偏移。
+- 从 `revision` 同一次握手读取 `chatRetry`、`chatModel`、`chatTimeline` 和 `attention`。临时状态读取失败保留旧状态并重试。旧后台缺少 `chatRetry` 时可取回原文编辑，隐藏 Chat 重试按钮。
 - 现有 Chat 的待选模型按会话 ID 暂存，可撤销。受理成功后只清除原会话的选择。输入框和模型错误卡片共用模型面板，运行中禁用。旧后台不显示入口，自定义 ACP 暂不提供会话换模。历史回合读取各自的 `TurnAttempt`，展示请求模型、不同的上报模型和换模后的上下文重建提示。
 - 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。
 - Chat 的 Ask、Auto 按资料目录与会话分别记忆。Full 仅保存在内存，同时把该会话的恢复值写成 Ask。切换新建页的项目或 Agent 时重置为 Ask。旧全局权限偏好不再读取。
@@ -23,7 +25,7 @@
 | [WorkspaceView.swift](../../src/macOS/App/WorkspaceView.swift) | 侧栏 `SidebarView`、页面切换、通用页头 |
 | [ConversationView.swift](../../src/macOS/App/ConversationView.swift) | Chat 页：会话头、消息流、输入框停靠区、空白页 |
 | [TranscriptScroll.swift](../../src/macOS/App/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
-| [ToolActivitySummary.swift](../../src/Core/LoomCore/ToolActivitySummary.swift) | 根据单轮内可辨认的调用 ID 合并短标签，信息不可靠时隐藏计数。原始 `Turn.tools` 与 CLI 输出保持不变 |
+| [ToolActivitySummary.swift](../../src/Core/LoomCore/ToolActivitySummary.swift) | 新回合按结构化调用计数，旧回合按可辨认的短标签合并。缺少可靠 ID 时隐藏计数。Chat 在正文之间展示工具卡片，Research 在活动区集中展示 |
 | [ResearchView.swift](../../src/macOS/App/ResearchView.swift) | Research 页：左侧报告，右侧校验后的源码面板 |
 | [Composer.swift](../../src/macOS/App/Composer.swift)、[ComposerPickers.swift](../../src/macOS/App/ComposerPickers.swift) | 输入框与项目、Agent、模型、权限弹出面板 |
 | [AnswerText.swift](../../src/macOS/App/AnswerText.swift) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |

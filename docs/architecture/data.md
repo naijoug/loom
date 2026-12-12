@@ -28,6 +28,7 @@
 | `turns` | 每回合的问题、回答、状态与说明；`(conversation, request)` 唯一，保证重试幂等 |
 | `turn_attempts` | 以回合 ID 为主键，记录重试来源、请求模型、可选的 Agent 上报模型和是否换模。旧回合无记录时不推断模型。新回合请求模型为空表示由 Agent 决定 |
 | `events` | 开始、工具、运行时、审批、上下文重建与结束等事件。模型信息单独存入 `turn_attempts` |
+| `turn_event_details` | 仅运行库。以 `(run,seq)` 关联日志，保存版本和工具展示字段。工具事件触发日志的同一事务写入，旧数据不回填。未知版本、仅有迁移快照或正文不匹配时使用原正文与短标签 |
 | `journal` | 供 `run.subscribe` 按游标读取的带序号日志。触发器写入一般事件和异常中断，`Service.flush` 在追加 `turns.answer` 的同一事务直接写入 `textDelta` |
 | `receipts` | 写请求的幂等回执（方法、请求编号、参数签名、结果） |
 | `approvals` | 审批请求、投递阶段与决定 |

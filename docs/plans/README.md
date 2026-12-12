@@ -4,11 +4,11 @@
 
 ## 2026-12-12
 
-- [00:43-loom-optimization-roadmap.md](2026-12-12/00:43-loom-optimization-roadmap.md) — 优化实施总计划，第一阶段进行中。首批已实现 Chat 重试、权限与审批隔离、项目继承和草稿保护，两项专项 UI 测试通过。已有 Chat 换模与换模重试已实现。
+- [00:43-loom-optimization-roadmap.md](2026-12-12/00:43-loom-optimization-roadmap.md) — 优化实施总计划，第一阶段进行中。首批已实现 Chat 重试、权限与审批隔离、项目继承和草稿保护，两项专项 UI 测试通过。已有 Chat 换模、工具卡片、分页与增量订阅已实现。
 
 ## 2026-12-11
 
-- [23:39-chat-core-experience.md](2026-12-11/23:39-chat-core-experience.md) — 第一阶段详细计划，[实施记录](2026-12-11/23:39-chat-core-experience.md#8-实施记录)。1a、1b 已提交（`0c317c9`、`0c28f6e`），同时完成了旧工具标签去重和基础滚动跟随。任务 2 已实现按会话换模与按回合记录模型，真实 Agent 验收待做。
+- [23:39-chat-core-experience.md](2026-12-11/23:39-chat-core-experience.md) — 第一阶段详细计划，[实施记录](2026-12-11/23:39-chat-core-experience.md#8-实施记录)。1a、1b 已提交（`0c317c9`、`0c28f6e`），同时完成了旧工具标签去重和基础滚动跟随。任务 2–6 已实现换模、工具卡片、历史分页和流式增量更新。阅读位置、Markdown 缓存及真实 Agent 验收待做。
 
 ## 2026-12-10
 
