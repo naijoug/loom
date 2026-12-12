@@ -125,8 +125,9 @@ struct FailureCard: View {
 /// Totals for the whole conversation, shown in its header.
 struct UsageSummary: View {
   let turns: [Turn]
+  var earlier: TurnMetrics? = nil
   var body: some View {
-    let measured = turns.compactMap(\.metrics)
+    let measured = [earlier].compactMap { $0 } + turns.compactMap(\.metrics)
     let usage = measured.map(\.usage).reduce(TurnUsage(), +)
     let seconds = measured.compactMap(\.duration).reduce(0, +)
     let latest = measured.last { $0.usage.context != nil && $0.usage.contextWindow != nil }?.usage

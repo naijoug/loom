@@ -12,8 +12,19 @@ struct ChatPage: View {
       } else {
         ScrollToBottom(workspace: workspace) {
           LazyVStack(alignment: .leading, spacing: 28) {
-            ForEach(workspace.turns) { turn in
-              ChatTurn(workspace: workspace, turn: turn).id(turn.id)
+            if workspace.olderBoundary != nil {
+              Button(workspace.loadingOlder ? "正在加载…" : "加载更早的消息") { workspace.loadOlder() }
+                .buttonStyle(.loom(small: true))
+                .disabled(workspace.loadingOlder)
+                .accessibilityIdentifier("load-earlier")
+                .frame(maxWidth: .infinity)
+            }
+            ForEach(workspace.timelines, id: \.turn.id) { snapshot in
+              ChatTurn(workspace: workspace, snapshot: snapshot).id(snapshot.turn.id)
+            }
+            if workspace.recoveringTimeline {
+              Label("正在重新连接…", systemImage: "arrow.triangle.2.circlepath")
+                .font(Typo.caption).foregroundStyle(Palette.text2)
             }
           }
           .frame(maxWidth: Theme.readingWidth)
@@ -40,7 +51,7 @@ struct ConversationHeader: View {
           MetaChip(text: workspace.projectName ?? "无项目", symbol: "folder")
           if let model = item.model { MetaChip(text: model, symbol: "cpu") }
           if item.kind == .research { MetaChip(text: "只读", symbol: "lock") }
-          UsageSummary(turns: workspace.turns)
+          UsageSummary(turns: workspace.turns, earlier: workspace.earlierMetrics)
         }
       } else {
         Text(
@@ -126,12 +137,13 @@ struct EmptyState: View {
 /// A question bubble followed by the agent's answer.
 private struct ChatTurn: View {
   @ObservedObject var workspace: Workspace
-  let turn: Turn
+  let snapshot: TurnSnapshot
+  private var turn: Turn { snapshot.turn }
   @State private var showTools = false
   @Environment(\.agentSkin) private var skin
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
   var body: some View {
-    let tools = ToolActivitySummary(turn.tools)
+    let tools = ToolActivitySummary(snapshot)
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Spacer(minLength: 96)
@@ -166,11 +178,22 @@ private struct ChatTurn: View {
           .font(Typo.caption)
           .foregroundStyle(Palette.text3)
         }
-        if showTools { ToolList(tools: tools.entries) }
-        if turn.answer.isEmpty && turn.status == "running" {
-          Thinking(agent: agent, activity: tools.entries.last, since: turn.metrics?.started)
+        if snapshot.legacy && showTools { ToolList(tools: tools.entries) }
+        ForEach(snapshot.blocks) { block in
+          if let text = block.text, !text.isEmpty {
+            AnswerText(text: text)
+          } else if let tool = block.marker?.tool {
+            ToolCard(tool: tool, expandAll: showTools)
+          } else if let notice = block.marker?.notice {
+            Text(notice).font(Typo.caption).foregroundStyle(Palette.text2)
+              .textSelection(.enabled).padding(.leading, 8)
+              .overlay(alignment: .leading) { Rectangle().fill(Palette.lineStrong).frame(width: 2) }
+          }
         }
-        if !turn.answer.isEmpty { AnswerText(text: turn.answer) }
+        if turn.answer.isEmpty && turn.status == "running" {
+          Thinking(agent: agent, activity: snapshot.tools.last(where: { $0.state == .running })?.name,
+            since: turn.metrics?.started)
+        }
         TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
       }
     }
@@ -215,6 +238,83 @@ struct Thinking: View {
   private func elapsed(_ now: Date) -> String {
     let s = max(0, Int(now.timeIntervalSince(started)))
     return s < 60 ? "\(s)s" : "\(s / 60)m \(s % 60)s"
+  }
+}
+
+/// Summary stays in the transcript. Disclosure is user-owned across live updates.
+struct ToolCard: View {
+  let tool: ToolEvent
+  let expandAll: Bool
+  @State private var override: Bool?
+  private var expanded: Bool { override ?? expandAll }
+  private var status: (String, String, Color) {
+    switch tool.state {
+    case .running: ("执行中", "clock", Palette.warning)
+    case .succeeded: ("已完成", "checkmark.circle", Palette.success)
+    case .failed: ("执行失败", "exclamationmark.circle", Palette.danger)
+    case .unknown: ("结果未知", "questionmark.circle", Palette.text2)
+    case .missing: ("未返回结果", "minus.circle", Palette.text2)
+    }
+  }
+  private var name: String {
+    switch tool.name {
+    case "commandExecution", "Bash", "execute": "命令"
+    case "fileChange", "Edit", "edit": "编辑文件"
+    case "Read", "read": "读取文件"
+    case "Write": "写入文件"
+    case "tool", "tool result": "工具活动"
+    default: tool.name
+    }
+  }
+  private var details: String {
+    var lines = [tool.target ?? tool.name]
+    if let changes = tool.changes { lines.append("工具报告 · " + changes) }
+    if let code = tool.exitCode { lines.append("退出码 \(code)") }
+    if let output = tool.output { lines.append(output) }
+    if tool.truncated { lines.append("预览已截断") }
+    return lines.joined(separator: "\n")
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Button { override = !expanded } label: {
+        HStack(spacing: 8) {
+          Image(systemName: status.1).foregroundStyle(status.2)
+          Text(name).font(Typo.uiMedium).lineLimit(1)
+          if let target = tool.target {
+            Text(target).font(Typo.monoSmall).foregroundStyle(Palette.text2)
+              .lineLimit(1).truncationMode(.middle)
+          }
+          Spacer(minLength: 4)
+          if tool.state == .failed, let code = tool.exitCode {
+            Text("退出码 \(code)").foregroundStyle(Palette.danger)
+          }
+          if let duration = tool.duration {
+            Text(TurnMetrics.duration(duration)).monospacedDigit().foregroundStyle(Palette.text3)
+          }
+          Text(status.0).foregroundStyle(status.2)
+          Image(systemName: expanded ? "chevron.up" : "chevron.down").foregroundStyle(Palette.text3)
+        }
+        .font(Typo.caption)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("tool-card-\(tool.id)")
+      .accessibilityValue(expanded ? "已展开" : "已收起")
+      if expanded {
+        Divider()
+        HStack(alignment: .top) {
+          Text(details).font(Typo.monoSmall).textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Button { copyToPasteboard(details) } label: { Image(systemName: "doc.on.doc") }
+            .buttonStyle(IconButtonStyle(size: 22)).help("复制工具摘要").accessibilityLabel("复制工具摘要")
+        }
+      }
+    }
+    .padding(.horizontal, 12).padding(.vertical, 9)
+    .background(Palette.sunken, in: RoundedRectangle(cornerRadius: 8))
+    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.line))
+    .onChange(of: expandAll) { override = nil }
   }
 }
 

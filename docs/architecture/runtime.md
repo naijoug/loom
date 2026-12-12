@@ -70,6 +70,13 @@ sequenceDiagram
 
 可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/ShellEnvironment.swift)。
 
+## 工具活动与增量订阅
+
+- [ToolEvent.swift](../../src/Core/LoomCore/ToolEvent.swift) 统一处理 Codex、Claude、ACP 和 OpenCode run。每轮以未截断的调用 ID 摘要分配本地序号，回放重试时清除映射。没有 ID 的活动分开记录。只允许展示受限命令、相对路径、部分构建与测试结果及补丁行数，不存储工具协议包、混合错误流或补丁原文。目标与输出合计每次调用最多 4 KiB、每轮最多 256 KiB。
+- [TurnSnapshot.swift](../../src/Core/LoomCore/TurnSnapshot.swift) 在同一读事务获取单轮正文、用量、元数据和日志最高序号。以正文 UTF-8 偏移锚定工具、审批、公开计划及重建提示。更新同一调用时保留首次位置，回合结束时仍未完成的调用标记为未返回结果。
+- `chatTimeline` 增加 `turn.recent(id,before?,limit?)` 和 `turn.snapshot(id,offset?)`。前者按同会话回合 ID 向前取页，默认 8 轮，最多 32 轮，携带更早部分的用量和最近上下文。按编码大小缩短页长，超大单轮由 [TimelineClient.swift](../../src/Core/LoomCore/TimelineClient.swift) 分段读回并校验摘要，内容变化时重新获取。
+- `run.subscribe` 指定 `details=1` 时，每页至多 64 条，附工具详情与累计用量，省略时保留原响应。跳过重复序号，缺口重试两次后读快照。结束后只校正最后一轮。完整导出仍使用 `turn.list`。
+
 ## Chat 换模型
 
 - `run.start` 通过 `chatModel` 协商换模。省略 `expectedModel` 与 `nextModel` 时沿用当前模型。变更时必须同时发送两项，原模型为空字符串代表未指定，目标为空字符串代表恢复 Agent 设置中的默认模型。换模重试在实际发送和断线重传时同时检查 `chatRetry`。

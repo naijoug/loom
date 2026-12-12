@@ -4,6 +4,50 @@ import XCTest
 /// Per-turn usage, conversation totals and the failure card's fix buttons, with the
 /// Claude fixture.
 final class UsageTests: XCTestCase {
+  func testOrderedToolCardsAndHistoryReload() throws {
+    continueAfterFailure = false
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let store = try Store(root: tmp.appendingPathComponent("data"))
+    let project = try store.register(tmp.path)
+    let chat = try store.create(.chat, project: project.id, agent: .claude, title: "工具顺序")
+    let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let app = XCUIApplication()
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": store.root.path, "LOOM_CLAUDE_PATH": fixture.path,
+      "LOOM_CODEX_PATH": "/dev/null", "LOOM_OPENCODE_PATH": "/dev/null",
+    ]
+    app.launch()
+    defer { app.terminate() }
+    let row = app.buttons["conversation-" + chat.id]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.click()
+    let editor = app.textViews.firstMatch
+    editor.click()
+    editor.typeText("TIMELINE")
+    app.buttons["send"].click()
+    func verify() {
+      XCTAssertTrue(app.staticTexts["检查结束。"].waitForExistence(timeout: 15))
+      XCTAssertTrue(app.buttons["2 次工具调用"].exists)
+      let first = app.buttons["tool-card-1"]
+      let second = app.buttons["tool-card-2"]
+      XCTAssertTrue(first.exists && second.exists)
+      XCTAssertLessThan(first.frame.minY, second.frame.minY)
+      XCTAssertFalse(app.buttons["tool-card-3"].exists)
+      first.click()
+      XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:
+        "label CONTAINS %@ OR value CONTAINS %@", "Tests passed", "Tests passed")).firstMatch
+        .waitForExistence(timeout: 4))
+    }
+    verify()
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.click()
+    verify()
+  }
+
   func testSwitchModelOnRetryKeepsDraftAndOtherChat() throws {
     continueAfterFailure = false
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

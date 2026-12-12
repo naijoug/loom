@@ -46,6 +46,14 @@ struct ScrollToBottom<Content: View>: View {
           }
         }
       }
+      .onChange(of: workspace.timelines.first?.turn.id) { old, new in
+        if let old, new != old, workspace.timelines.contains(where: { $0.turn.id == old }) {
+          following = false
+          proxy.scrollTo(old, anchor: .top)
+        } else if old == nil && new != nil {
+          jumpToLatest(proxy)
+        }
+      }
       .onChange(of: workspace.selected, initial: true) { old, new in
         if old != new { position = nil }
         jumpToLatest(proxy)

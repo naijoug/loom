@@ -215,8 +215,8 @@ xcodebuild -project src/macOS/LoomDesktop.xcodeproj -scheme Loom \
 | 1a 失败恢复 | `Service`、`DaemonClient`、`DaemonWire`、`DaemonHost` 和 `ChatRetryTests`。旧后台隐藏 Chat 重试，仍可编辑原文。原回合保持不变，当前草稿有内容时可追加、替换或取消 | 重试、追加原文及草稿保护 UI 测试通过 |
 | 1b 会话隔离 | `Workspace`、`Composer`、`ConversationView`、`TerminalPage` 等。重启后 Full 恢复 Ask，新对话按项目分草稿。审批按会话和回合过滤，临时状态读取失败不再永久关闭提醒 | 状态验证和跨项目草稿、权限、双会话审批 UI 测试通过 |
 | 2 已有会话换模 | `ChatModelChange`、`TurnAttempt`、`Service`、`ModelChoice` 和 `Workspace`。换模与重试共用受理事务，按回合展示模型，模型变化时重建上下文 | 已实现，验收见下文 |
-| 3–4 结构化事件与协议 | 先用 `ToolActivitySummary` 在 Chat 和 Research 按可辨认 ID 合并旧标签，无法可靠判断时隐藏计数。原始事件不变 | 去重完成，结构化详情与快照待实施 |
-| 5–7 增量显示、交互与性能 | `TranscriptScroll` 实现上翻暂停、回到底部和主动发送恢复。保留既有历史重读路径 | 基础跟随已实现，分页、跨会话阅读锚点、Markdown 缓存及性能基线待实施 |
+| 3–4 结构化事件与协议 | `ToolEvent`、`TurnSnapshot`、`TimelineClient` 和 `RunJournal`。结构化详情按日志序号提交，旧记录保留短标签。 | 已实现，含分页、用量汇总和断线校正 |
+| 5–7 增量显示、交互与性能 | `TranscriptScroll` 实现上翻暂停、回到底部和主动发送恢复。Chat 交错展示工具与正文，Research 保留完整报告。新后台按页增量更新并在结束时核对单轮快照 | 5–6 已实现，7 的跨会话锚点、Markdown 缓存及性能基线待实施 |
 | 8 兼容与真实 Agent | 按 Agent 分别记录 | 待验收 |
 
 ### 2026-12-12 验证
@@ -235,3 +235,11 @@ xcodebuild -project src/macOS/LoomDesktop.xcodeproj -scheme Loom \
 - 新客户端连接上一版 `628f556` 的 `loomd`，换模请求在发出前被拒绝，普通发送与旧历史解码通过。临时程序用真实 Workspace、独立后台、离线 Claude 和通知替身，验证跨会话选择与草稿、撤销、换模重试及切回默认。
 - 新增 `UsageTests.testSwitchModelOnRetryKeepsDraftAndOtherChat`。本机 XCUITest 初始化自动化超时，重试时测试连接中断，停止了卡住的运行。另以独立资料目录和测试包标识启动 SwiftUI 窗口，用离线 Claude 复现模型不可用。从失败卡选择模型，撤销后从输入框选择 sonnet 并重试。核对历史、重建提示、草稿与数据库中的重试来源，均符合预期。截图保存在本机 `.designs/chat-core/model-retry-20261212.png`。
 - 本批未使用真实 Agent 账号，不判断账号、网络或模型访问权限。自定义 ACP 暂不提供已有会话换模。
+
+### 2026-12-12 任务 3–6 验收
+
+- 独立项目副本和临时 `LOOM_DATA_DIR` 下，`swift test` 59 项中 58 项通过，1 项已安装 Claude 模拟网关测试按配置跳过。`swift build`、`scripts/debug.sh build`、`xcodebuild build-for-testing`、CLI 冒烟、P1–P4 离线验收通过。
+- `TimelineTests` 覆盖 200 轮分页与用量、跨 64 条事件的增量合并、跳号、重复结果、乱序结束、缺失 ID、无结果中断、敏感输入、UTF-8 预算、迁移和未知版本回退。高转义率大回答通过分段编码、校验和拼接测试。P2 经实际 socket 对照新旧订阅、CLI 读取和后台重启后的快照。
+- 临时程序用真实 Workspace、独立后台和离线 Claude 验证运行中卡片、终态替换、翻页、20 次切换和 CLI 续聊。分别连接本批后台和旧版 `628f556`，后者使用旧历史接口。未使用真实模型账号，不判断账号、网络和模型访问权限。
+- 本机 XCUITest 在启用自动化时超时，新增 `UsageTests.testOrderedToolCardsAndHistoryReload` 编译通过，未能由 XCTest 执行。另起隔离测试窗口实际验证卡片、展开命令及加载早期消息。五条工具事件形成两张卡片，十轮会话上翻加载后仍显示原第 3 轮，前后均显示 9.5k tokens。本机截图在 `.designs/chat-core/timeline-cards-20261212.png` 和 `.designs/chat-core/timeline-history-20261212.png`。
+- 实现取舍与 §5.1 的初稿有一处不同。超大单轮直接对完整编码分段并校验摘要，保留允许展示的预览。任务 7 的精确滚动偏移、跨会话阅读恢复、Markdown 缓存和延迟基线仍待实施，本次 200 轮测试只验证正确性。

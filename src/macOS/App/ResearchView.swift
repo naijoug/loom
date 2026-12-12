@@ -51,7 +51,7 @@ struct ResearchPage: View {
             Rectangle().fill(Palette.line).frame(height: 1).padding(.vertical, 28)
           }
           ReportSection(
-            workspace: workspace, index: index + 1, turn: turn,
+            workspace: workspace, index: index + 1, snapshot: workspace.timelines[index],
             refs: citations[turn.id] ?? [],
             firstNumber: workspace.turns.prefix(index).reduce(1) { $0 + (citations[$1.id]?.count ?? 0) },
             isLast: index == workspace.turns.count - 1)
@@ -70,14 +70,15 @@ struct ResearchPage: View {
 private struct ReportSection: View {
   @ObservedObject var workspace: Workspace
   let index: Int
-  let turn: Turn
+  let snapshot: TurnSnapshot
+  private var turn: Turn { snapshot.turn }
   let refs: [Citation]
   let firstNumber: Int
   let isLast: Bool
   @State private var showTools = false
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
   var body: some View {
-    let tools = ToolActivitySummary(turn.tools)
+    let tools = ToolActivitySummary(snapshot)
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
         Text("Q\(index)")
@@ -97,7 +98,12 @@ private struct ReportSection: View {
         if !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
         Spacer(minLength: 0)
       }
-      if showTools { ToolList(tools: tools.entries) }
+      if showTools && snapshot.legacy { ToolList(tools: tools.entries) }
+      if !snapshot.legacy {
+        ForEach(snapshot.tools, id: \.id) { tool in
+          ToolCard(tool: tool, expandAll: showTools)
+        }
+      }
       if turn.answer.isEmpty && turn.status == "running" { Thinking(agent: agent, activity: tools.entries.last, since: turn.metrics?.started) }
       if !turn.answer.isEmpty {
         AnswerText(text: turn.answer) { url in
