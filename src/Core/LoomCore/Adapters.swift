@@ -6,7 +6,8 @@ enum Update {
   case model(String)
   case replay(String)
   case text(String)
-  case tool(String, String)
+  case tool(String, ToolUpdate)
+  case plan(String)
   /// The turn's usage so far; fields left nil keep their stored value.
   case usage(TurnUsage)
 }
@@ -226,6 +227,10 @@ struct AgentCall {
           streamed.insert(id)
           try publish(.text(text))
         }
+      case "turn/plan/updated":
+        if let steps = p["plan"] as? [JSON] {
+          try publish(.plan(steps.prefix(24).compactMap { $0["step"] as? String }.joined(separator: "\n")))
+        }
       case "item/started", "item/completed":
         guard let item = p["item"] as? JSON, let type = item["type"] as? String else { continue }
         let completed = obj["method"] as? String == "item/completed"
@@ -241,7 +246,7 @@ struct AgentCall {
           try publish(
             .tool(
               completed ? "toolFinished" : "toolStarted",
-              type + " · " + (item["id"] as? String ?? "")))
+              .codex(item, type: type, completed: completed)))
         }
       case "thread/tokenUsage/updated":
         // `total` runs over the thread and `last` covers the latest model request.
@@ -422,13 +427,9 @@ struct AgentCall {
         for (index, block) in blocks.enumerated() {
           switch block["type"] as? String {
           case "tool_use":
-            try publish(
-              .tool(
-                "toolStarted",
-                (block["name"] as? String ?? "tool") + " · " + (block["id"] as? String ?? "")))
+            try publish(.tool("toolStarted", .claude(block, result: false)))
           case "tool_result":
-            try publish(
-              .tool("toolFinished", "tool result · " + (block["tool_use_id"] as? String ?? "")))
+            try publish(.tool("toolFinished", .claude(block, result: true)))
           case "text" where obj["type"] as? String == "assistant":
             if let t = block["text"] as? String {
               hasText = true

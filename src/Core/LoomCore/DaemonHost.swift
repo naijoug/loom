@@ -174,6 +174,15 @@ private final class DaemonHost {
       // Idempotent and forward-only by itself, so it needs no receipt.
       try db.markRead(p.field("id"), turn: p.field("turn"))
       return true
+    case "turn.recent":
+      guard let limit = Int(p["limit"] ?? "8") else { throw LoomError("Invalid history limit") }
+      return try wireValue(db.recent(p.field("id"), before: p["before"], limit: limit))
+    case "turn.snapshot":
+      let snapshot = try db.snapshot(p.field("id"))
+      guard let offset = Int(p["offset"] ?? "0"), offset >= 0 else {
+        throw LoomError("Invalid snapshot offset")
+      }
+      return try wireValue(SnapshotResponse(snapshot, offset: offset))
     case "turn.list":
       let id = try p.field("id")
       guard let offset = Int(p["offset"] ?? "0"), offset >= 0 else {
@@ -210,7 +219,7 @@ private final class DaemonHost {
     case "run.subscribe":
       let id = try p.field("id")
       guard let seq = Int(p["afterSeq"] ?? "0") else { throw LoomError("Invalid cursor") }
-      return try wireValue(nextPage(id, after: seq))
+      return try wireValue(nextPage(id, after: seq, details: p["details"] == "1"))
     case "runtime.info":
       return ["pid": String(getpid()), "profile": db.root.path, "socket": socketPath]
     default: break
@@ -270,14 +279,14 @@ private final class DaemonHost {
       }
     }
   }
-  private func nextPage(_ id: String, after seq: Int) throws -> EventPage {
+  private func nextPage(_ id: String, after seq: Int, details: Bool) throws -> EventPage {
     changes.lock()
     defer { changes.unlock() }
-    var page = try db.eventPage(id, after: seq)
+    var page = try db.eventPage(id, after: seq, details: details)
     let until = Date(timeIntervalSinceNow: 0.35)
     while page.events.isEmpty && !page.terminal && Date() < until {
       _ = changes.wait(until: until)
-      page = try db.eventPage(id, after: seq)
+      page = try db.eventPage(id, after: seq, details: details)
     }
     return page
   }
@@ -300,7 +309,7 @@ private final class DaemonHost {
           socket.limit = min(offered, wireLimit)
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
-            "capabilities": "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel",
+            "capabilities": "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline",
           ]
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }

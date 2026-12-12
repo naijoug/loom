@@ -6,6 +6,17 @@ public struct ToolActivitySummary {
   /// Nil if any activity lacks a reliable call ID.
   public let count: Int?
 
+  public init(_ snapshot: TurnSnapshot) {
+    if snapshot.legacy { self.init(snapshot.turn.tools); return }
+    let calls = snapshot.tools
+    self.init(entries: calls.map { $0.name }, count: calls.allSatisfy(\.identified) ? calls.count : nil)
+  }
+
+  private init(entries: [String], count: Int?) {
+    self.entries = entries
+    self.count = count
+  }
+
   public init(_ labels: [String]) {
     var entries: [String] = []
     var positions: [String: Int] = [:]

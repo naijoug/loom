@@ -35,6 +35,21 @@ for line in sys.stdin:
     prompt = msg["message"]["content"]
     turns += 1
     selected = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "default"
+    if prompt.endswith("TIMELINE"):
+        block(type="content_block_delta", delta={"type":"text_delta", "text":"准备检查项目。\n"})
+        for i in range(2):
+            tool = {"type":"tool_use", "id":f"call{i}", "name":"Bash" if i == 0 else "Read",
+                    "input":{"command":"swift test"} if i == 0 else {"file_path":"Sources/Example.swift"}}
+            out(type="assistant", message={"content":[tool]})
+            if i == 0:
+                block(type="content_block_delta", delta={"type":"text_delta", "text":"同时读取源文件。\n"})
+        time.sleep(.65)
+        for i in [1, 1, 0]:
+            out(type="user", message={"content":[{"type":"tool_result", "tool_use_id":f"call{i}",
+                "is_error":i == 1, "content":"private fixture output" if i else "Tests passed"}]})
+        block(type="content_block_delta", delta={"type":"text_delta", "text":"检查结束。"})
+        out(type="result", subtype="success", result="done", session_id="offline-session")
+        continue
     if prompt.endswith("MODEL_UNAVAILABLE") and selected == "unavailable":
         out(type="result",subtype="error",is_error=True,result="model not found")
         continue

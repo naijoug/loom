@@ -52,8 +52,10 @@ public struct Conversation: Codable, Identifiable {
   let native: String?
 }
 public struct Turn: Codable, Identifiable {
-  public let id, request, question, answer, status, detail: String
-  public let tools: [String]
+  public let id, request, question: String
+  public internal(set) var answer: String
+  public let status, detail: String
+  public internal(set) var tools: [String]
   /// Timing and usage; nil for turns recorded before Loom kept them.
   public var metrics: TurnMetrics? = nil
   /// Why a failed turn failed.
@@ -402,21 +404,29 @@ public final class Store {
     return try turnSlice(id, offset: 0, limit: -1)
   }
 
-  func turnSlice(_ id: String, offset: Int, limit: Int) throws -> [Turn] {
-    try rows(
+  func turnSlice(
+    _ id: String, offset: Int, limit: Int, run: String? = nil, request: String? = nil,
+    newest: Bool = false, completedOnly: Bool = false, contextOnly: Bool = false
+  ) throws -> [Turn] {
+    var filter = "t.conversation=?"
+    var args = [id]
+    if let run { filter += " AND t.id=?"; args.append(run) }
+    if let request { filter += " AND t.request=?"; args.append(request) }
+    if completedOnly { filter += " AND t.status='completed'" }
+    return try rows(
       """
       SELECT t.id,t.request,t.question,t.answer,t.status,t.detail,
              a.turn,a.retryOf,a.requestedModel,a.reportedModel,a.modelChanged
       FROM turns t LEFT JOIN turn_attempts a ON a.turn=t.id
-      WHERE t.conversation=? ORDER BY t.rowid LIMIT ? OFFSET ?
+      WHERE \(filter) ORDER BY t.rowid \(newest ? "DESC" : "ASC") LIMIT ? OFFSET ?
       """,
-      [id, String(limit), String(offset)]
+      args + [String(limit), String(offset)]
     ).map { r in
-      let tools = try rows(
+      let tools: [String] = contextOnly ? [] : try rows(
         "SELECT value FROM events WHERE turn=? AND type IN ('toolStarted','toolFinished') ORDER BY rowid",
         [r[0]]
       ).compactMap { $0[0] }
-      let (metrics, kind) = try metrics(r[0]!)
+      let (metrics, kind) = contextOnly ? (nil, nil) : try metrics(r[0]!)
       return Turn(
         id: r[0]!, request: r[1]!, question: r[2]!, answer: r[3]!, status: r[4]!, detail: r[5]!,
         tools: tools, metrics: metrics, errorKind: kind,
