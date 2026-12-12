@@ -34,6 +34,10 @@ for line in sys.stdin:
         continue
     prompt = msg["message"]["content"]
     turns += 1
+    selected = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "default"
+    if prompt.endswith("MODEL_UNAVAILABLE") and selected == "unavailable":
+        out(type="result",subtype="error",is_error=True,result="model not found")
+        continue
     if prompt.splitlines()[-1] == "APPROVAL":
         out(type="control_request",request_id="ask",request={"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"test.txt","content":"fixture"}})
         continue
@@ -59,7 +63,12 @@ for line in sys.stdin:
             marker.touch()
             out(type="result",subtype="error",is_error=True,result="fixture failure")
             continue
-    if "Return a Markdown report" in prompt:
+    if prompt.endswith("CHECK_MODEL"):
+        mode = "resume" if turns > 1 or "--resume" in sys.argv else "fresh"
+        context = "replay" if "Selected earlier turns" in prompt else "direct"
+        text = f"{selected} {mode} {context}"
+        out(type="assistant",message={"model":f"actual-{selected}", "content":[]})
+    elif "Return a Markdown report" in prompt:
         text = "The limit is 37. [Definition](loom-src:Config.swift#L2-L2)"
     else:
         text = "Native resume." if turns > 1 or "--resume" in sys.argv else "First answer."

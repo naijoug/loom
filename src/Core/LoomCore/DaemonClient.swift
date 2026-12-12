@@ -112,7 +112,7 @@ extension DaemonClient {
   public func start(
     _ conversation: String, question: String, request: String = UUID().uuidString,
     allowWrite: Bool = false, access: AccessMode? = nil, interactive: Bool = false,
-    timeout: Int = 300, retryOf: String? = nil
+    timeout: Int = 300, retryOf: String? = nil, modelChange: ChatModelChange? = nil
   ) throws -> String {
     let access = access ?? (allowWrite ? .ask : .read)
     var p = [
@@ -122,10 +122,20 @@ extension DaemonClient {
       "interactive": interactive ? "1" : "0",
     ]
     p["retry"] = retryOf
+    var required = Set<String>()
+    if let change = modelChange {
+      guard change.expected != "", change.target != "" else {
+        throw LoomError("模型标识不能为空。")
+      }
+      required.insert("chatModel")
+      p["expectedModel"] = change.expected ?? ""
+      p["nextModel"] = change.target ?? ""
+    }
     // Research already supports retry on older daemons. Check Chat on the actual
     // start connection, including any retransmission after a lost response.
     let kind = try retryOf.map { _ in try self.conversation(conversation).kind }
-    return try rpc("run.start", p, env: environment, requiring: kind == .chat ? "chatRetry" : nil)
+    if kind == .chat { required.insert("chatRetry") }
+    return try rpc("run.start", p, env: environment, requiring: required)
   }
   // Each pull reads a consistent high-water mark. The cursor moves only after
   // delivery, so a lost reply can be read again without losing committed bytes.

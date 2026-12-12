@@ -150,6 +150,22 @@ private struct ChatTurn: View {
           if !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
           Spacer(minLength: 0)
         }
+        if let attempt = turn.attempt {
+          let requested = attempt.requestedModel ?? "Agent 默认"
+          let report = attempt.reportedModel.flatMap { $0 == requested ? nil : $0 }
+          HStack(spacing: 6) {
+            Text(report.map { "请求 \(requested) · 报告 \($0)" } ?? "请求 \(requested)")
+              .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+              .accessibilityIdentifier("turn-model")
+            if attempt.modelChanged {
+              Text("已切换模型 · 已重建上下文")
+                .help("新模型只接收最近的成功问答，不沿用原会话句柄。")
+                .accessibilityIdentifier("model-rebuilt")
+            }
+          }
+          .font(Typo.caption)
+          .foregroundStyle(Palette.text3)
+        }
         if showTools { ToolList(tools: tools.entries) }
         if turn.answer.isEmpty && turn.status == "running" {
           Thinking(agent: agent, activity: tools.entries.last, since: turn.metrics?.started)
@@ -311,7 +327,7 @@ struct TurnFooter: View {
         HStack {
           if retry {
             Button { workspace.send(retry: turn) } label: {
-              Label("重试", systemImage: "arrow.clockwise")
+              Label(workspace.pendingModel == nil ? "重试" : "换模型重试", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.loom(small: true))
             .accessibilityIdentifier("turn-retry")

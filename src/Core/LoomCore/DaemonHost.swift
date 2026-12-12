@@ -71,6 +71,7 @@ private final class DaemonHost {
 
   private func start(_ p: Fields, env: LaunchEnvironment?) throws -> String {
     if let found = try receipt("run.start", p) as? String { return found }
+    let change = try ChatModelChange.parse(p)
     let conversation = try p.field("conversation")
     let question = try p.field("question")
     let request = try p.field("request")
@@ -91,7 +92,7 @@ private final class DaemonHost {
         let result = try db.send(
           conversation, question: question, request: request, access: access,
           cancellation: cancel, timeout: Double(timeout), approvals: approvals, retryOf: p["retry"],
-          environmentOverride: env, runID: run,
+          modelChange: change, environmentOverride: env, runID: run,
           onStarted: { id in try self.remember("run.start", p, id) }
         ) { event in
           self.onCommit(event)
@@ -299,7 +300,7 @@ private final class DaemonHost {
           socket.limit = min(offered, wireLimit)
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
-            "capabilities": "subscribe,approve,stop,terminal,acp,attention,chatRetry",
+            "capabilities": "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel",
           ]
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }

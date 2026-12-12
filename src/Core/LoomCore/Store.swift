@@ -48,7 +48,7 @@ public struct Conversation: Codable, Identifiable {
   public let kind: Kind
   public let project: String?
   public let agent: Agent
-  public let model: String?
+  public internal(set) var model: String?
   let native: String?
 }
 public struct Turn: Codable, Identifiable {
@@ -58,6 +58,8 @@ public struct Turn: Codable, Identifiable {
   public var metrics: TurnMetrics? = nil
   /// Why a failed turn failed.
   public var errorKind: ErrorKind? = nil
+  /// Absent for history recorded before per-turn model tracking.
+  public var attempt: TurnAttempt? = nil
 }
 public struct RunEvent: Codable {
   public let type, runID, value: String
@@ -148,6 +150,12 @@ public final class Store {
       CREATE TABLE IF NOT EXISTS turns(id TEXT PRIMARY KEY, conversation TEXT NOT NULL REFERENCES conversations(id),
       request TEXT NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL DEFAULT '', status TEXT NOT NULL,
       detail TEXT NOT NULL DEFAULT '', UNIQUE(conversation,request))
+      """)
+    try rows(
+      """
+      CREATE TABLE IF NOT EXISTS turn_attempts(
+        turn TEXT PRIMARY KEY REFERENCES turns(id), retryOf TEXT, requestedModel TEXT,
+        reportedModel TEXT, modelChanged INTEGER NOT NULL)
       """)
     try rows(
       "CREATE TABLE IF NOT EXISTS events(turn TEXT NOT NULL REFERENCES turns(id),type TEXT NOT NULL,value TEXT NOT NULL)"
@@ -396,7 +404,12 @@ public final class Store {
 
   func turnSlice(_ id: String, offset: Int, limit: Int) throws -> [Turn] {
     try rows(
-      "SELECT id,request,question,answer,status,detail FROM turns WHERE conversation=? ORDER BY rowid LIMIT ? OFFSET ?",
+      """
+      SELECT t.id,t.request,t.question,t.answer,t.status,t.detail,
+             a.turn,a.retryOf,a.requestedModel,a.reportedModel,a.modelChanged
+      FROM turns t LEFT JOIN turn_attempts a ON a.turn=t.id
+      WHERE t.conversation=? ORDER BY t.rowid LIMIT ? OFFSET ?
+      """,
       [id, String(limit), String(offset)]
     ).map { r in
       let tools = try rows(
@@ -406,7 +419,9 @@ public final class Store {
       let (metrics, kind) = try metrics(r[0]!)
       return Turn(
         id: r[0]!, request: r[1]!, question: r[2]!, answer: r[3]!, status: r[4]!, detail: r[5]!,
-        tools: tools, metrics: metrics, errorKind: kind)
+        tools: tools, metrics: metrics, errorKind: kind,
+        attempt: r[6] == nil ? nil : TurnAttempt(
+          retryOf: r[7], requestedModel: r[8], reportedModel: r[9], modelChanged: r[10] == "1"))
     }
   }
   public func directory(_ c: Conversation) throws -> URL {

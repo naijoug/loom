@@ -133,7 +133,7 @@ public final class DaemonClient: @unchecked Sendable {
   }
   /// The normal polling request already negotiated capabilities on this socket.
   public func revisionWithCapabilities() throws -> (revision: String, capabilities: Set<String>) {
-    try rpcWithCapabilities("revision", [:], env: nil, requiring: nil)
+    try rpcWithCapabilities("revision", [:], env: nil, requiring: [])
   }
   /// Returns false when macOS cannot register the bundled LaunchAgent (for example an
   /// ad-hoc signed local build); the caller then starts the bundled helper directly.
@@ -189,21 +189,22 @@ public final class DaemonClient: @unchecked Sendable {
   }
   func rpc<T: Decodable>(
     _ method: String, _ params: Fields = [:], env: LaunchEnvironment? = nil,
-    requiring capability: String? = nil
+    requiring capabilities: Set<String> = []
   ) throws -> T {
-    try rpcWithCapabilities(method, params, env: env, requiring: capability).0
+    try rpcWithCapabilities(method, params, env: env, requiring: capabilities).0
   }
   private func rpcWithCapabilities<T: Decodable>(
-    _ method: String, _ params: Fields, env: LaunchEnvironment?, requiring capability: String?
+    _ method: String, _ params: Fields, env: LaunchEnvironment?, requiring requested: Set<String>
   ) throws -> (T, Set<String>) {
     func invoke() throws -> (T, Set<String>) {
       let (socket, capabilities) = try connect()
-      let required: String?
-      if method.hasPrefix("terminal.") { required = "terminal" }
-      else if method.hasPrefix("acp.") { required = "acp" }
-      else if ["conversation.status", "conversation.read"].contains(method) { required = "attention" }
-      else { required = capability }
-      if let required, !capabilities.contains(required) {
+      var requirements = requested
+      if method.hasPrefix("terminal.") { requirements.insert("terminal") }
+      else if method.hasPrefix("acp.") { requirements.insert("acp") }
+      else if ["conversation.status", "conversation.read"].contains(method) {
+        requirements.insert("attention")
+      }
+      if let required = requirements.subtracting(capabilities).first {
         throw LoomError("当前 loomd 不支持 \(required)。请先结束活动任务，再重启后台服务。")
       }
       return (try wireDecode(T.self, socket.call(method, params: params, environment: env)), capabilities)

@@ -39,6 +39,27 @@ struct SourcePreview {
     didSet { if agent != oldValue { newAccess = .ask } }
   }
   @Published var model = ""
+  @Published private var modelChanges = [String: ChatModelChange]()
+  @Published private(set) var chatModelSupported = false
+
+  var canPickChatModel: Bool {
+    chatModelSupported && item?.kind == .chat && item?.agent.isCustomACP == false
+  }
+  var pendingModel: ChatModelChange? { selected.flatMap { modelChanges[$0] } }
+  var modelBusy: Bool { turns.last?.status == "running" || selected.map(active.contains) == true }
+
+  func chooseModel(_ name: String?, for conversation: String?) {
+    guard conversation == selected else { return }
+    guard let conversation else { model = name ?? ""; return }
+    guard let item, canPickChatModel, !modelBusy else { return }
+    modelChanges[conversation] = name != nil && name == item.model
+      ? nil : ChatModelChange(expected: item.model, target: name)
+  }
+
+  func cancelModelChange() {
+    if let selected, !modelBusy { modelChanges[selected] = nil }
+  }
+
   /// Models each agent reported, loaded when the model picker first opens.
   @Published var modelLists = [Agent: [String]]()
   @Published var modelFailures = [Agent: String]()
@@ -256,10 +277,13 @@ struct SourcePreview {
         guard approvalsAtStart == approvalRevision else { return }
         let attention = server.capabilities.contains("attention")
         let retry = server.capabilities.contains("chatRetry")
-        let capabilitiesChanged = !connected || attention != attentionSupported || retry != chatRetrySupported
+        let chatModel = server.capabilities.contains("chatModel")
+        let capabilitiesChanged = !connected || attention != attentionSupported
+          || retry != chatRetrySupported || chatModel != chatModelSupported
         if capabilitiesChanged {
           attentionSupported = attention
           chatRetrySupported = retry
+          chatModelSupported = chatModel
           if !attention {
             statuses = [:]
             statusBaseline = false
@@ -409,6 +433,10 @@ struct SourcePreview {
         ?? db.create(kind, project: project, agent: agent, model: model.isEmpty ? nil : model)
       let id = c.id
       guard !active.contains(id) else { return }
+      let change = modelChanges[id]
+      if change != nil, !canPickChatModel {
+        throw LoomError("后台暂不支持切换模型，请撤销选择后再发送。")
+      }
       let mode = c.kind == .chat ? access(for: c.agent) : AccessMode.read
       active.insert(id)
       let submittedDraft = drafts[oldKey]
@@ -425,8 +453,10 @@ struct SourcePreview {
           _ = try await readySettings(c.agent)
           _ = try await Task.detached(priority: .userInitiated) {
             try db.start(
-              id, question: question, access: mode, interactive: true, retryOf: retry?.id)
+              id, question: question, access: mode, interactive: true, retryOf: retry?.id,
+              modelChange: change)
           }.value
+          if change != nil { modelChanges[id] = nil }
         } catch {
           self.error = error.localizedDescription
           if retry == nil, let submittedDraft {

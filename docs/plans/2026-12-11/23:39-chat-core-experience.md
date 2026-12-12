@@ -36,7 +36,7 @@
 - [ADE 报告 §4](../../research/ade-feature-report.md#L180) 将 B3 标为完整。上述工具计数和详情缺失说明还需补齐执行过程展示。
 - [ADE 报告 A13、A16](../../research/ade-feature-report.md#L202) 和[原路线图 §3](../2026-12-10/08:50-ade-roadmap.md#L51) 早于通知功能。[DaemonHost](../../../src/Core/LoomCore/DaemonHost.swift#L302) 已声明 `attention`，[Attention.swift](../../../src/macOS/App/Attention.swift) 与 [MenuBar.swift](../../../src/macOS/App/MenuBar.swift) 已有通知、角标和菜单栏，本期只验证联动。
 - 同一报告 A14、A15 和原路线图 §3 的用量、错误状态也已变化。[Metrics.swift](../../../src/Core/LoomCore/Metrics.swift) 和 [UsageViews.swift](../../../src/macOS/App/UsageViews.swift) 已有回合用量与错误分类，复用这些数据和卡片，不扩展账户额度查询。
-- [数据文档的事件表说明](../../architecture/data.md#L29) 原先把文本和模型列入 `events`。[Service.flush](../../../src/Core/LoomCore/Service.swift#L136) 直接写 `turns.answer` 与 `journal.textDelta`，当前 `.model` 分支忽略上报。已按实际写入位置更正数据文档。
+- [数据文档的事件表说明](../../architecture/data.md#L29) 原先把文本和模型列入 `events`。[Service.flush](../../../src/Core/LoomCore/Service.swift#L136) 直接写 `turns.answer` 与 `journal.textDelta`，首批实现忽略 `.model` 上报，任务 2 已将上报模型写入 `turn_attempts`。已按实际写入位置更正数据文档。
 
 ## 3. 先交付失败恢复、会话隔离与换模
 
@@ -214,7 +214,7 @@ xcodebuild -project src/macOS/LoomDesktop.xcodeproj -scheme Loom \
 | --- | --- | --- |
 | 1a 失败恢复 | `Service`、`DaemonClient`、`DaemonWire`、`DaemonHost` 和 `ChatRetryTests`。旧后台隐藏 Chat 重试，仍可编辑原文。原回合保持不变，当前草稿有内容时可追加、替换或取消 | 重试、追加原文及草稿保护 UI 测试通过 |
 | 1b 会话隔离 | `Workspace`、`Composer`、`ConversationView`、`TerminalPage` 等。重启后 Full 恢复 Ask，新对话按项目分草稿。审批按会话和回合过滤，临时状态读取失败不再永久关闭提醒 | 状态验证和跨项目草稿、权限、双会话审批 UI 测试通过 |
-| 2 已有会话换模 | 待填 | 待实施 |
+| 2 已有会话换模 | `ChatModelChange`、`TurnAttempt`、`Service`、`ModelChoice` 和 `Workspace`。换模与重试共用受理事务，按回合展示模型，模型变化时重建上下文 | 已实现，验收见下文 |
 | 3–4 结构化事件与协议 | 先用 `ToolActivitySummary` 在 Chat 和 Research 按可辨认 ID 合并旧标签，无法可靠判断时隐藏计数。原始事件不变 | 去重完成，结构化详情与快照待实施 |
 | 5–7 增量显示、交互与性能 | `TranscriptScroll` 实现上翻暂停、回到底部和主动发送恢复。保留既有历史重读路径 | 基础跟随已实现，分页、跨会话阅读锚点、Markdown 缓存及性能基线待实施 |
 | 8 兼容与真实 Agent | 按 Agent 分别记录 | 待验收 |
@@ -228,3 +228,10 @@ xcodebuild -project src/macOS/LoomDesktop.xcodeproj -scheme Loom \
 - 临时验证程序以真实 `Workspace`、本机 `loomd`、离线 Claude 和通知替身验证项目继承、草稿隔离、重新创建 Workspace 后权限恢复、双会话审批、重试保留草稿和工具计数。滚动状态单独验证 7 个条件，未验证真实窗口的几何变化。
 - 前两次 UI 测试在启动应用前报 `Timed out while enabling automation mode`。随后在临时项目副本上复测，`UsageTests.testChatRetryAndEditProtectDraft` 和 `WorkspaceTests.testProjectDraftsAccessAndConcurrentApprovals` 均通过。此次只运行这两项 UI 测试。尚未进行真实 Codex、Claude 或 ACP 账号测试，未判断账号与网络可用性。旧版后台混用也待实测。
 - 合入时复核了 Swift 和 macOS 构建、CLI 冒烟和 P2 协议测试，均通过。并行构建时 `PipeInboxTests` 再次超时。保留原有断言和 5 秒超时，全量复跑 50 项通过、1 项可选跳过，单独复跑该用例也通过。
+
+### 2026-12-12 任务 2 验收
+
+- 在项目副本和独立 `LOOM_DATA_DIR` 运行 `swift test`，54 项中 53 项通过，可选的已安装 Claude 模拟网关用例按配置跳过。`swift build`、`scripts/debug.sh build`、CLI 冒烟、P2 和 P4 离线验收通过。覆盖原模型过期、回执写入回滚、换模重试、进程复用和切回默认等场景。
+- 新客户端连接上一版 `628f556` 的 `loomd`，换模请求在发出前被拒绝，普通发送与旧历史解码通过。临时程序用真实 Workspace、独立后台、离线 Claude 和通知替身，验证跨会话选择与草稿、撤销、换模重试及切回默认。
+- 新增 `UsageTests.testSwitchModelOnRetryKeepsDraftAndOtherChat`。本机 XCUITest 初始化自动化超时，重试时测试连接中断，停止了卡住的运行。另以独立资料目录和测试包标识启动 SwiftUI 窗口，用离线 Claude 复现模型不可用。从失败卡选择模型，撤销后从输入框选择 sonnet 并重试。核对历史、重建提示、草稿与数据库中的重试来源，均符合预期。截图保存在本机 `.designs/chat-core/model-retry-20261212.png`。
+- 本批未使用真实 Agent 账号，不判断账号、网络或模型访问权限。自定义 ACP 暂不提供已有会话换模。

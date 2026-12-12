@@ -26,7 +26,7 @@ extension ErrorKind {
     case .network: return "检查网络或代理后重试。"
     case .missingCLI: return "在设置中选择 Agent 程序。"
     case .outdatedCLI: return "升级 Agent 命令行后重新检测。"
-    case .model: return "在设置中换一个可用模型。"
+    case .model: return "请检查模型名称和账号访问权限。"
     case .emptyAnswer, .agent: return "可以重试这一轮。"
     }
   }
@@ -56,6 +56,9 @@ struct FailureCard: View {
   let kind: ErrorKind
   let canRetry: Bool
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
+  private var canChangeModel: Bool {
+    kind == .model && workspace.canPickChatModel && workspace.turns.last?.id == turn.id
+  }
   var body: some View {
     HStack(alignment: .top, spacing: 10) {
       Image(systemName: kind.symbol)
@@ -65,14 +68,15 @@ struct FailureCard: View {
         .background(Palette.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
       VStack(alignment: .leading, spacing: 3) {
         Text(kind.title).font(Typo.uiMedium).foregroundStyle(Palette.text)
-        Text(turn.detail.isEmpty ? kind.hint : turn.detail + " · " + kind.hint)
+        let hint = canChangeModel ? "选择其他模型后可以重试，原记录会保留。" : kind.hint
+        Text(turn.detail.isEmpty ? hint : turn.detail + " · " + hint)
           .font(Typo.caption)
           .foregroundStyle(Palette.text2)
           .lineLimit(3)
           .textSelection(.enabled)
       }
       Spacer(minLength: 8)
-      action
+      if canChangeModel { ModelChoice(workspace: workspace, recovery: true) } else { action }
     }
     .padding(10)
     .frame(maxWidth: .infinity, alignment: .leading)
