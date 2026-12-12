@@ -24,7 +24,7 @@ struct LoomApp: App {
     .windowStyle(.hiddenTitleBar)
     .commands {
       CommandGroup(replacing: .newItem) {
-        Button("新对话") { workspace.select(nil) }.keyboardShortcut("n")
+        Button("新对话") { workspace.newConversation() }.keyboardShortcut("n")
       }
       CommandGroup(replacing: .appSettings) {
         Button("Agent 设置…") { workspace.page = .settings }.keyboardShortcut(",")

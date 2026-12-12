@@ -77,6 +77,7 @@ private struct ReportSection: View {
   @State private var showTools = false
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
   var body: some View {
+    let tools = ToolActivitySummary(turn.tools)
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
         Text("Q\(index)")
@@ -93,11 +94,11 @@ private struct ReportSection: View {
       HStack(spacing: 8) {
         AgentAvatar(agent: agent, size: 18)
         Text(agent.name).font(Typo.caption.weight(.medium)).foregroundStyle(agent.tint)
-        if !turn.tools.isEmpty { ToolActivity(tools: turn.tools, open: $showTools) }
+        if !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
         Spacer(minLength: 0)
       }
-      if showTools { ToolList(tools: turn.tools) }
-      if turn.answer.isEmpty && turn.status == "running" { Thinking(agent: agent, activity: turn.tools.last, since: turn.metrics?.started) }
+      if showTools { ToolList(tools: tools.entries) }
+      if turn.answer.isEmpty && turn.status == "running" { Thinking(agent: agent, activity: tools.entries.last, since: turn.metrics?.started) }
       if !turn.answer.isEmpty {
         AnswerText(text: turn.answer) { url in
           if let ref = refs.first(where: { $0.matches(url) }) {

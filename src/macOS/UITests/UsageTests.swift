@@ -4,6 +4,47 @@ import XCTest
 /// Per-turn usage, conversation totals and the failure card's fix buttons, with the
 /// Claude fixture.
 final class UsageTests: XCTestCase {
+  func testChatRetryAndEditProtectDraft() throws {
+    continueAfterFailure = false
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let store = try Store(root: tmp.appendingPathComponent("data"))
+    let project = try store.register(tmp.path)
+    let c = try store.create(.chat, project: project.id, agent: .claude, title: "重试测试")
+    let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let app = XCUIApplication()
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": store.root.path, "LOOM_CLAUDE_PATH": fixture.path,
+      "LOOM_TEST_CHILD": tmp.appendingPathComponent("child").path,
+      "LOOM_CODEX_PATH": "/dev/null", "LOOM_OPENCODE_PATH": "/dev/null",
+    ]
+    app.launch()
+    defer { app.terminate() }
+    let row = app.buttons["conversation-" + c.id]
+    XCTAssertTrue(row.waitForExistence(timeout: 10))
+    row.click()
+    let editor = app.textViews.firstMatch
+    editor.click()
+    editor.typeText("RETRY")
+    app.buttons["send"].click()
+    let retry = app.buttons["turn-retry"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 12))
+    editor.click()
+    editor.typeText("next")
+    app.buttons["turn-edit"].click()
+    app.buttons["追加"].click()
+    XCTAssertEqual(editor.value as? String, "next\n\nRETRY")
+    retry.click()
+    XCTAssertTrue(app.staticTexts["First answer."].waitForExistence(timeout: 12))
+    XCTAssertTrue(app.buttons["1 次工具调用"].waitForExistence(timeout: 5))
+    XCTAssertEqual(editor.value as? String, "next\n\nRETRY")
+    XCTAssertFalse(retry.exists)
+    XCTAssertEqual(
+      try WorkspaceTests.values(store.root, "SELECT status||':'||question FROM turns ORDER BY rowid"),
+      ["failed:RETRY", "completed:RETRY"])
+  }
+
   func testUsageLineAndFailureFixes() throws {
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
