@@ -5,6 +5,23 @@ import XCTest
 @testable import LoomCore
 
 final class DaemonProfileTests: XCTestCase {
+  func testConcurrentPrivateDirectoryCreationAndUnsafeExistingPaths() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let root = base.appendingPathComponent("data/runtime-v2")
+    DispatchQueue.concurrentPerform(iterations: 16) { _ in
+      do { try DaemonProfile.privateDirectory(root) }
+      catch { XCTFail("Concurrent directory creation failed: \(error)") }
+    }
+    let link = base.appendingPathComponent("link")
+    try fm.createSymbolicLink(at: link, withDestinationURL: root)
+    XCTAssertThrowsError(try DaemonProfile.privateDirectory(link))
+    try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+    XCTAssertThrowsError(try DaemonProfile.privateDirectory(root))
+    XCTAssertEqual(try fm.attributesOfItem(atPath: root.path)[.posixPermissions] as? Int, 0o755)
+  }
+
   func testActiveLegacyLeasePreventsCutover() throws {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: base) }

@@ -122,7 +122,10 @@ extension DaemonClient {
       "interactive": interactive ? "1" : "0",
     ]
     p["retry"] = retryOf
-    return try rpc("run.start", p, env: environment)
+    // Research already supports retry on older daemons. Check Chat on the actual
+    // start connection, including any retransmission after a lost response.
+    let kind = try retryOf.map { _ in try self.conversation(conversation).kind }
+    return try rpc("run.start", p, env: environment, requiring: kind == .chat ? "chatRetry" : nil)
   }
   // Each pull reads a consistent high-water mark. The cursor moves only after
   // delivery, so a lost reply can be read again without losing committed bytes.

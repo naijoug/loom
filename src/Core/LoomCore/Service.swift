@@ -8,6 +8,18 @@ extension Store {
     else { throw LoomError("Invalid or oversized input") }
   }
 
+  static func replayPrompt(_ question: String, prior: [Turn], chatRetry: Bool) -> String {
+    // Skip entire chains of unsuccessful attempts before applying the history budget.
+    // The real last turn is still used to decide whether native resume is safe.
+    let recent = prior.reversed().lazy.filter { !chatRetry || $0.status == "completed" }.prefix(8)
+    guard !recent.isEmpty else { return question }
+    let turns = recent.reversed().map {
+      "User: \($0.question.prefix(1500))\nAssistant: \($0.answer.prefix(2500))"
+    }
+    return "Selected earlier turns (bounded history):\n" + turns.joined(separator: "\n")
+      + "\nCurrent user question:\n" + question
+  }
+
   /// Run on a worker thread. The calling host owns cancellation and receives committed events only.
   @discardableResult public func send(
     _ id: String, question: String, request: String = UUID().uuidString,
@@ -49,16 +61,19 @@ extension Store {
       try recover(id)
       if let found = try existing() { return found }
       let current = try conversation(id)
+      let prior = try history(id)
+      let chatRetry = current.kind == .chat && retryOf != nil
+      if let retryOf {
+        guard let last = prior.last, last.id == retryOf, last.question == question,
+          chatRetry
+            ? ["failed", "cancelled", "interrupted", "timedOut"].contains(last.status)
+            : !["completed", "running"].contains(last.status)
+        else { throw LoomError("Retry no longer matches the last failed question") }
+      }
       let settings = try agentSettings(current.agent, snapshot: environmentOverride)
       let executable = try settings.executable()
       let cwd = try directory(current)
       let run = runID
-      let prior = try history(id)
-      if let retryOf {
-        guard current.kind == .research, let last = prior.last, last.id == retryOf,
-          last.question == question, !["completed", "running"].contains(last.status)
-        else { throw LoomError("Retry no longer matches the last failed question") }
-      }
       // Bind native handles to the selected launcher so changing the executable replays Loom history.
       let permission = access.binding + ":"
       let configuration = try RuntimeConfiguration(
@@ -84,15 +99,8 @@ extension Store {
       defer { runtime.end(id) }
       let resume = session.configurationChanged ? nil : candidate
       func preparedPrompt(replay: Bool) -> String {
-        var prompt = question
-        if replay && !prior.isEmpty {
-          let turns = prior.suffix(8).map {
-            "User: \($0.question.prefix(1500))\nAssistant: \($0.answer.prefix(2500))"
-          }
-          prompt =
-            "Selected earlier turns (bounded history):\n" + turns.joined(separator: "\n")
-            + "\nCurrent user question:\n" + question
-        }
+        let prompt = replay
+          ? Self.replayPrompt(question, prior: prior, chatRetry: chatRetry) : question
         return c.kind == .research ? researchPrompt(prompt, hasProject: c.project != nil) : prompt
       }
       try transaction {
@@ -156,6 +164,7 @@ extension Store {
         }
       }
       do {
+        if cancellation.isCancelled { throw Stop.cancelled }
         let call = AgentCall(
           c: current, snapshot: settings.environment, executable: executable, directory: cwd,
           prompt: preparedPrompt(replay: resume == nil),

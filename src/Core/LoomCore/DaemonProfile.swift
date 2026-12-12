@@ -34,9 +34,16 @@ struct DaemonProfile {
   }
 
   static func privateDirectory(_ url: URL) throws {
-    try FileManager.default.createDirectory(
-      at: url, withIntermediateDirectories: true,
-      attributes: [.posixPermissions: 0o700])
+    // Concurrent cold starts can inspect the leaf before FileManager has applied
+    // its attributes. Give it the final mode at creation, never chmod an existing path.
+    let parent = url.deletingLastPathComponent()
+    if !FileManager.default.fileExists(atPath: parent.path) {
+      try FileManager.default.createDirectory(
+        at: parent, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    }
+    guard mkdir(url.path, 0o700) == 0 || errno == EEXIST else {
+      throw LoomError("Cannot create runtime directory: \(url.path)")
+    }
     var info = stat()
     guard lstat(url.path, &info) == 0, info.st_uid == geteuid(),
       info.st_mode & S_IFMT == S_IFDIR, info.st_mode & 0o077 == 0

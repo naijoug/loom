@@ -93,7 +93,7 @@ public final class DaemonClient: @unchecked Sendable {
   public func useEnvironment(_ env: LaunchEnvironment) { lock.withLock { snapshot = env } }
   var environment: LaunchEnvironment { lock.withLock { snapshot } }
 
-  private func connect(requiring capability: String?) throws -> LocalSocket {
+  private func connect() throws -> (socket: LocalSocket, capabilities: Set<String>) {
     var fd = loom_socket_connect(profile.socket)
     if fd < 0 {
       guard errno == ENOENT || errno == ECONNREFUSED else {
@@ -128,12 +128,12 @@ public final class DaemonClient: @unchecked Sendable {
     else {
       throw LoomError("Incompatible Loom runtime. Update both clients and loomd.")
     }
-    if let capability,
-      !(info["capabilities"] ?? "").split(separator: ",").contains(Substring(capability))
-    {
-      throw LoomError("当前 loomd 不支持 \(capability)。请先结束活动任务，再重启后台服务。")
-    }
-    return socket
+    let capabilities = (info["capabilities"] ?? "").split(separator: ",").map(String.init)
+    return (socket, Set(capabilities))
+  }
+  /// The normal polling request already negotiated capabilities on this socket.
+  public func revisionWithCapabilities() throws -> (revision: String, capabilities: Set<String>) {
+    try rpcWithCapabilities("revision", [:], env: nil, requiring: nil)
   }
   /// Returns false when macOS cannot register the bundled LaunchAgent (for example an
   /// ad-hoc signed local build); the caller then starts the bundled helper directly.
@@ -187,19 +187,26 @@ public final class DaemonClient: @unchecked Sendable {
     try p.run()
     return p
   }
-  func rpc<T: Decodable>(_ method: String, _ params: Fields = [:], env: LaunchEnvironment? = nil)
-    throws -> T
-  {
-    func invoke() throws -> T {
-      try wireDecode(
-        T.self,
-        connect(
-          requiring: method.hasPrefix("terminal.")
-            ? "terminal"
-            : method.hasPrefix("acp.")
-              ? "acp" : ["conversation.status", "conversation.read"].contains(method) ? "attention" : nil
-        ).call(
-          method, params: params, environment: env))
+  func rpc<T: Decodable>(
+    _ method: String, _ params: Fields = [:], env: LaunchEnvironment? = nil,
+    requiring capability: String? = nil
+  ) throws -> T {
+    try rpcWithCapabilities(method, params, env: env, requiring: capability).0
+  }
+  private func rpcWithCapabilities<T: Decodable>(
+    _ method: String, _ params: Fields, env: LaunchEnvironment?, requiring capability: String?
+  ) throws -> (T, Set<String>) {
+    func invoke() throws -> (T, Set<String>) {
+      let (socket, capabilities) = try connect()
+      let required: String?
+      if method.hasPrefix("terminal.") { required = "terminal" }
+      else if method.hasPrefix("acp.") { required = "acp" }
+      else if ["conversation.status", "conversation.read"].contains(method) { required = "attention" }
+      else { required = capability }
+      if let required, !capabilities.contains(required) {
+        throw LoomError("当前 loomd 不支持 \(required)。请先结束活动任务，再重启后台服务。")
+      }
+      return (try wireDecode(T.self, socket.call(method, params: params, environment: env)), capabilities)
     }
     do { return try invoke() } catch is LostConnection {
       if ["terminal.attach", "terminal.hook.set"].contains(method) {
