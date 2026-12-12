@@ -26,8 +26,8 @@
 | `projects` | 已登记的项目路径 |
 | `conversations` | Chat / Research 会话：所属项目、Agent、模型、Agent 原生会话 ID（`native`） |
 | `turns` | 每回合的问题、回答、状态与说明；`(conversation, request)` 唯一，保证重试幂等 |
-| `events` | 回合事件（文本、工具、运行时、模型等） |
-| `journal` | 由触发器从 `events` / `turns` 生成的带序号日志，供 `run.subscribe` 按游标读取 |
+| `events` | 开始、工具、运行时、审批、上下文重建与结束等事件。适配器上报的实际模型目前不写入此表 |
+| `journal` | 供 `run.subscribe` 按游标读取的带序号日志。触发器写入一般事件和异常中断，`Service.flush` 在追加 `turns.answer` 的同一事务直接写入 `textDelta` |
 | `receipts` | 写请求的幂等回执（方法、请求编号、参数签名、结果） |
 | `approvals` | 审批请求、投递阶段与决定 |
 | `research_requests` | Research 创建请求与会话的对应关系 |
