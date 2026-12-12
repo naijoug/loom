@@ -130,7 +130,7 @@ struct SidebarView: View {
         .buttonStyle(.icon)
         .help("隐藏侧栏（⌃⌘S）")
         Button {
-          workspace.select(nil)
+          workspace.newConversation()
         } label: {
           Image(systemName: "square.and.pencil")
         }

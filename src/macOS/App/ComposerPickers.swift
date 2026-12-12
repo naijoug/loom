@@ -347,7 +347,7 @@ struct AccessChoice: View {
         tint: current == .ask ? nil : current.tint),
       id: "turn-access", help: "遇到需要审批的操作时由谁决定"
     ) { close in
-      PickerPanel(title: "遇到需要审批的操作时", footer: "对之后发送的每条消息生效。全部授权在重启 Loom 后恢复为问我。", width: 320) {
+      PickerPanel(title: "遇到需要审批的操作时", footer: "仅对本次对话生效。全部授权在重启 Loom 后恢复为问我。", width: 320) {
         ForEach(AccessMode.chat, id: \.self) { mode in
           let supported = agent.supports(mode)
           PickerRow(

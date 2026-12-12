@@ -6,7 +6,7 @@ import XCTest
 final class WorkspaceTests: XCTestCase {
   // The sandboxed XCTest runner can inspect its own temporary profile. Actual
   // cross-client socket assertions are driven by the standalone CLI process.
-  private func values(_ root: URL, _ query: String) throws -> [String] {
+  static func values(_ root: URL, _ query: String) throws -> [String] {
     var db: OpaquePointer?
     var statement: OpaquePointer?
     defer {
@@ -27,6 +27,80 @@ final class WorkspaceTests: XCTestCase {
       }
     }
   }
+  private func values(_ root: URL, _ query: String) throws -> [String] {
+    try Self.values(root, query)
+  }
+
+  func testProjectDraftsAccessAndConcurrentApprovals() throws {
+    continueAfterFailure = false
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let store = try Store(root: tmp.appendingPathComponent("data"))
+    func chat(_ name: String) throws -> Conversation {
+      let folder = tmp.appendingPathComponent(name)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      return try store.create(.chat, project: store.register(folder.path).id, agent: .claude, title: name)
+    }
+    let a = try chat("Alpha")
+    let b = try chat("Beta")
+    let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let app = XCUIApplication()
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": store.root.path, "LOOM_CLAUDE_PATH": fixture.path,
+      "LOOM_CODEX_PATH": "/dev/null", "LOOM_OPENCODE_PATH": "/dev/null",
+    ]
+    func select(_ c: Conversation) {
+      let row = app.buttons["conversation-" + c.id]
+      XCTAssertTrue(row.waitForExistence(timeout: 10))
+      row.click()
+    }
+    func mode(_ value: String, verify: Bool = false) {
+      app.buttons["turn-access"].click()
+      let button = app.buttons["access-mode-" + value]
+      XCTAssertTrue(button.waitForExistence(timeout: 3))
+      if verify { XCTAssertTrue(button.isSelected) }
+      button.click()
+    }
+    let editor = app.textViews.firstMatch
+    app.launch()
+    defer { app.terminate() }
+    select(a)
+    mode("auto")
+    mode("full")
+    app.typeKey("n", modifierFlags: .command)
+    mode("ask", verify: true)
+    editor.click()
+    editor.typeText("draft A")
+    select(b)
+    mode("ask", verify: true)
+    app.typeKey("n", modifierFlags: .command)
+    XCTAssertEqual(editor.value as? String, "")
+    editor.click()
+    editor.typeText("draft B")
+    select(a)
+    mode("full", verify: true)
+    app.typeKey("n", modifierFlags: .command)
+    XCTAssertEqual(editor.value as? String, "draft A")
+    app.terminate()
+    app.launch()
+    select(a)
+    mode("ask", verify: true)
+    for c in [a, b] {
+      select(c)
+      XCTAssertFalse(app.buttons["approval-allow"].exists)
+      editor.click()
+      editor.typeText("APPROVAL")
+      app.buttons["send"].click()
+      XCTAssertTrue(app.buttons["approval-allow"].waitForExistence(timeout: 10))
+    }
+    app.buttons["approval-deny"].click()
+    XCTAssertTrue(app.staticTexts["denied"].waitForExistence(timeout: 8))
+    select(a)
+    app.buttons["approval-allow"].click()
+    XCTAssertTrue(app.staticTexts["approved"].waitForExistence(timeout: 8))
+  }
+
   func testNativeWindowAndResearchComposer() throws {
     let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: data) }
@@ -144,6 +218,11 @@ final class WorkspaceTests: XCTestCase {
     app.launch()
     defer { app.terminate() }
     if external == nil {
+      // Reopening on the new-chat page offers navigation, never a cross-chat allow button.
+      let open = app.buttons["approval-open"]
+      XCTAssertTrue(open.waitForExistence(timeout: 8))
+      XCTAssertFalse(app.buttons["approval-allow"].exists)
+      open.click()
       let allow = app.buttons["approval-allow"]
       XCTAssertTrue(allow.waitForExistence(timeout: 8))
       allow.click()

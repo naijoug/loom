@@ -56,32 +56,6 @@ struct ConversationHeader: View {
   }
 }
 
-/// Scroll view that follows new turns and streaming answers.
-struct ScrollToBottom<Content: View>: View {
-  @ObservedObject var workspace: Workspace
-  @ViewBuilder var content: () -> Content
-  var body: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        content()
-        Color.clear.frame(height: 1).id("bottom")
-      }
-      .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
-      .onChange(of: workspace.selected) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-      .onChange(of: workspace.turns.count) { _, _ in
-        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
-      }
-      .onChange(of: workspace.turns.last?.answer) { _, _ in
-        if workspace.turns.last?.status == "running" { proxy.scrollTo("bottom", anchor: .bottom) }
-      }
-      // A finished turn grows (usage line, failure card): keep its end in view.
-      .onChange(of: workspace.turns.last?.status) { _, _ in
-        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
-      }
-    }
-  }
-}
-
 /// Composer area pinned to the bottom of a page, with notices and approvals above it.
 struct ComposerDock: View {
   @ObservedObject var workspace: Workspace
@@ -99,8 +73,10 @@ struct ComposerDock: View {
           Button("打开设置") { workspace.page = .settings }.buttonStyle(.loom(small: true))
         }
       }
-      if let request = workspace.permission {
-        ApprovalCard(workspace: workspace, request: request)
+      if let request = workspace.currentApprovals.first {
+        ApprovalCard(workspace: workspace, request: request).id(request.id)
+      } else if let other = workspace.pending.first {
+        ApprovalLink(workspace: workspace, request: other)
       }
       Composer(workspace: workspace)
     }
@@ -155,6 +131,7 @@ private struct ChatTurn: View {
   @Environment(\.agentSkin) private var skin
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
   var body: some View {
+    let tools = ToolActivitySummary(turn.tools)
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Spacer(minLength: 96)
@@ -170,12 +147,12 @@ private struct ChatTurn: View {
         HStack(spacing: 8) {
           AgentAvatar(agent: agent, size: 22)
           Text(agent.name).font(Typo.uiMedium).foregroundStyle(agent.tint)
-          if !turn.tools.isEmpty { ToolActivity(tools: turn.tools, open: $showTools) }
+          if !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
           Spacer(minLength: 0)
         }
-        if showTools { ToolList(tools: turn.tools) }
+        if showTools { ToolList(tools: tools.entries) }
         if turn.answer.isEmpty && turn.status == "running" {
-          Thinking(agent: agent, activity: turn.tools.last, since: turn.metrics?.started)
+          Thinking(agent: agent, activity: tools.entries.last, since: turn.metrics?.started)
         }
         if !turn.answer.isEmpty { AnswerText(text: turn.answer) }
         TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
@@ -227,7 +204,8 @@ struct Thinking: View {
 
 /// Toggle for the tools the agent used in a turn; the list expands inline below.
 struct ToolActivity: View {
-  let tools: [String]
+  let tools: ToolActivitySummary
+  private var title: String { tools.count.map { "\($0) 次工具调用" } ?? "工具活动" }
   @Binding var open: Bool
   var body: some View {
     Button {
@@ -235,7 +213,7 @@ struct ToolActivity: View {
     } label: {
       HStack(spacing: 5) {
         Image(systemName: "wrench.and.screwdriver").font(.system(size: 10, weight: .semibold))
-        Text("\(tools.count) 次工具调用")
+        Text(title)
         Image(systemName: "chevron.down")
           .font(.system(size: 8, weight: .bold))
           .rotationEffect(.degrees(open ? 180 : 0))
@@ -248,7 +226,7 @@ struct ToolActivity: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel("工具活动 \(tools.count) 项")
+    .accessibilityLabel(title)
   }
 }
 
@@ -280,9 +258,10 @@ struct TurnFooter: View {
     let failure = turn.status == "failed" ? turn.errorKind : nil
     let showStatus = turn.status != "completed" && failure == nil
     let ended = isLast && turn.status != "running" && turn.status != "completed"
-    let retry = workspace.kind == .research && ended && failure == nil
+    let chat = workspace.kind == .chat
+    let retry = ended && (chat ? workspace.chatRetrySupported : failure == nil)
     if let failure {
-      FailureCard(workspace: workspace, turn: turn, kind: failure, canRetry: ended)
+      FailureCard(workspace: workspace, turn: turn, kind: failure, canRetry: ended && !chat)
     }
     HStack(spacing: 8) {
       if showStatus { TurnStatusBadge(status: turn.status) }
@@ -290,7 +269,7 @@ struct TurnFooter: View {
         Text(turn.detail).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(2)
           .textSelection(.enabled)
       }
-      if retry {
+      if retry && !chat {
         Button {
           workspace.send(retry: turn)
         } label: {
@@ -323,10 +302,46 @@ struct TurnFooter: View {
         .accessibilityLabel("复制回答")
       }
     }
+    if chat && ended {
+      VStack(alignment: .leading, spacing: 6) {
+        if retry {
+          Text("上次可能已修改文件。重试权限 · \(workspace.access(for: workspace.activeAgent).title)")
+            .font(Typo.caption).foregroundStyle(Palette.text2)
+        }
+        HStack {
+          if retry {
+            Button { workspace.send(retry: turn) } label: {
+              Label("重试", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.loom(small: true))
+            .accessibilityIdentifier("turn-retry")
+            .disabled(workspace.selectedAgent?.available != true)
+          }
+          InsertDraftButton(workspace: workspace, text: turn.question)
+        }
+        .disabled(workspace.selected.map(workspace.active.contains) == true)
+      }
+    }
   }
 }
 
-/// Pending tool approval, shown above the composer (or at the bottom of other pages).
+/// A request from another chat is actionable only after navigating to its source.
+struct ApprovalLink: View {
+  @ObservedObject var workspace: Workspace
+  let request: PermissionRequest
+  var body: some View {
+    Button {
+      workspace.open(request.conversation, kind: .chat)
+    } label: {
+      let title = workspace.statuses[request.conversation]?.title.nilIfEmpty ?? request.agent.name
+      Label("前往审批 · \(title)", systemImage: "hand.raised").lineLimit(1)
+    }
+    .buttonStyle(.loom(small: true))
+    .accessibilityIdentifier("approval-open")
+  }
+}
+
+/// Pending tool approval in the chat that owns it.
 struct ApprovalCard: View {
   @ObservedObject var workspace: Workspace
   let request: PermissionRequest
@@ -340,6 +355,9 @@ struct ApprovalCard: View {
           .background(Palette.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
         VStack(alignment: .leading, spacing: 4) {
           Text("\(request.agent.name) 请求执行 \(request.tool)").font(Typo.uiMedium)
+          if workspace.currentApprovals.count > 1 {
+            Text("另有 \(workspace.currentApprovals.count - 1) 项等待审批").font(Typo.caption)
+          }
           Text(
             workspace.items.first(where: { $0.id == request.conversation })?.title
               ?? request.conversation

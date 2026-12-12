@@ -29,30 +29,41 @@ struct SourcePreview {
   @Published var turns = [Turn]()
   @Published var kind = Kind.chat
   @Published var selected: String?
-  @Published var project: String?
+  @Published var project: String? {
+    didSet { if project != oldValue { newAccess = .ask } }
+  }
+  private var chatProject: String?
+  private var researchProject: String?
   @Published var localAgents = [LocalAgentSettings]()
-  @Published var agent = Agent.codex
+  @Published var agent = Agent.codex {
+    didSet { if agent != oldValue { newAccess = .ask } }
+  }
   @Published var model = ""
   /// Models each agent reported, loaded when the model picker first opens.
   @Published var modelLists = [Agent: [String]]()
   @Published var modelFailures = [Agent: String]()
   @Published var loadingModels = Set<Agent>()
-  @Published var drafts = [String: String]()
+  @Published private var drafts = [String: String]()
+  @Published private var unsent = [String: [String]]()
+  @Published private(set) var focusRequest = 0
   @Published var error: String?
   private let clientID = UUID().uuidString
-  @Published var permission: PermissionRequest?
+  var currentApprovals: [PermissionRequest] {
+    guard let selected, let run = turns.last, run.status == "running" else { return [] }
+    return pending.filter { $0.conversation == selected && $0.runID == run.id }
+  }
+  private var approvalRevision = 0
   func answer(_ request: PermissionRequest, allow: Bool) {
-    do {
-      let result = try db?.answer(request.id.uuidString, allow: allow)
-      if result == .conflict || result == .expired { error = "此审批已处理或已过期。" }
-      permission = try db?.pending(client: clientID).first
-    } catch { self.error = error.localizedDescription }
+    guard currentApprovals.first?.id == request.id else { return }
+    answer(approval: request.id.uuidString, allow: allow)
   }
   @Published var active = Set<String>()
   /// What each conversation needs from the user, from loomd; empty when loomd predates it.
   @Published var statuses = [String: ConversationStatus]()
   /// False once loomd reports it has no `attention` capability; the App then behaves as before.
-  private var attentionSupported = true
+  private var attentionSupported = false
+  @Published private(set) var chatRetrySupported = false
+  private var statusRetry = false
   private var statusBaseline = false
   /// Every approval waiting, for the menu bar and notifications.
   @Published var pending = [PermissionRequest]()
@@ -61,8 +72,9 @@ struct SourcePreview {
     do {
       let result = try db?.answer(id, allow: allow)
       if result == .conflict || result == .expired { error = "此审批已处理或已过期。" }
+      approvalRevision += 1
       pending = try db?.pending(client: clientID) ?? []
-      permission = pending.first
+      AttentionCenter.shared.withdraw(keeping: pending)
       refreshStatuses()
     } catch { self.error = error.localizedDescription }
   }
@@ -87,10 +99,10 @@ struct SourcePreview {
     guard attentionSupported, connected, let db else { return }
     do {
       apply(try db.statuses())
+      statusRetry = false
     } catch {
-      // An older loomd: keep the window working without states.
-      attentionSupported = false
-      statuses = [:]
+      if !statusRetry { self.error = "会话状态同步失败，正在重试。" }
+      statusRetry = true
     }
   }
   private func apply(_ list: [ConversationStatus]) {
@@ -118,12 +130,25 @@ struct SourcePreview {
       statuses[id] = seen
     } catch { self.error = error.localizedDescription }
   }
-  /// Who decides approvals in Chat. Ask and auto are remembered; full access lasts until relaunch.
-  @Published var access: AccessMode =
-    UserDefaults.standard.string(forKey: "accessMode").flatMap(AccessMode.init(rawValue:))
-    .flatMap { AccessMode.chat.contains($0) && $0 != .full ? $0 : nil } ?? .ask
-  {
-    didSet { if access != .full { UserDefaults.standard.set(access.rawValue, forKey: "accessMode") } }
+  /// A new chat never inherits another conversation's authority.
+  @Published private var newAccess = AccessMode.ask
+  @Published private var sessionAccess = [String: AccessMode]()
+  private let profile = ProcessInfo.processInfo.environment["LOOM_DATA_DIR"] ?? "default"
+  var access: AccessMode {
+    get {
+      guard kind == .chat else { return .read }
+      guard let selected else { return newAccess }
+      if let mode = sessionAccess[selected] { return mode }
+      let key = "chatAccess.\(profile).\(selected)"
+      return UserDefaults.standard.string(forKey: key) == AccessMode.auto.rawValue ? .auto : .ask
+    }
+    set {
+      guard kind == .chat, AccessMode.chat.contains(newValue) else { return }
+      guard let selected else { newAccess = newValue; return }
+      let restored: AccessMode = newValue == .full ? .ask : newValue
+      UserDefaults.standard.set(restored.rawValue, forKey: "chatAccess.\(profile).\(selected)")
+      sessionAccess[selected] = newValue
+    }
   }
   /// The mode a send uses: an agent without the chosen mode falls back to ask.
   func access(for agent: Agent) -> AccessMode { agent.supports(access) ? access : .ask }
@@ -139,7 +164,16 @@ struct SourcePreview {
   private var revision = ""
   private var draftEdits = [String: UInt64]()
   var item: Conversation? { items.first { $0.id == selected } }
-  var draftKey: String { selected ?? "new-" + kind.rawValue }
+  var draftKey: String { selected ?? "new-\(kind.rawValue)-\(project ?? "none")" }
+  var unsentMessage: String? { unsent[draftKey]?.first }
+  func insertDraft(_ text: String, append: Bool, recovering: Bool = false) {
+    if recovering {
+      guard unsentMessage == text else { return }
+      unsent[draftKey]?.removeFirst()
+    }
+    draft = append && !draft.isEmpty ? draft + "\n\n" + text : text
+    focusRequest += 1
+  }
   var draft: String {
     get { drafts[draftKey, default: ""] }
     set {
@@ -212,26 +246,45 @@ struct SourcePreview {
     guard !polling, let db else { return }
     polling = true
     let client = clientID
+    let approvalsAtStart = approvalRevision
     Task {
       defer { polling = false }
       do {
-        let (latest, pending) = try await Task.detached {
-          (try db.revision(), try db.pending(client: client))
+        let (server, pending) = try await Task.detached {
+          (try db.revisionWithCapabilities(), try db.pending(client: client))
         }.value
+        guard approvalsAtStart == approvalRevision else { return }
+        let attention = server.capabilities.contains("attention")
+        let retry = server.capabilities.contains("chatRetry")
+        let capabilitiesChanged = !connected || attention != attentionSupported || retry != chatRetrySupported
+        if capabilitiesChanged {
+          attentionSupported = attention
+          chatRetrySupported = retry
+          if !attention {
+            statuses = [:]
+            statusBaseline = false
+            statusRetry = false
+            AttentionCenter.shared.badge(0)
+          }
+        }
         connected = true
-        permission = pending.first
         let changed = pending.map(\.id) != self.pending.map(\.id)
-        if changed { self.pending = pending }
-        if latest != revision {
+        if changed {
+          self.pending = pending
+          AttentionCenter.shared.withdraw(keeping: pending)
+        }
+        if server.revision != revision || capabilitiesChanged {
           reload()
           refreshAgents()
-        } else if changed {
+        } else if changed || statusRetry {
           refreshStatuses()
-          AttentionCenter.shared.withdraw(keeping: pending)
         } else {
           markVisibleRead()
         }
-      } catch { self.error = error.localizedDescription }
+      } catch {
+        connected = false
+        self.error = error.localizedDescription
+      }
     }
   }
   private func followSelection() {
@@ -277,13 +330,26 @@ struct SourcePreview {
   }
   func select(_ id: String?) {
     page = .conversations
-    if id != selected { source = nil }
+    if id != selected {
+      source = nil
+      turns = []
+      newAccess = .ask
+    }
     selected = id
     reload()
   }
+  func newConversation() {
+    if let item { project = item.project }
+    newAccess = .ask
+    select(nil)
+  }
   func change(_ newKind: Kind) {
     page = .conversations
+    guard newKind != kind else { newConversation(); return }
+    if kind == .chat { chatProject = project } else { researchProject = project }
     kind = newKind
+    project = newKind == .chat ? chatProject : researchProject
+    newAccess = .ask
     if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
       agent = first.agent
       model = ""
@@ -333,6 +399,11 @@ struct SourcePreview {
     do {
       let oldKey = draftKey
       guard selected == nil || item != nil else { throw LoomError("请重新选择要继续的会话。") }
+      if let retry {
+        guard let selected, !active.contains(selected), turns.last?.id == retry.id,
+          kind == .research || chatRetrySupported else { return }
+      }
+      let creating = selected == nil
       let c =
         try item
         ?? db.create(kind, project: project, agent: agent, model: model.isEmpty ? nil : model)
@@ -344,6 +415,10 @@ struct SourcePreview {
       let editAtSubmission = draftEdits[id, default: 0]
       if retry == nil { drafts[oldKey] = "" }
       selected = id
+      if creating {
+        if c.kind == .chat { access = mode }
+        newAccess = .ask
+      }
       reload()
       Task {
         do {
@@ -354,10 +429,12 @@ struct SourcePreview {
           }.value
         } catch {
           self.error = error.localizedDescription
-          if retry == nil, draftEdits[id, default: 0] == editAtSubmission,
-            drafts[id, default: ""].isEmpty
-          {
-            drafts[id] = submittedDraft
+          if retry == nil, let submittedDraft {
+            if draftEdits[id, default: 0] == editAtSubmission, drafts[id, default: ""].isEmpty {
+              drafts[id] = submittedDraft
+            } else {
+              unsent[id, default: []].append(submittedDraft)
+            }
           }
         }
         active.remove(id)

@@ -54,12 +54,12 @@ struct TerminalPage: View {
             }.buttonStyle(.icon).accessibilityLabel("关闭")
           }
         }
-        if let request = workspace.permission {
-          ApprovalCard(workspace: workspace, request: request)
+        if let request = workspace.pending.first {
+          ApprovalLink(workspace: workspace, request: request)
         }
       }
       .padding(.horizontal, 16)
-      .padding(.bottom, message == nil && workspace.permission == nil ? 0 : 12)
+      .padding(.bottom, message == nil && workspace.pending.isEmpty ? 0 : 12)
     }
     .task {
       if !workspace.terminalAgents.contains(where: { $0.agent == agent }),

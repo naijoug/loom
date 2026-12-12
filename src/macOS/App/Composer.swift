@@ -17,6 +17,13 @@ struct Composer: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      if let message = workspace.unsentMessage {
+        HStack {
+          Text("上次发送未成功").font(Typo.caption)
+          Spacer()
+          InsertDraftButton(workspace: workspace, text: message, recovering: true)
+        }
+      }
       VStack(alignment: .leading, spacing: 8) {
         editor
         HStack(spacing: 6) {
@@ -62,6 +69,7 @@ struct Composer: View {
         .lineSpacing(2)
         .scrollContentBackground(.hidden)
         .focused($focused)
+        .onChange(of: workspace.focusRequest) { focused = true }
         .accessibilityLabel("Message")
     }
     .frame(minHeight: 42, maxHeight: 220)
@@ -125,6 +133,36 @@ struct Composer: View {
       AgentChoice(workspace: workspace)
       ModelChoice(workspace: workspace)
     }
+  }
+}
+
+/// Reuse a previous question without silently discarding an in-progress draft.
+struct InsertDraftButton: View {
+  @ObservedObject var workspace: Workspace
+  let text: String
+  var recovering = false
+  @State private var choosing = false
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if choosing {
+        Button("追加") { insert(append: true) }
+        Button("替换草稿") { insert(append: false) }
+        Button("取消") { choosing = false }
+      } else {
+        Button(recovering ? "取回原文" : "编辑后发送") {
+          if workspace.draft.isEmpty { insert(append: false) } else { choosing = true }
+        }
+        .accessibilityIdentifier(recovering ? "recover-draft" : "turn-edit")
+      }
+    }
+    .buttonStyle(.loom(small: true))
+    .onChange(of: workspace.draftKey) { choosing = false }
+  }
+
+  private func insert(append: Bool) {
+    workspace.insertDraft(text, append: append, recovering: recovering)
+    choosing = false
   }
 }
 
