@@ -26,6 +26,7 @@ extension Store {
     allowWrite: Bool = false, access: AccessMode? = nil,
     cancellation: Cancellation = Cancellation(),
     timeout: TimeInterval = 300, approvals: PermissionBroker? = nil, retryOf: String? = nil,
+    modelChange: ChatModelChange? = nil,
     environmentOverride: LaunchEnvironment? = nil, runID: String = UUID().uuidString,
     onStarted: ((String) throws -> Void)? = nil,
     emit: @escaping (RunEvent) -> Void = { _ in }
@@ -60,9 +61,9 @@ extension Store {
     return try withExtendedLifetime(owner) {
       try recover(id)
       if let found = try existing() { return found }
-      let current = try conversation(id)
+      let original = try conversation(id)
       let prior = try history(id)
-      let chatRetry = current.kind == .chat && retryOf != nil
+      let chatRetry = original.kind == .chat && retryOf != nil
       if let retryOf {
         guard let last = prior.last, last.id == retryOf, last.question == question,
           chatRetry
@@ -70,7 +71,9 @@ extension Store {
             : !["completed", "running"].contains(last.status)
         else { throw LoomError("Retry no longer matches the last failed question") }
       }
-      let settings = try agentSettings(current.agent, snapshot: environmentOverride)
+      let settings = try agentSettings(original.agent, snapshot: environmentOverride)
+      let current = try applying(modelChange, to: original, defaultModel: settings.model)
+      let modelChanged = current.model != original.model
       let executable = try settings.executable()
       let cwd = try directory(current)
       let run = runID
@@ -92,21 +95,27 @@ extension Store {
         }
         return nil
       }
-      // Rebuild context after interrupted runs or changes in permission.
-      let candidate = prior.last?.status == "completed" ? native : nil
+      // A model change invalidates legacy native handles too, even without a live process.
+      let candidate = !modelChanged && prior.last?.status == "completed" ? native : nil
       let session = runtime.startOrResume(
         id, configuration: configuration.live, previousRun: prior.last?.id, native: candidate)
       defer { runtime.end(id) }
       let resume = session.configurationChanged ? nil : candidate
       func preparedPrompt(replay: Bool) -> String {
         let prompt = replay
-          ? Self.replayPrompt(question, prior: prior, chatRetry: chatRetry) : question
+          ? Self.replayPrompt(question, prior: prior, chatRetry: chatRetry || modelChanged) : question
         return c.kind == .research ? researchPrompt(prompt, hasProject: c.project != nil) : prompt
       }
       try transaction {
         try rows(
           "INSERT INTO turns(id,conversation,request,question,status) VALUES(?,?,?,?,'running')",
           [run, id, request, question])
+        if modelChanged {
+          try rows("UPDATE conversations SET model=?,native=NULL WHERE id=?", [current.model, id])
+        }
+        try rows(
+          "INSERT INTO turn_attempts(turn,retryOf,requestedModel,modelChanged) VALUES(?,?,?,?)",
+          [run, retryOf, current.model, modelChanged ? "1" : "0"])
         try startMetrics(run)
         try onStarted?(run)
         try rows(
@@ -132,6 +141,7 @@ extension Store {
       var state = "completed"
       var detail = ""
       var nextNative: String?
+      var reportedModel: String?
       var lastFlush = ProcessInfo.processInfo.systemUptime
       func flush() throws {
         guard !pending.isEmpty else { return }
@@ -177,7 +187,12 @@ extension Store {
           case .runtime(let status):
             try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "runtime", status])
             emit(RunEvent("runtime", run, status))
-          case .model: break
+          case .model(let name):
+            if !name.isEmpty, name.utf8.count <= 160,
+              name.rangeOfCharacter(from: .controlCharacters) == nil
+            {
+              reportedModel = name
+            }
           case .usage(let usage):
             try self.recordUsage(run, usage)
           case .replay(let reason):
@@ -237,6 +252,9 @@ extension Store {
         try saveReferences(references, for: run)
         try rows("INSERT INTO events VALUES(?,?,?)", [run, "finished", state])
         try rows("UPDATE turns SET status=?,detail=? WHERE id=?", [state, detail, run])
+        if let reportedModel {
+          try rows("UPDATE turn_attempts SET reportedModel=? WHERE turn=?", [reportedModel, run])
+        }
         try finishMetrics(run, errorKind: state == "failed" ? ErrorKind.of(detail) : nil)
         try rows(
           "UPDATE conversations SET native=? WHERE id=?",

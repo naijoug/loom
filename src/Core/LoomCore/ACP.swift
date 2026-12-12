@@ -133,11 +133,14 @@ private final class ACPPeer {
     var options = setup["configOptions"] as? [JSON] ?? []
     let modelOption = options.first { $0["category"] as? String == "model" }?["id"] as? String
     func select(_ category: String, _ value: String) throws {
+      func selectionError(_ message: String) -> LoomError {
+        LoomError(category == "model" ? "\(Diagnostic.model) · \(message)" : message)
+      }
       if let option = options.first(where: { $0["category"] as? String == category }),
         let key = option["id"] as? String
       {
         guard Self.offered(option).contains(value) else {
-          throw LoomError("ACP 未提供 \(category) 选项 \(value)。")
+          throw selectionError("ACP 未提供 \(category) 选项 \(value)。")
         }
         if option["currentValue"] as? String != value {
           let result = try request(
@@ -148,7 +151,7 @@ private final class ACPPeer {
               $0["id"] as? String == key && $0["currentValue"] as? String == value
             })
           else {
-            throw LoomError("ACP 未确认 \(category) 选择。")
+            throw selectionError("ACP 未确认 \(category) 选择。")
           }
         }
       } else if category == "model", let models = setup["models"] as? JSON,
@@ -158,7 +161,7 @@ private final class ACPPeer {
       {
         _ = try request("session/set_model", ["sessionId": sid, "modelId": value])
       } else {
-        throw LoomError("ACP 未协商 \(category) 选择能力。")
+        throw selectionError("ACP 未协商 \(category) 选择能力。")
       }
     }
     if let model { try select("model", model) }
@@ -166,7 +169,9 @@ private final class ACPPeer {
     if let modelOption {
       let selected =
         options.first { $0["id"] as? String == modelOption }?["currentValue"] as? String
-      if let model, selected != model { throw LoomError("ACP 最终配置未确认请求的模型。") }
+      if let model, selected != model {
+        throw LoomError("\(Diagnostic.model) · ACP 最终配置未确认请求的模型。")
+      }
       return selected
     }
     return model ?? (setup["models"] as? JSON)?["currentModelId"] as? String

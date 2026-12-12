@@ -86,6 +86,8 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 "$LOOM_BIN" chat logs "$chat_id"
 ```
 
+已有 Chat 可在输入框左下角选择下一轮模型。选择后可撤销，发送或重试被后台受理时才更改这个会话。选择「默认」会读取当时的 Agent 默认设置，没有指定默认模型时由 Agent 决定。模型变更后用最近 8 轮以内的成功问答重建上下文，原记录和其他会话不变。模型不可用时，也可从最后一轮失败卡片选择模型再重试。此功能适用于 Codex、Claude Code 和 OpenCode，需后台支持 `chatModel`。Research 和自定义 ACP 会话保持原模型。
+
 桌面与 CLI 可交替使用同一个会话，同时写入会返回 busy。Ctrl-C 停止当前 CLI 发起的回合。退出窗口或关闭 CLI 后，daemon 继续执行。Agent 断线或 daemon 强退后，Loom 保留已提交的正文，恢复时标为 interrupted。以相同的 `--request-id` 重试 `research new` 时，CLI 复用研究 ID 和首轮执行，同时检查项目、Agent、模型和问题是否一致。用 `--timeout-seconds` 设定时间上限。运行状态的退出码为成功 0、执行失败 1、用法错误 2、Agent 断连或运行已中断 3、超时 124、用户停止 130。
 
 ### 会话复用与审批

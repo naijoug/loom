@@ -184,6 +184,7 @@ with tempfile.TemporaryDirectory(prefix="loom-p2-") as tmp:
     retry = dict(conversation=retry_chat, question="RETRY", retry=original["id"], access="ask",
                  interactive="1", request=str(uuid.uuid4()))
     assert "error" in retry_profile.mutation("run.start", dict(retry, question="changed"))
+    retry.update(expectedModel="", nextModel="opus")
     retry_profile.mutation("run.start", retry, drop_reply=True)
     retried = retry_profile.mutation("run.start", retry)["result"]
     retry_profile.cli("run", "watch", retried)
@@ -192,7 +193,26 @@ with tempfile.TemporaryDirectory(prefix="loom-p2-") as tmp:
     history = json.loads(retry_profile.cli("chat", "show", retry_chat, "--json"))
     assert [t["status"] for t in history] == ["failed", "completed"], history
     assert history[0] == original and history[1]["id"] == retried
+    assert history[1]["attempt"]["retryOf"] == original["id"]
+    assert history[1]["attempt"]["requestedModel"] == "opus"
+    assert "error" in retry_profile.mutation("run.start", dict(retry, nextModel="sonnet"))
     print("Passed Chat retry after lost reply, request deduplication and stale retry rejection")
+
+    def check_model(answer, changed, **params):
+        change = dict(conversation=retry_chat, question="CHECK_MODEL", access="ask",
+                      interactive="1", request=str(uuid.uuid4()), **params)
+        run = retry_profile.mutation("run.start", change)["result"]
+        retry_profile.cli("run", "watch", run)
+        turn = json.loads(retry_profile.cli("chat", "show", retry_chat, "--json"))[-1]
+        assert turn["answer"] == answer, turn
+        assert turn["attempt"]["modelChanged"] == changed
+        assert turn["attempt"]["reportedModel"] == "actual-" + answer.split()[0]
+
+    check_model("opus resume direct", False)
+    check_model("sonnet fresh replay", True, expectedModel="opus", nextModel="sonnet")
+    check_model("sonnet resume direct", False, expectedModel="sonnet", nextModel="sonnet")
+    check_model("default fresh replay", True, expectedModel="sonnet", nextModel="")
+    print("Passed live model change, bounded replay, native resume and default restoration")
 
     if "--ui" in sys.argv[2:]:
         # Drive the actual SwiftUI app under XCTest; this process is the separate CLI client.

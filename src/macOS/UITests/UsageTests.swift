@@ -4,6 +4,60 @@ import XCTest
 /// Per-turn usage, conversation totals and the failure card's fix buttons, with the
 /// Claude fixture.
 final class UsageTests: XCTestCase {
+  func testSwitchModelOnRetryKeepsDraftAndOtherChat() throws {
+    continueAfterFailure = false
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let store = try Store(root: tmp.appendingPathComponent("data"))
+    let project = try store.register(tmp.path)
+    let a = try store.create(.chat, project: project.id, agent: .claude, model: "unavailable", title: "Alpha")
+    let b = try store.create(.chat, project: project.id, agent: .claude, model: "haiku", title: "Beta")
+    let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "claude", withExtension: nil))
+    let app = XCUIApplication()
+    app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment = [
+      "LOOM_DATA_DIR": store.root.path, "LOOM_CLAUDE_PATH": fixture.path,
+      "LOOM_CODEX_PATH": "/dev/null", "LOOM_OPENCODE_PATH": "/dev/null",
+    ]
+    app.launch()
+    defer { app.terminate() }
+    func press(_ id: String) {
+      let button = app.buttons[id]
+      XCTAssertTrue(button.waitForExistence(timeout: 12), id)
+      button.click()
+    }
+    let editor = app.textViews.firstMatch
+    let undo = app.buttons["cancel-model-change"]
+    press("conversation-" + a.id)
+    editor.click()
+    editor.typeText("MODEL_UNAVAILABLE")
+    press("send")
+    press("failure-model")
+    press("model-option-opus")
+    XCTAssertTrue(undo.waitForExistence(timeout: 4))
+    press("conversation-" + b.id)
+    XCTAssertFalse(undo.exists)
+    press("conversation-" + a.id)
+    press("cancel-model-change")
+    XCTAssertFalse(undo.exists)
+    press("composer-model")
+    press("model-option-sonnet")
+    XCTAssertTrue(undo.waitForExistence(timeout: 4))
+    XCTAssertEqual(try WorkspaceTests.values(store.root,
+      "SELECT model FROM conversations ORDER BY title"), ["unavailable", "haiku"])
+    editor.click()
+    editor.typeText("draft")
+    press("turn-retry")
+    XCTAssertTrue(app.staticTexts["First answer."].waitForExistence(timeout: 12))
+    XCTAssertTrue(app.staticTexts["model-rebuilt"].waitForExistence(timeout: 5))
+    XCTAssertEqual(editor.value as? String, "draft")
+    XCTAssertFalse(undo.exists)
+    XCTAssertEqual(try WorkspaceTests.values(store.root,
+      "SELECT model FROM conversations ORDER BY title"), ["sonnet", "haiku"])
+    XCTAssertEqual(try WorkspaceTests.values(store.root,
+      "SELECT requestedModel FROM turn_attempts ORDER BY rowid"), ["unavailable", "sonnet"])
+  }
+
   func testChatRetryAndEditProtectDraft() throws {
     continueAfterFailure = false
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

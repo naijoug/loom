@@ -220,23 +220,36 @@ struct AgentChoice: View {
 struct ModelChoice: View {
   @ObservedObject var workspace: Workspace
 
+  var recovery = false
+
   private var label: String {
+    if recovery { return "更换模型" }
+    if let change = workspace.pendingModel {
+      return "下轮使用 \(change.target ?? "默认模型")"
+    }
+    if let item = workspace.item { return item.model ?? "默认模型" }
     if !workspace.model.isEmpty { return workspace.model }
     return workspace.selectedAgent?.model ?? "默认模型"
   }
 
   var body: some View {
     ChipPicker(
-      label: ControlLabel(text: label, symbol: "cpu"), id: "composer-model", help: "模型"
+      label: ControlLabel(
+        text: label, symbol: "cpu", tint: workspace.pendingModel == nil ? nil : workspace.activeAgent.tint),
+      id: recovery ? "failure-model" : "composer-model", help: label
     ) { close in
-      ModelPanel(workspace: workspace, agent: workspace.agent, close: close)
+      ModelPanel(
+        workspace: workspace, agent: workspace.activeAgent, conversation: workspace.selected, close: close)
     }
+    .id(workspace.draftKey)
+    .disabled(workspace.modelBusy)
   }
 }
 
 private struct ModelPanel: View {
   @ObservedObject var workspace: Workspace
   let agent: Agent
+  let conversation: String?
   let close: () -> Void
   @State private var query = ""
   @State private var custom = ""
@@ -247,8 +260,17 @@ private struct ModelPanel: View {
     let q = query.trimmingCharacters(in: .whitespaces).lowercased()
     return q.isEmpty ? models : models.filter { $0.lowercased().contains(q) }
   }
+  private var selection: String? {
+    if let change = workspace.pendingModel { return change.target }
+    if let item = workspace.item { return item.model }
+    return workspace.model.isEmpty ? nil : workspace.model
+  }
+
   private var footer: String {
-    switch agent {
+    if conversation != nil {
+      return "发送或重试后仅对本会话生效。切换模型时会用最近的成功问答重建上下文。"
+    }
+    return switch agent {
     case .claude: "Claude Code 没有模型列表命令，这里是它支持的别名，也可以输入完整模型名。"
     default: "列表来自本机 \(agent.name)。只对新对话生效。"
     }
@@ -259,9 +281,9 @@ private struct ModelPanel: View {
       PickerRow(
         title: "默认",
         detail: settings?.model.map { "Loom 设置中的默认模型：\($0)" } ?? "使用 \(agent.name) 自身配置的模型",
-        selected: workspace.model.isEmpty, id: "model-option-default"
+        selected: selection == nil, id: "model-option-default"
       ) {
-        workspace.model = ""
+        workspace.chooseModel(nil, for: conversation)
         close()
       } icon: {
         PickerSymbol(name: "sparkles", tint: agent.tint)
@@ -310,9 +332,9 @@ private struct ModelPanel: View {
       PickerList(count: shown.count) {
           ForEach(shown, id: \.self) { name in
             PickerRow(
-              title: name, mono: true, selected: workspace.model == name, id: "model-option-\(name)"
+              title: name, mono: true, selected: selection == name, id: "model-option-\(name)"
             ) {
-              workspace.model = name
+              workspace.chooseModel(name, for: conversation)
               close()
             } icon: {
               PickerSymbol(name: "cpu")
@@ -328,7 +350,7 @@ private struct ModelPanel: View {
   private func useCustom() {
     let name = custom.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty else { return }
-    workspace.model = name
+    workspace.chooseModel(name, for: conversation)
     close()
   }
 }

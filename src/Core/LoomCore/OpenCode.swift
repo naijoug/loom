@@ -114,7 +114,7 @@ extension AgentCall {
         if let type = error["type"] as? String,
           ["provider.invalid-request", "provider.no-route"].contains(type)
         {
-          throw LoomError("OpenCode 模型来源拒绝了请求。请在 Agent 设置中选择当前账号可用的 provider/model，再新建会话。")
+          throw LoomError("\(Diagnostic.model) · OpenCode 拒绝了请求，请检查当前账号可用的 provider/model。")
         }
         throw LoomError(
           "OpenCode: " + safeDiagnostic(error["message"] as? String ?? "")

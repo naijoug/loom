@@ -27,7 +27,23 @@ struct Composer: View {
       VStack(alignment: .leading, spacing: 8) {
         editor
         HStack(spacing: 6) {
-          if workspace.selected == nil { options }
+          if workspace.selected == nil {
+            options
+          } else if workspace.canPickChatModel {
+            ModelChoice(workspace: workspace)
+          } else if workspace.kind == .chat && workspace.activeAgent.isCustomACP {
+            Text("此 ACP 会话不支持换模").font(Typo.caption).foregroundStyle(Palette.text3)
+          }
+          if workspace.pendingModel != nil {
+            Button { workspace.cancelModelChange() } label: {
+              Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.plain)
+            .help("撤销换模")
+            .accessibilityLabel("撤销换模")
+            .accessibilityIdentifier("cancel-model-change")
+            .disabled(workspace.modelBusy)
+          }
           access
           Spacer(minLength: 8)
           if running { stopButton } else { sendButton }

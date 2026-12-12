@@ -99,6 +99,7 @@ with tempfile.TemporaryDirectory(prefix="loom-p4-") as tmp:
     unknown=run("chat","new","--agent","acp.peer","--model","absent","--project",project_id)
     before=len(records())
     send(unknown,"unsupported model","--allow-write",status=1)
+    assert json.loads(run("chat","show",unknown,"--json"))[-1]["errorKind"]=="model"
     assert not any(m.get("method")=="session/prompt" for m in records()[before:])
     oc=new("opencode")
     assert send(oc,"first")=="ACP OK"

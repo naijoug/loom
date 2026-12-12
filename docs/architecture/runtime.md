@@ -70,6 +70,12 @@ sequenceDiagram
 
 可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/ShellEnvironment.swift)。
 
+## Chat 换模型
+
+- `run.start` 通过 `chatModel` 协商换模。省略 `expectedModel` 与 `nextModel` 时沿用当前模型。变更时必须同时发送两项，原模型为空字符串代表未指定，目标为空字符串代表恢复 Agent 设置中的默认模型。换模重试在实际发送和断线重传时同时检查 `chatRetry`。
+- 后台获取会话租约后检查会话类型、适配器、预期原模型和模型标识。将生效模型传给 `RuntimeConfiguration` 和适配器。受理事务同时写入回合、`turn_attempts` 和回执，模型变化时还更新会话并清空旧句柄。受理前出错全部回滚。受理后的模型访问失败保留在新回合，允许再次换模。
+- 模型改变时不复用旧进程和原生会话，按重试的预算回放成功问答。模型相同时仍按原有配置判断能否续接。回合结束时保存适配器最后报告的有效模型名，不把它写回会话默认值。
+
 ## Chat 重试
 
 - 新后台在握手中声明 `chatRetry`。App 通过 `revisionWithCapabilities()` 复用轮询连接的握手结果，发送 Chat 重试时在实际 `run.start` 连接再次检查。Research 重试仍兼容旧后台。
