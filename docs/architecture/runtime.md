@@ -70,6 +70,12 @@ sequenceDiagram
 
 可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/ShellEnvironment.swift)。
 
+## Chat 重试
+
+- 新后台在握手中声明 `chatRetry`。App 通过 `revisionWithCapabilities()` 复用轮询连接的握手结果，发送 Chat 重试时在实际 `run.start` 连接再次检查。Research 重试仍兼容旧后台。
+- 用户主动重试会生成新的请求编号，并通过 `retry` 指定原回合 ID。后台持有会话租约、恢复中断后，核对最后一轮 ID、问题原文和状态（`failed`、`timedOut`、`cancelled`、`interrupted`）。相同请求重传先查回执，其他客户端抢先启动后不能再次重试旧回合。
+- 原记录与文件保持不变。Chat 重试按本次权限执行，重建上下文只取最近 8 轮成功问答，逐轮限制问题 1500 字符、回答 2500 字符。Research 仍只读。已取消的请求在受理后、启动 Agent 前检查取消状态。
+
 ## 权限与审批
 
 - [AccessMode.swift](../../src/Core/LoomCore/AccessMode.swift)：`read`（Research、诊断，内部使用）、`ask`、`auto`、`full`。各 Agent 的参数映射见 [2026-12-10 三档权限计划](../plans/2026-12-10/06:56-permission-modes-terminal-polish.md)。

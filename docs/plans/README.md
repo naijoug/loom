@@ -2,6 +2,14 @@
 
 每份计划按 `<YYYY-MM-DD>/<HH:MM>-<主题>.md` 存放，最新在前。2026-12-10 目录重整之前的记录使用旧路径：`Sources/LoomCore` → `src/Core/LoomCore`，`App/` → `src/macOS/App`，`Tests/Fixtures` → `src/TestSupport/Fixtures`，完整对照见[目录重整](2026-12-10/08:56-project-restructure.md)第 3 节。当前架构见 [docs/architecture](../architecture/README.md)。
 
+## 2026-12-12
+
+- [00:43-loom-optimization-roadmap.md](2026-12-12/00:43-loom-optimization-roadmap.md) — 优化实施总计划，第一阶段进行中。首批已实现 Chat 重试、权限与审批隔离、项目继承和草稿保护，两项专项 UI 测试通过。
+
+## 2026-12-11
+
+- [23:39-chat-core-experience.md](2026-12-11/23:39-chat-core-experience.md) — 第一阶段详细计划，[实施记录](2026-12-11/23:39-chat-core-experience.md#8-实施记录)。1a、1b 已提交（`0c317c9`、`0c28f6e`），同时完成了旧工具标签去重和基础滚动跟随。两项专项 UI 测试通过，真实 Agent 验收待做。
+
 ## 2026-12-10
 
 - [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 计划：路线图 3.1–3.3。私有 git 快照库记录每回合前后状态，显示改动、按文件安全撤销、diff 行评论放进输入框。

@@ -163,7 +163,7 @@ public enum ErrorKind: String, Codable {
 - **App**：新文件 `UsageViews.swift`。回合页脚显示耗时与用量；对话头部显示上下文占用条、累计 token、费用和耗时；失败回合显示中文标题、原文与一个按钮：
   - `notLoggedIn` →「去登录」：切到终端页，选中该 Agent 并直接启动登录终端（`codex login` / `claude auth login`），由用户在终端里完成。
   - `auth`、`model`、`missingCLI`、`outdatedCLI` →「检查设置」：切到设置页并对该 Agent 运行连接检测。
-  - 其他 → 重试（Chat 的最后一回合也可重试）。
+  - 其他 → 重试。2026-12-12 更正：原版本仅在 Chat 显示了按钮，后台只接受 Research 重试。Chat 的准入修复见[第一阶段实施记录](../2026-12-11/23:39-chat-core-experience.md#8-实施记录)。
   - 运行中的计时改为基于 `metrics.started`，重新打开对话后不归零。
 - **测试**：`MetricsTests`（录制差值、Claude 口径、合计、16 条诊断样例、stderr 只升级）、`TurnMetricsStoreTests`（读写、旧回合为空、旧格式解码、升级建表）。fixture：Codex 每回合发两次 `thread/tokenUsage/updated`，新增 `unauthorized` 场景；Claude 的 `result` 带 `usage`、累计 `total_cost_usd`、`modelUsage`，新增 `LOGIN`、`UNAUTHORIZED` 提示。`scripts/smoke.py` 断言两种 Agent 的 `metrics`、文本用量行和 `notLoggedIn`/`auth`/`agent` 类别。
   - `LoomUITests/UsageTests`（本机在用户批准 UI 自动化后通过）：两回合后出现两行用量与头部汇总；`UNAUTHORIZED` 显示「认证或访问失败」，「检查设置」进入设置页；`LOGIN` 显示「Agent 未登录」，卡片滚入可视区域，「去登录」打开终端页并出现「· 登录」会话。

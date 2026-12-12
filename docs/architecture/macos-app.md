@@ -5,7 +5,11 @@
 ## 状态与数据流
 
 - [Workspace.swift](../../src/macOS/App/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、终端、设置）、所选项目、Agent、模型与权限档位。
-- 每 0.5 秒调用 `revision`，只有版本号变化时才重新读取会话、回合与审批，空闲时请求很轻。
+- 每 0.5 秒查询 `revision` 和 `permit.list`，后者同时登记交互客户端。版本或能力变化时刷新会话与回合。活动订阅目前每页仍会触发历史重读。
+- 从 `revision` 同一次握手读取 `chatRetry` 和 `attention`。临时状态读取失败保留旧状态并重试。旧后台缺少 `chatRetry` 时可取回原文编辑，隐藏 Chat 重试按钮。
+- 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。
+- Chat 的 Ask、Auto 按资料目录与会话分别记忆。Full 仅保存在内存，同时把该会话的恢复值写成 Ask。切换新建页的项目或 Agent 时重置为 Ask。旧全局权限偏好不再读取。
+- 待审批列表按会话和运行 ID 过滤，当前对话只显示第一项可操作请求。其他会话和终端页提供跳转，菜单栏与通知按请求 ID 作答。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
 - 启动后后台读取登录 shell 环境（`hydrateEnvironment`），完成前先显示已找到的 Agent。
 - 所有写操作都走 `DaemonClient`，App 本身不打开数据库。
@@ -17,6 +21,8 @@
 | [main.swift](../../src/macOS/App/main.swift) | `LoomApp` 入口、单窗口与菜单命令 |
 | [WorkspaceView.swift](../../src/macOS/App/WorkspaceView.swift) | 侧栏 `SidebarView`、页面切换、通用页头 |
 | [ConversationView.swift](../../src/macOS/App/ConversationView.swift) | Chat 页：会话头、消息流、输入框停靠区、空白页 |
+| [TranscriptScroll.swift](../../src/macOS/App/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
+| [ToolActivitySummary.swift](../../src/Core/LoomCore/ToolActivitySummary.swift) | 根据单轮内可辨认的调用 ID 合并短标签，信息不可靠时隐藏计数。原始 `Turn.tools` 与 CLI 输出保持不变 |
 | [ResearchView.swift](../../src/macOS/App/ResearchView.swift) | Research 页：左侧报告，右侧校验后的源码面板 |
 | [Composer.swift](../../src/macOS/App/Composer.swift)、[ComposerPickers.swift](../../src/macOS/App/ComposerPickers.swift) | 输入框与项目、Agent、模型、权限弹出面板 |
 | [AnswerText.swift](../../src/macOS/App/AnswerText.swift) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |

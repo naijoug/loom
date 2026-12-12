@@ -70,7 +70,11 @@ OpenCode 已验证只读 Research，并支持新旧协议切换。在设置页 O
 
 ## Chat
 
-新对话的输入框上方可选择项目（菜单中「打开项目文件夹…」登记新项目）、Agent 和模型，输入消息后按 ⌘↩ 发送。输入框左下角的权限菜单决定 Agent 遇到需要审批的操作时由谁决定：「问我」（默认，逐项审批）、「自动审核」（Codex `approvalsReviewer: auto_review`，Claude Code `--permission-mode auto`；OpenCode 与通用 ACP 不提供）、「全部授权」（Codex `danger-full-access` + `never`，Claude Code `bypassPermissions`，OpenCode 放开编辑、shell 与联网工具，通用 ACP 由 Loom 自动允许其审批请求）。所选档位对之后的消息持续生效；「全部授权」不会保存，重启后恢复为「问我」。命令行使用 `--access ask|auto|full`，`--allow-write` 等同 `--access ask`。
+⌘N 继承当前对话的项目。新建页草稿按项目和类型分别保留，现有会话各自保留草稿，退出应用后清空。上翻阅读暂停自动跟随，点「回到最新」或滚回底部可恢复。
+
+最后一轮失败、取消、超时或中断时，可按当前权限重试，或点「编辑后发送」把原问题放回输入框。重试会新增一轮，原记录和草稿保留，之前对文件的修改也会保留。旧版后台没有 Chat 重试能力时只能取回原文。
+
+新对话的输入框上方可选择项目（菜单中「打开项目文件夹…」登记新项目）、Agent 和模型，输入消息后按 ⌘↩ 发送。输入框左下角的权限菜单决定 Agent 遇到需要审批的操作时由谁决定：「问我」（默认，逐项审批）、「自动审核」（Codex `approvalsReviewer: auto_review`，Claude Code `--permission-mode auto`；OpenCode 与通用 ACP 不提供）、「全部授权」（Codex `danger-full-access` + `never`，Claude Code `bypassPermissions`，OpenCode 放开编辑、shell 与联网工具，通用 ACP 由 Loom 自动允许其审批请求）。权限按会话独立保存，新对话默认「问我」。在新建页更换项目或 Agent 会重置权限。「全部授权」只对本次启动中的当前会话生效，重启后恢复为「问我」。命令行使用 `--access ask|auto|full`，`--allow-write` 等同 `--access ask`。
 
 ```sh
 LOOM_BIN="$(swift build --show-bin-path)/loom"
@@ -88,7 +92,7 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 
 同一资料目录下，桌面与 CLI 共享 daemon 中的 Codex 和 Claude Code 会话。相同配置可复用执行进程，空闲五分钟后回收。切换权限、程序、工作目录或模型来源时，Loom 会重新建立执行进程。OpenCode 每回合使用独立进程。通用 ACP 程序也可在兼容回合间复用。可从 `loom chat logs ID` 查看运行进程的 opened / reused 记录，`agent doctor --json` 提供各适配器的 sessionLifecycle 和 toolApproval 能力。
 
-Chat 处于「问我」时，Codex 或 Claude 向 Loom 请求审批时，桌面会在输入框上方显示审批卡片，列出命令或编辑参数、目标和本次允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --access ask --question TEXT` 可回答 y 或 n；JSON 或重定向输入时，可由打开的桌面窗口审批。加 `--wait-for-approval` 可显式等待另一条 CLI 作答。没有审批客户端且未要求等待时会直接拒绝。只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 的 ACP 路径会请求单次编辑审批；切回 run 后使用逐回合授权和受限工具清单。审批记录保存决策、投递阶段及请求标识，待审批的完整参数可在同一资料目录的窗口或 CLI 查看。投递结果未知时不会自动重复授权。
+Chat 处于「问我」时，Codex 或 Claude 向 Loom 请求审批时，桌面会在来源会话的输入框上方显示审批卡片（其他会话或终端页面可点「前往审批」跳转），列出命令或编辑参数、目标和本次允许／拒绝按钮；本次批准只回答当前请求。Codex 的 sandbox 内常规操作按其自身策略执行。前台终端使用 `loom chat send ID --access ask --question TEXT` 可回答 y 或 n；JSON 或重定向输入时，可由打开的桌面窗口审批。加 `--wait-for-approval` 可显式等待另一条 CLI 作答。没有审批客户端且未要求等待时会直接拒绝。只读 Research 和缺少可审核内容的请求直接拒绝。OpenCode 的 ACP 路径会请求单次编辑审批；切回 run 后使用逐回合授权和受限工具清单。审批记录保存决策、投递阶段及请求标识，待审批的完整参数可在同一资料目录的窗口或 CLI 查看。投递结果未知时不会自动重复授权。
 
 ### 后台接续与回退
 
