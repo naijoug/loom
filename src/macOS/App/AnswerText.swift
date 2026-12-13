@@ -1,3 +1,4 @@
+import LoomCore
 import SwiftUI
 
 /// Renders model output. Markdown is parsed into blocks and each block kind has its
@@ -27,330 +28,62 @@ struct AnswerText: View {
 
 // MARK: - Model
 
+extension MarkdownAlignment {
+  var horizontalAlignment: HorizontalAlignment {
+    switch self {
+    case .leading: .leading
+    case .center: .center
+    case .trailing: .trailing
+    }
+  }
+}
+
+extension MarkdownCallout {
+  var tint: Color {
+    switch self {
+    case .note: Palette.accent
+    case .tip: Palette.success
+    case .important: Color(red: 0.62, green: 0.4, blue: 0.9)
+    case .warning: Palette.warning
+    case .caution: Palette.danger
+    }
+  }
+}
+
 enum Markdown {
-  indirect enum Block {
-    case paragraph(String)
-    case heading(Int, String)
-    case list([ListItem])
-    case quote([Block])
-    case callout(Callout, String, [Block])
-    case code(language: String, code: String)
-    case table(header: [String], alignments: [HorizontalAlignment], rows: [[String]])
-    case rule
-  }
+  typealias Block = MarkdownBlock
+  typealias ListItem = MarkdownListItem
+  typealias Callout = MarkdownCallout
 
-  struct ListItem {
-    enum Marker {
-      case bullet, number(Int), task(Bool)
-      var kind: Int {
-        switch self {
-        case .bullet: 0
-        case .number: 1
-        case .task: 2
-        }
-      }
-    }
-    var depth: Int
-    var marker: Marker
-    var text: String
-  }
+  private static let inlineCache = BoundedCache<String, AttributedString>(
+    maxEntries: 512, maxCost: 1_048_576)
 
-  enum Callout: String {
-    case note, tip, important, warning, caution
-    var title: String {
-      switch self {
-      case .note: "说明"
-      case .tip: "提示"
-      case .important: "重要"
-      case .warning: "注意"
-      case .caution: "警告"
-      }
-    }
-    var symbol: String {
-      switch self {
-      case .note: "info.circle.fill"
-      case .tip: "lightbulb.fill"
-      case .important: "exclamationmark.bubble.fill"
-      case .warning: "exclamationmark.triangle.fill"
-      case .caution: "xmark.octagon.fill"
-      }
-    }
-    var tint: Color {
-      switch self {
-      case .note: Palette.accent
-      case .tip: Palette.success
-      case .important: Color(red: 0.62, green: 0.4, blue: 0.9)
-      case .warning: Palette.warning
-      case .caution: Palette.danger
-      }
-    }
-  }
-
-  // MARK: Parsing
-
+  /// Parses Markdown blocks through LoomCore's bounded LRU parse cache.
   static func parse(_ text: String) -> [Block] {
-    let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
-      .replacingOccurrences(of: "\t", with: "    ")
-      .components(separatedBy: "\n")
-    var blocks = [Block]()
-    var paragraph = [String]()
-    var items = [ListItem]()
-    var blankInList = false
-    var i = 0
-
-    func flushParagraph() {
-      if !paragraph.isEmpty { blocks.append(.paragraph(paragraph.joined(separator: "\n"))) }
-      paragraph = []
-    }
-    func flushList() {
-      if !items.isEmpty { blocks.append(.list(items)) }
-      items = []
-      blankInList = false
-    }
-    func flush() {
-      flushParagraph()
-      flushList()
-    }
-
-    while i < lines.count {
-      let line = lines[i]
-      let trimmed = line.trimmingCharacters(in: .whitespaces)
-      let indent = line.prefix(while: { $0 == " " }).count
-
-      // Fenced code (``` or ~~~); an unclosed fence runs to the end while streaming.
-      if let fence = fence(trimmed) {
-        flush()
-        let language = String(trimmed.dropFirst(fence.count)).trimmingCharacters(in: .whitespaces)
-        var code = [String]()
-        i += 1
-        while i < lines.count {
-          let candidate = lines[i].trimmingCharacters(in: .whitespaces)
-          if candidate.hasPrefix(fence) && candidate.allSatisfy({ $0 == fence.first }) { break }
-          let own = lines[i].prefix(while: { $0 == " " }).count
-          code.append(String(lines[i].dropFirst(min(indent, own))))
-          i += 1
-        }
-        blocks.append(.code(language: language.lowercased(), code: code.joined(separator: "\n")))
-        i += 1
-        continue
-      }
-
-      if trimmed.isEmpty {
-        flushParagraph()
-        if !items.isEmpty { blankInList = true }
-        i += 1
-        continue
-      }
-
-      // List items and their continuation lines.
-      if let item = listItem(line) {
-        flushParagraph()
-        // A blank line followed by a different kind of top-level item starts a new list.
-        if blankInList, let last = items.last, item.depth == 0, last.marker.kind != item.marker.kind {
-          flushList()
-        }
-        items.append(item)
-        blankInList = false
-        i += 1
-        continue
-      }
-      if !items.isEmpty {
-        if indent >= 2 || !blankInList {
-          items[items.count - 1].text += (blankInList ? "\n" : " ") + trimmed
-          blankInList = false
-          i += 1
-          continue
-        }
-        flushList()
-      }
-
-      // Headings.
-      let hashes = trimmed.prefix(while: { $0 == "#" }).count
-      if (1...6).contains(hashes)
-        && (trimmed.count == hashes || trimmed.dropFirst(hashes).hasPrefix(" "))
-      {
-        flush()
-        let title = trimmed.dropFirst(hashes).trimmingCharacters(in: CharacterSet(charactersIn: " #"))
-        blocks.append(.heading(hashes, title))
-        i += 1
-        continue
-      }
-
-      // Horizontal rule.
-      if isRule(trimmed) {
-        flush()
-        blocks.append(.rule)
-        i += 1
-        continue
-      }
-
-      // Quotes and callouts.
-      if trimmed.hasPrefix(">") {
-        flush()
-        var inner = [String]()
-        while i < lines.count {
-          let q = lines[i].trimmingCharacters(in: .whitespaces)
-          guard q.hasPrefix(">") else { break }
-          var rest = q.dropFirst()
-          if rest.hasPrefix(" ") { rest = rest.dropFirst() }
-          inner.append(String(rest))
-          i += 1
-        }
-        if let first = inner.first, let (kind, title) = callout(first) {
-          blocks.append(.callout(kind, title, parse(inner.dropFirst().joined(separator: "\n"))))
-        } else {
-          blocks.append(.quote(parse(inner.joined(separator: "\n"))))
-        }
-        continue
-      }
-
-      // Tables: a pipe row followed by a separator row.
-      if trimmed.contains("|"), i + 1 < lines.count,
-        let alignments = separator(lines[i + 1].trimmingCharacters(in: .whitespaces))
-      {
-        let header = cells(trimmed)
-        flush()
-        var rows = [[String]]()
-        i += 2
-        while i < lines.count {
-          let row = lines[i].trimmingCharacters(in: .whitespaces)
-          guard !row.isEmpty, row.contains("|") else { break }
-          var values = cells(row)
-          if values.count < header.count {
-            values += Array(repeating: "", count: header.count - values.count)
-          }
-          rows.append(Array(values.prefix(header.count)))
-          i += 1
-        }
-        let fitted = (0..<header.count).map { $0 < alignments.count ? alignments[$0] : .leading }
-        blocks.append(.table(header: header, alignments: fitted, rows: rows))
-        continue
-      }
-
-      paragraph.append(trimmed)
-      i += 1
-    }
-    flush()
-    return blocks
-  }
-
-  private static func fence(_ trimmed: String) -> String? {
-    for marker in ["```", "~~~"] where trimmed.hasPrefix(marker) {
-      return String(trimmed.prefix(while: { $0 == marker.first }))
-    }
-    return nil
-  }
-
-  private static func listItem(_ line: String) -> ListItem? {
-    let indent = line.prefix(while: { $0 == " " }).count
-    let rest = line.dropFirst(indent)
-    var marker: ListItem.Marker
-    var body: Substring
-    if let first = rest.first, "-*+".contains(first), rest.dropFirst().hasPrefix(" ") {
-      if isRule(String(rest)) { return nil }
-      marker = .bullet
-      body = rest.dropFirst(2)
-    } else {
-      let digits = rest.prefix(while: \.isNumber)
-      guard !digits.isEmpty, digits.count <= 9 else { return nil }
-      let after = rest.dropFirst(digits.count)
-      guard let dot = after.first, ".)".contains(dot), after.dropFirst().hasPrefix(" ") else {
-        return nil
-      }
-      marker = .number(Int(digits) ?? 1)
-      body = after.dropFirst(2)
-    }
-    body = body.drop(while: { $0 == " " })
-    if case .bullet = marker {
-      let lower = body.lowercased()
-      if lower.hasPrefix("[ ] ") || lower == "[ ]" {
-        marker = .task(false)
-        body = body.dropFirst(3).drop(while: { $0 == " " })
-      } else if lower.hasPrefix("[x] ") || lower == "[x]" {
-        marker = .task(true)
-        body = body.dropFirst(3).drop(while: { $0 == " " })
-      }
-    }
-    return ListItem(depth: indent / 2, marker: marker, text: String(body))
-  }
-
-  private static func isRule(_ trimmed: String) -> Bool {
-    let compact = trimmed.replacingOccurrences(of: " ", with: "")
-    guard compact.count >= 3, let first = compact.first, "-*_".contains(first) else { return false }
-    return compact.allSatisfy { $0 == first }
-  }
-
-  private static func callout(_ line: String) -> (Callout, String)? {
-    let trimmed = line.trimmingCharacters(in: .whitespaces)
-    guard trimmed.hasPrefix("[!"), let close = trimmed.firstIndex(of: "]") else { return nil }
-    let name = trimmed[trimmed.index(trimmed.startIndex, offsetBy: 2)..<close].lowercased()
-    guard let kind = Callout(rawValue: name) else { return nil }
-    let title = trimmed[trimmed.index(after: close)...].trimmingCharacters(in: .whitespaces)
-    return (kind, title.isEmpty ? kind.title : title)
-  }
-
-  private static func separator(_ line: String) -> [HorizontalAlignment]? {
-    guard line.contains("-") else { return nil }
-    let parts = cells(line)
-    guard !parts.isEmpty else { return nil }
-    var result = [HorizontalAlignment]()
-    for part in parts {
-      let p = part.replacingOccurrences(of: " ", with: "")
-      guard !p.isEmpty, p.allSatisfy({ $0 == "-" || $0 == ":" }), p.contains("-") else { return nil }
-      let left = p.hasPrefix(":")
-      let right = p.hasSuffix(":")
-      result.append(left && right ? .center : right ? .trailing : .leading)
-    }
-    return result
-  }
-
-  private static func cells(_ line: String) -> [String] {
-    var row = line.trimmingCharacters(in: .whitespaces)
-    if row.hasPrefix("|") { row.removeFirst() }
-    if row.hasSuffix("|") && !row.hasSuffix("\\|") { row.removeLast() }
-    var cells = [String]()
-    var current = ""
-    var escaped = false
-    var inCode = false
-    for ch in row {
-      if escaped {
-        current.append(ch)
-        escaped = false
-      } else if ch == "\\" {
-        escaped = true
-      } else if ch == "`" {
-        inCode.toggle()
-        current.append(ch)
-      } else if ch == "|" && !inCode {
-        cells.append(current.trimmingCharacters(in: .whitespaces))
-        current = ""
-      } else {
-        current.append(ch)
-      }
-    }
-    cells.append(current.trimmingCharacters(in: .whitespaces))
-    return cells
+    MarkdownParseCache.shared.parse(text)
   }
 
   // MARK: Inline
 
-  /// Inline Markdown with styled code spans and links.
+  /// Inline Markdown with styled code spans and links, cached across streaming re-renders.
   static func inline(_ value: String) -> AttributedString {
-    var text =
-      (try? AttributedString(
-        markdown: value, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-      ?? AttributedString(value)
-    for run in text.runs {
-      if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-        text[run.range].font = .system(size: 12.5, design: .monospaced)
-        text[run.range].foregroundColor = Syntax.inlineCode
-        text[run.range].backgroundColor = Syntax.inlineCodeBackground
+    inlineCache.getOrInsert(value, cost: max(1, value.utf8.count)) {
+      var text =
+        (try? AttributedString(
+          markdown: value, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        ?? AttributedString(value)
+      for run in text.runs {
+        if let intent = run.inlinePresentationIntent, intent.contains(.code) {
+          text[run.range].font = .system(size: 12.5, design: .monospaced)
+          text[run.range].foregroundColor = Syntax.inlineCode
+          text[run.range].backgroundColor = Syntax.inlineCodeBackground
+        }
+        if run.link != nil {
+          text[run.range].foregroundColor = Palette.accent
+        }
       }
-      if run.link != nil {
-        text[run.range].foregroundColor = Palette.accent
-      }
+      return text
     }
-    return text
   }
 }
 
@@ -395,7 +128,7 @@ private struct BlockView: View {
     case .code(let language, let code):
       CodeBlock(language: language, code: code)
     case .table(let header, let alignments, let rows):
-      TableBlock(header: header, alignments: alignments, rows: rows)
+      TableBlock(header: header, alignments: alignments.map(\.horizontalAlignment), rows: rows)
     case .rule:
       Rectangle().fill(Palette.line).frame(height: 1).padding(.vertical, 6)
     }
@@ -668,7 +401,7 @@ private struct CodeBlock: View {
     .frame(minWidth: width, alignment: .leading)
   }
 
-  enum Kind: Equatable {
+  enum Kind: Hashable {
     case plain, shell, diff, hash, dashComment, cLike, json
     init(_ language: String) {
       switch language {
@@ -748,7 +481,21 @@ private struct CodeBlock: View {
 /// Small regex tokenizer: comments, strings, numbers, keywords and type names.
 /// It favours being quick and predictable over being exact for every language.
 private enum Highlighter {
+  private struct CacheKey: Hashable {
+    let code: String
+    let kind: CodeBlock.Kind
+  }
+
+  private static let cache = BoundedCache<CacheKey, AttributedString>(
+    maxEntries: 128, maxCost: 2_097_152)
+
   static func highlight(_ code: String, kind: CodeBlock.Kind) -> AttributedString {
+    cache.getOrInsert(CacheKey(code: code, kind: kind), cost: max(1, code.utf8.count)) {
+      highlightUncached(code, kind: kind)
+    }
+  }
+
+  private static func highlightUncached(_ code: String, kind: CodeBlock.Kind) -> AttributedString {
     var result = AttributedString(code)
     result.foregroundColor = Palette.text
     guard kind != .plain, kind != .diff, code.utf16.count < 40_000 else { return result }

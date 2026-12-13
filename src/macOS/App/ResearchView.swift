@@ -56,6 +56,7 @@ struct ResearchPage: View {
             firstNumber: workspace.turns.prefix(index).reduce(1) { $0 + (citations[$1.id]?.count ?? 0) },
             isLast: index == workspace.turns.count - 1)
           .id(turn.id)
+          .trackTranscriptTurn(turn.id)
         }
       }
       .frame(maxWidth: Theme.reportWidth)
