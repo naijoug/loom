@@ -95,6 +95,11 @@ struct SourcePreview {
   /// False once loomd reports it has no `attention` capability; the App then behaves as before.
   private var attentionSupported = false
   @Published private(set) var chatRetrySupported = false
+  @Published private(set) var chatQueueSupported = false
+  @Published private(set) var queuedTurns = [QueuedTurn]()
+  @Published private(set) var projectFiles: ProjectFileIndex?
+  private var queueTask: Task<Void, Never>?
+  private var fileIndexTask: Task<Void, Never>?
   private var statusRetry = false
   private var statusBaseline = false
   /// Every approval waiting, for the menu bar and notifications.
@@ -291,13 +296,17 @@ struct SourcePreview {
         let retry = server.capabilities.contains("chatRetry")
         let chatModel = server.capabilities.contains("chatModel")
         let timeline = server.capabilities.contains("chatTimeline")
+        let queue = server.capabilities.contains("chatQueue")
         let capabilitiesChanged = !connected || attention != attentionSupported
-          || retry != chatRetrySupported || chatModel != chatModelSupported || timeline != timelineSupported
+          || retry != chatRetrySupported || chatModel != chatModelSupported
+          || timeline != timelineSupported || queue != chatQueueSupported
         if capabilitiesChanged {
           attentionSupported = attention
           chatRetrySupported = retry
           chatModelSupported = chatModel
           timelineSupported = timeline
+          chatQueueSupported = queue
+          if !queue { queuedTurns = [] }
           if !attention {
             statuses = [:]
             statusBaseline = false
@@ -317,6 +326,7 @@ struct SourcePreview {
           let old = statuses
           refreshStatuses()
           if statuses != old { items = try db.conversations(kind) }
+          if chatQueueSupported { refreshQueue() }
           revision = server.revision
         } else if server.revision != revision || capabilitiesChanged {
           reload(force: capabilitiesChanged)
@@ -345,6 +355,9 @@ struct SourcePreview {
     loadingOlder = false
     recoveringTimeline = false
     timelines = []
+    queueTask?.cancel()
+    queueTask = nil
+    queuedTurns = []
   }
 
   private func followSelection() {
@@ -392,6 +405,7 @@ struct SourcePreview {
     if update.turn.status != "running" {
       followingRun = nil
       revision = ""
+      refreshQueue()
     }
   }
 
@@ -482,7 +496,13 @@ struct SourcePreview {
       if project == nil && kind == .chat { project = projects.first?.id }
       items = try db.conversations(kind)
       refreshStatuses()
-      guard let selected else { return }
+      guard let selected else {
+        queuedTurns = []
+        refreshProjectFiles()
+        return
+      }
+      refreshQueue()
+      refreshProjectFiles()
       let status = statuses[selected]
       if force || !timelineSupported || recoveringTimeline || loadedConversation != selected
         || status?.lastTurn != turns.last?.id || status?.lastStatus != turns.last?.status {
@@ -552,7 +572,142 @@ struct SourcePreview {
     guard let run = runID ?? turns.last.flatMap({ $0.status == "running" ? $0.id : nil }) else {
       return
     }
-    do { try db?.stop(run) } catch { self.error = error.localizedDescription }
+    do {
+      try db?.stop(run)
+      refreshQueue()
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func refreshQueue() {
+    guard chatQueueSupported, let id = selected, let db else {
+      if !queuedTurns.isEmpty { queuedTurns = [] }
+      return
+    }
+    queueTask?.cancel()
+    queueTask = Task {
+      do {
+        let items = try await Task.detached { try db.queuedTurns(id) }.value
+        guard !Task.isCancelled, selected == id else { return }
+        if items != queuedTurns { queuedTurns = items }
+      } catch {
+        // Keep last known queue on transient poll failure; revision retry will reconcile.
+      }
+    }
+  }
+
+  func refreshProjectFiles(force: Bool = false) {
+    guard let path = projectPath else {
+      fileIndexTask?.cancel()
+      projectFiles = nil
+      return
+    }
+    let canonical = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+    if !force, projectFiles?.rootPath == canonical { return }
+    fileIndexTask?.cancel()
+    fileIndexTask = Task {
+      let scanned = await Task.detached(priority: .utility) {
+        ProjectFileIndex.scan(root: URL(fileURLWithPath: path))
+      }.value
+      guard !Task.isCancelled, self.projectPath == path else { return }
+      self.projectFiles = scanned
+    }
+  }
+
+  func fileCandidates(for query: String, limit: Int = 8) -> [ProjectFileCandidate] {
+    projectFiles?.filter(query: query, limit: limit) ?? []
+  }
+
+  func enqueue() {
+    guard chatQueueSupported, let db, let id = selected, let c = item else { return }
+    let question = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !question.isEmpty else { return }
+    let change = modelChanges[id]
+    if change != nil, !canPickChatModel {
+      self.error = "后台暂不支持切换模型，请撤销选择后再排队。"
+      return
+    }
+    let mode = c.kind == .chat ? access(for: c.agent) : AccessMode.read
+    let oldKey = draftKey
+    let submittedDraft = drafts[oldKey]
+    let editAtSubmission = draftEdits[id, default: 0]
+    drafts[oldKey] = ""
+    Task {
+      do {
+        _ = try await readySettings(c.agent)
+        let queued = try await Task.detached(priority: .userInitiated) {
+          try db.enqueueTurn(
+            id, question: question, access: mode, modelChange: change, interactive: true)
+        }.value
+        if change != nil { modelChanges[id] = nil }
+        if selected == id, !queuedTurns.contains(where: { $0.id == queued.id }) {
+          queuedTurns.append(queued)
+        }
+        refreshQueue()
+      } catch {
+        self.error = error.localizedDescription
+        if let submittedDraft {
+          if draftEdits[id, default: 0] == editAtSubmission, drafts[id, default: ""].isEmpty {
+            drafts[id] = submittedDraft
+          } else {
+            unsent[id, default: []].append(submittedDraft)
+          }
+        }
+      }
+    }
+  }
+
+  func updateQueuedTurn(_ item: QueuedTurn, question: String, resume: Bool = false) {
+    guard chatQueueSupported, let db else { return }
+    let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    Task {
+      do {
+        let updated = try await Task.detached(priority: .userInitiated) {
+          try db.updateQueuedTurn(
+            item.id, question: trimmed, resume: resume, interactive: true)
+        }.value
+        if let idx = queuedTurns.firstIndex(where: { $0.id == updated.id }) {
+          queuedTurns[idx] = updated
+        }
+        refreshQueue()
+        if resume { reload(force: selected == updated.conversation) }
+      } catch {
+        self.error = error.localizedDescription
+      }
+    }
+  }
+
+  func cancelQueuedTurn(_ item: QueuedTurn, recallToDraft: Bool = false) {
+    guard chatQueueSupported, let db else { return }
+    Task {
+      do {
+        let removed = try await Task.detached(priority: .userInitiated) {
+          try db.cancelQueuedTurn(item.id)
+        }.value
+        queuedTurns.removeAll { $0.id == removed.id }
+        if recallToDraft {
+          insertDraft(removed.question, append: !draft.isEmpty)
+        }
+        refreshQueue()
+      } catch {
+        self.error = error.localizedDescription
+      }
+    }
+  }
+
+  func resumeQueue() {
+    guard chatQueueSupported, let db, let id = selected else { return }
+    Task {
+      do {
+        let items = try await Task.detached(priority: .userInitiated) {
+          try db.resumeQueue(id, interactive: true)
+        }.value
+        if selected == id { queuedTurns = items }
+        reload(force: selected == id)
+      } catch {
+        self.error = error.localizedDescription
+      }
+    }
   }
   func send(retry: Turn? = nil) {
     guard let db else { return }

@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit}`；服务端返回主版本、资料目录、协商后的帧上限和能力列表。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit}`；服务端返回主版本、资料目录、协商后的帧上限和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`）。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -13,8 +13,9 @@
 
 | 分组 | 方法 |
 | --- | --- |
-| 会话与回合 | `project.list` `project.add` `conversation.list` `conversation.get` `conversation.new` `conversation.status` `conversation.read` `research.new` `turn.list` `turn.logs` `revision` |
+| 会话与回合 | `project.list` `project.add` `conversation.list` `conversation.get` `conversation.new` `conversation.status` `conversation.read` `research.new` `turn.recent` `turn.snapshot` `turn.list` `turn.logs` `revision` |
 | 运行 | `run.start` `run.subscribe` `run.stop` |
+| 排队 | `queue.list` `queue.enqueue` `queue.update` `queue.cancel` `queue.resume` |
 | 审批 | `permit.list` `permit.answer` |
 | Research | `research.citations` `research.source` |
 | Agent 设置 | `agent.list` `agent.save` `agent.doctor` `agent.testModel` `agent.models` `acp.discover` `acp.register` `acp.models` `acp.backend` |
@@ -88,6 +89,13 @@ sequenceDiagram
 - 新后台在握手中声明 `chatRetry`。App 通过 `revisionWithCapabilities()` 复用轮询连接的握手结果，发送 Chat 重试时在实际 `run.start` 连接再次检查。Research 重试仍兼容旧后台。
 - 用户主动重试会生成新的请求编号，并通过 `retry` 指定原回合 ID。后台持有会话租约、恢复中断后，核对最后一轮 ID、问题原文和状态（`failed`、`timedOut`、`cancelled`、`interrupted`）。相同请求重传先查回执，其他客户端抢先启动后不能再次重试旧回合。
 - 原记录与文件保持不变。Chat 重试按本次权限执行，重建上下文只取最近 8 轮成功问答，逐轮限制问题 1500 字符、回答 2500 字符。Research 仍只读。已取消的请求在受理后、启动 Agent 前检查取消状态。
+
+## 下一轮排队
+
+- `chatQueue` 由 `loomd` 按会话维护持久化待发队列（`queued_turns` 表，见 [TurnQueue.swift](../../src/Core/LoomCore/TurnQueue.swift)），提供 `queue.list`、`queue.enqueue`、`queue.update`、`queue.cancel`、`queue.resume`。写操作均带 `request` 幂等回执。
+- 队列条目保存唯一 ID、顺序、草稿、附件路径、模型变更和权限意图，但**严格不持久化 `full` 权限**（数据库约束限定 `read`/`ask`/`auto`，入队或编辑传入 `full` 时自动降级为 `ask` 并附带提示）。
+- 仅在当前回合以 `completed` 正常结束且会话配置（项目目录、Agent 可用性、预期模型、权限）仍有效时按 FIFO 顺序原子认领并启动下一条；条目在与 `turns` 写入同一受理事务中移出队列，避免丢失或重复消费。
+- 停止、失败、超时、中断、配置失效或 `loomd` 重启时暂停队列并保留待确认草稿；重启对账先清理已在 `turns` 受理的请求再暂停剩余条目，防止重复执行。
 
 ## 权限与审批
 
