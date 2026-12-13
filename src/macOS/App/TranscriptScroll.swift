@@ -6,23 +6,57 @@ struct TranscriptPosition: Equatable {
   let height: CGFloat
   let viewport: CGRect
 
+  var metrics: TranscriptMetrics {
+    TranscriptMetrics(
+      contentHeight: Double(height),
+      viewportMinY: Double(viewport.minY),
+      viewportWidth: Double(viewport.width),
+      viewportHeight: Double(viewport.height))
+  }
+
   func followsBottom(after previous: Self?, following: Bool) -> Bool {
-    let gap = height - viewport.maxY
-    if gap <= 48 { return true }
-    // Growing answers and a shrinking viewport can both increase the gap
-    // without the reader having scrolled up.
-    guard let previous, previous.viewport.size == viewport.size else { return following }
-    return following && viewport.minY >= previous.viewport.minY
+    metrics.followsBottom(after: previous?.metrics, following: following)
   }
 }
 
-/// Shared by Chat and Research. Scroll only after layout, including when
-/// tools, usage or a failure card change the height of the last turn.
+struct TranscriptTurnBounds: Equatable {
+  let minY: Double
+  let maxY: Double
+}
+
+private struct VisibleTurnFramesKey: PreferenceKey {
+  static var defaultValue: [String: TranscriptTurnBounds] = [:]
+  static func reduce(
+    value: inout [String: TranscriptTurnBounds],
+    nextValue: () -> [String: TranscriptTurnBounds]
+  ) {
+    value.merge(nextValue(), uniquingKeysWith: { _, rhs in rhs })
+  }
+}
+
+extension View {
+  /// Reports this turn's vertical bounds within the enclosing scroll view so
+  /// reading anchors survive session switches and `loadOlder()` prepends.
+  func trackTranscriptTurn(_ id: String) -> some View {
+    background {
+      GeometryReader { proxy in
+        let frame = proxy.frame(in: .scrollView)
+        Color.clear.preference(
+          key: VisibleTurnFramesKey.self,
+          value: [id: TranscriptTurnBounds(minY: frame.minY, maxY: frame.maxY)])
+      }
+    }
+  }
+}
+
+/// Shared by Chat and Research. Remembers per-session reading anchors across
+/// switches, stabilizes viewport anchoring when `loadOlder()` prepends turns,
+/// and follows new streaming output only when pinned to the bottom.
 struct ScrollToBottom<Content: View>: View {
   @ObservedObject var workspace: Workspace
   @ViewBuilder var content: () -> Content
   @State private var following = true
-  @State private var position: TranscriptPosition?
+  @State private var visibleFrames = [String: TranscriptTurnBounds]()
 
   var body: some View {
     ScrollViewReader { proxy in
@@ -31,32 +65,38 @@ struct ScrollToBottom<Content: View>: View {
           content()
           Color.clear.frame(height: 1).id("bottom")
         }
+        .onPreferenceChange(VisibleTurnFramesKey.self) { visibleFrames = $0 }
         .onGeometryChange(for: TranscriptPosition?.self) { geometry in
           geometry.bounds(of: .scrollView).map {
             TranscriptPosition(height: geometry.size.height, viewport: $0)
           }
         } action: { current in
           guard let current else { return }
-          let previous = position
-          position = current
-          following = current.followsBottom(after: previous, following: following)
-          let resized = previous?.height != current.height || previous?.viewport.size != current.viewport.size
-          if following && resized {
-            proxy.scrollTo("bottom", anchor: .bottom)
-          }
+          let turnIDs = workspace.timelines.map(\.turn.id)
+          let visibleTurnID = TranscriptAnchorStore.topmostVisibleTurnID(
+            frames: visibleFrames.mapValues { ($0.minY, $0.maxY) },
+            orderedTurnIDs: turnIDs)
+          let directive = workspace.readingAnchors.geometryChanged(
+            session: workspace.selected,
+            metrics: current.metrics,
+            visibleTurnID: visibleTurnID,
+            loadedTurnIDs: turnIDs)
+          apply(directive, proxy: proxy)
         }
       }
       .onChange(of: workspace.timelines.first?.turn.id) { old, new in
-        if let old, new != old, workspace.timelines.contains(where: { $0.turn.id == old }) {
-          following = false
-          proxy.scrollTo(old, anchor: .top)
-        } else if old == nil && new != nil {
-          jumpToLatest(proxy)
-        }
+        let directive = workspace.readingAnchors.timelinesChanged(
+          session: workspace.selected,
+          oldFirstTurnID: old,
+          newFirstTurnID: new,
+          loadedTurnIDs: workspace.timelines.map(\.turn.id))
+        apply(directive, proxy: proxy)
       }
       .onChange(of: workspace.selected, initial: true) { old, new in
-        if old != new { position = nil }
-        jumpToLatest(proxy)
+        visibleFrames = [:]
+        let directive = workspace.readingAnchors.selectSession(
+          from: old, to: new, loadedTurnIDs: workspace.timelines.map(\.turn.id))
+        apply(directive, proxy: proxy)
       }
       .onChange(of: workspace.selected.map { workspace.active.contains($0) } ?? false) { _, sending in
         if sending { jumpToLatest(proxy) }
@@ -77,8 +117,21 @@ struct ScrollToBottom<Content: View>: View {
     }
   }
 
+  private func apply(_ directive: TranscriptScrollDirective, proxy: ScrollViewProxy) {
+    let nextFollowing = workspace.readingAnchors.isFollowing(workspace.selected)
+    if nextFollowing != following { following = nextFollowing }
+    switch directive {
+    case .none:
+      break
+    case .scrollToBottom:
+      proxy.scrollTo("bottom", anchor: .bottom)
+    case .scrollToTurn(let id, let anchorTop):
+      proxy.scrollTo(id, anchor: anchorTop ? .top : .bottom)
+    }
+  }
+
   private func jumpToLatest(_ proxy: ScrollViewProxy) {
-    following = true
-    proxy.scrollTo("bottom", anchor: .bottom)
+    let directive = workspace.readingAnchors.jumpToLatest(session: workspace.selected)
+    apply(directive, proxy: proxy)
   }
 }

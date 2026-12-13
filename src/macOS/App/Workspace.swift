@@ -36,6 +36,8 @@ struct SourcePreview {
   private var historyGeneration = 0
   private var historyTask: Task<Void, Never>?
   private var loadedConversation: String?
+  /// Per-session scroll/reading anchor preserved across switches without triggering global view refreshes.
+  var readingAnchors = TranscriptAnchorStore()
   @Published var kind = Kind.chat
   @Published var selected: String?
   @Published var project: String? {
