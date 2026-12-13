@@ -2,11 +2,23 @@
 
 [Kilo-Org/kilocode](https://github.com/Kilo-Org/kilocode) @ [`ab82cc1`](https://github.com/Kilo-Org/kilocode/tree/ab82cc1e44dedcca6280cf30f57e539e9ffa266b)（2026-12-10）· 28.3k ★ · TypeScript · MIT
 
-> 读取 README 与文件树（`packages/` 列表）。`main` 只收修复，新功能都进 `v2` 分支。
+> **初查记录（2026-12-10）**　读取 README 与文件树（`packages/` 列表）。`main` 只收修复，新功能都进 `v2` 分支。
 
 ## 定位
 
 「一体化 agentic 工程平台」：VS Code、JetBrains、CLI 三端。**Kilo CLI 是 OpenCode 的分支**，在其上加入 Kilo 平台能力（模型网关、云 Agent、PR 评审）。早期 VS Code 扩展源自 Roo Code / Cline 一系。[README.md](https://github.com/Kilo-Org/kilocode/blob/ab82cc1e44dedcca6280cf30f57e539e9ffa266b/README.md)
+
+## 记住授权后如何查找和撤销
+
+用户配置 Agent 能操作的资源后，还需要追查某一次自动放行来自哪条许可。对 IDE 与 CLI 共存的产品，必须能说明授权属于哪个项目。
+
+核心的 `PermissionSaved` 服务提供列举、新增和按 ID 删除。查询可以按项目筛选，新增要求项目 ID、动作和资源列表，底层读取数据库权限表。这条路径能证明有持久权限记录，不能据此断定全部 IDE 共用同一数据库。
+
+**Loom 验收建议**　在两个仓库分别允许相同工具，仅撤销其中一条。设置页应能按项目查看规则，并在下一次操作前反映撤销结果。
+
+文档与实现　[agent-permissions.md](https://github.com/Kilo-Org/kilocode/blob/ab82cc1e44dedcca6280cf30f57e539e9ffa266b/packages/kilo-docs/pages/customize/agent-permissions.md) · [saved.ts L17](https://github.com/Kilo-Org/kilocode/blob/ab82cc1e44dedcca6280cf30f57e539e9ffa266b/packages/core/src/permission/saved.ts#L17) · [permission.ts](https://github.com/Kilo-Org/kilocode/blob/ab82cc1e44dedcca6280cf30f57e539e9ffa266b/packages/core/src/permission.ts)
+
+[检索该产品的文档](../sources.html#h17) · [官方入口](https://kilo.ai/docs) · [官网原始索引](https://kilo.ai/docs/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与接入
 

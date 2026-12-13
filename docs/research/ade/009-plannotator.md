@@ -2,11 +2,23 @@
 
 [backnotprop/plannotator](https://github.com/backnotprop/plannotator) @ [`c444a55`](https://github.com/backnotprop/plannotator/tree/c444a5527f2174fde3799b8e118544a9c5d6da78)（2026-12-10）· 17.1k ★ · TypeScript（Bun 服务 + React UI；VS Code 扩展、移动端）· 开源许可见仓库
 
-> 按固定提交通过 GitHub API 读取 README、文件树和 hook 配置。
+> **初查记录（2026-12-10）**　按固定提交通过 GitHub API 读取 README、文件树和 hook 配置。
 
 ## 定位
 
 不托管 Agent，而是做「人与 Agent 之间的评审层」：Agent 提交计划、文档、HTML、代码改动或消息时，在浏览器打开本地页面，人做批注、评论、建议代码，然后把反馈发回 Agent。支持 Claude Code、Codex、Copilot CLI、Gemini CLI、OpenCode、Pi、Droid、Amp 等。
+
+## 一次评审最终交还什么
+
+用户可以在代码行、PR 描述或已有评论上提意见。即使没有任何行内标注，纯文字也可能要求修改。评审结果区分通过、留下意见和关闭，关闭窗口不能默认算通过。
+
+输出层同时接收反馈正文与标注列表。回复通过 `inReplyTo` 关联，导出、面板和外部导入共用建树规则。父项缺失、自引用或环中成员会成为根，保证异常引用不会让意见消失。
+
+**Loom 验收建议**　分别测试纯文字退回、只有行批注、用户取消、父评论失效。交还给 Agent 前预览实际文本，切换 diff 后保留失去锚点的意见。
+
+文档与实现　[README.md](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/README.md) · [review-output.ts L17](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/apps/hook/server/review-output.ts#L17) · [storage.ts L60](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/packages/shared/storage.ts#L60) · [annotation-threads.ts L2](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/packages/core/annotation-threads.ts#L2)
+
+[检索该产品的文档](../sources.html#a09) · [官方入口](https://plannotator.ai/docs) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -17,7 +29,7 @@
 | U3 与本机 Agent 的通信 | 不托管 Agent，通过各 Agent 的插件、hooks 介入 |
 | U4 / U5 状态与审批 | `PermissionRequest` hook 拦截 `ExitPlanMode`，阻塞等待评审结果 |
 | U6 客户端与后台 | 本机 HTTP |
-| U7 存储 | ？ |
+| U7 存储 | 计划、批注及版本用 Markdown，版本旁保存 Agent 元数据 JSON |
 
 ### 实现细节
 

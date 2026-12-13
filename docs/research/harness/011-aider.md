@@ -2,11 +2,23 @@
 
 [Aider-AI/aider](https://github.com/Aider-AI/aider) @ [`5dc9490`](https://github.com/Aider-AI/aider/tree/5dc9490bb35f9729ef2c95d00a19ccd30c26339c)（2026-12-10 读取）· 50.4k ★ · Python · Apache-2.0
 
-> 读取 README 与仓库内文档。**最近一次提交是 2026-05-22**，之后近 7 个月无提交，活跃度明显下降。
+> **初查记录（2026-12-10）**　读取 README 与仓库内文档。**最近一次提交是 2026-05-22**，之后近 7 个月无提交，活跃度明显下降。
 
 ## 定位
 
 终端里的 AI 结对编程，最早一批开源编码 Agent。以「仓库地图 + 编辑格式 + 自动 git 提交」著称，模型排行榜（编辑格式成功率）曾被广泛引用。[README.md](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/README.md)
+
+## 仓库地图如何塞进有限上下文
+
+用户只把少数文件加入对话，模型仍需要知道其他模块在哪里定义、如何被调用。仓库地图给出相关符号和局部结构，减少把整库正文放入提示的需要。
+
+实现缓存语法标签，按定义和引用关系排序，优先补入特殊文件。生成树形文本后在 token 预算内搜索能放入的条目数量。渲染上下文缓存会比较文件修改时间。
+
+**Loom 验收建议**　让两个项目含有同名符号，修改其中一个定义后重新提问。界面应区分自动加入的结构摘要和用户明确提供的文件，并能解释摘要为何变化。
+
+文档与实现　[repomap.md](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/repomap.md) · [repomap.py L49](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/repomap.py#L49) · [repomap.py L658](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/repomap.py#L658)
+
+[检索该产品的文档](../sources.html#h11) · [官方入口](https://aider.chat/docs) · [官网原始索引](https://aider.chat/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与接入
 

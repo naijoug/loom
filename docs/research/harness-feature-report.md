@@ -1,5 +1,7 @@
 # Harness 功能报告
 
+> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+
 2026-12-10。基于 [Harness 调研](harness-products.md) 中 19 个项目的笔记整理。笔记按 GitHub 星数从高到低编号为 001–019，放在 [harness/](harness/) 下。
 
 阅读说明：
@@ -69,8 +71,8 @@
 |---|---|---|---|---|---|---|
 | 001 | [OpenClaw](harness/001-openclaw.md) | TypeScript | Gateway 常驻 + 多客户端；运行时可换（自带、Codex、Claude CLI 等） | 默认宿主执行，可配沙箱 | Gateway 持久化 | Gateway RPC；`mcp serve`；外部 harness 经 ACP |
 | 002 | [Hermes Agent](harness/002-hermes-agent.md) | Python | Agent 循环 + 消息 gateway | 出网隔离、密钥源插件 | SQLite | ACP；TUI gateway JSON-RPC；OpenAI 兼容 HTTP |
-| 003 | [OpenCode](harness/003-opencode.md) | TypeScript | 客户端-服务端（可装后台服务） | 权限规则 | 服务端数据库 | HTTP API + SDK；ACP；`run --format json` |
-| 004 | [Codex](harness/004-codex.md) | Rust | core + app-server | Seatbelt / bwrap + seccomp / Windows 沙箱 | rollout + thread store | app-server JSON-RPC；`exec --json`；`mcp-server` |
+| 003 | [OpenCode](harness/003-opencode.md) | TypeScript | 客户端-服务端（可装后台服务） | 权限规则 | SQLite | HTTP API + SDK；ACP；`run --format json` |
+| 004 | [Codex](harness/004-codex.md) | Rust | core + app-server | Seatbelt / bwrap + seccomp / Windows 沙箱 | JSONL rollout + SQLite 路径指针 | app-server JSON-RPC；`exec --json`；`mcp-server` |
 | 005 | [pi](harness/005-pi.md) | TypeScript | 单进程，各模式共用 | 无内置权限；建议微虚机或容器 | JSONL 会话树 | JSON；RPC（JSONL）；进程内 SDK |
 | 006 | [Gemini CLI](harness/006-gemini-cli.md) | TypeScript | CLI + core | Seatbelt / 容器；受信任文件夹 | ？ | headless JSON / stream-json；ACP |
 | 007 | [OpenHands](harness/007-openhands.md) | Python + TS | Agent Server + Web（已成 ADE） | 无沙箱或 Docker / K8s | Docker 卷 | REST；SDK |
@@ -114,7 +116,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 | 004 | Codex | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 部分 | ✓ | ✓ | ✓ |
 | 005 | pi | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 006 | Gemini CLI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 部分 | ✓ | ✓ | ✓ |
-| 007 | OpenHands | ✓ | ✓ | ✓ | ？ | ✓ | ？ | ✓ | ？ | ✓ | ？ |
+| 007 | OpenHands（SDK） | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 008 | Cline | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 009 | OmO | 继承 | 继承 | 继承 | 继承 | 继承 | 继承 | ✓ | 继承 | 继承 | ✓ |
 | 010 | goose | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -200,12 +202,12 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 ### 003 OpenCode
 
 - **底层**：服务优先，TUI、桌面、Web 都是客户端；HTTP API + SDK、ACP、`run --format json`。
-- **附加**：有序权限规则（最后匹配生效）；每步前后快照，`/undo` 把提示放回输入框；Markdown 定义 Agent；Claude Agent 桥接；worktree、Execute、浏览器工具。
+- **附加**：有序权限规则（最后匹配生效）；每步前后尝试快照，`/undo` 暂存撤销时即写回可恢复文件并把提示放回输入框；Markdown 定义 Agent；Claude Agent 桥接；worktree、Execute、浏览器工具。
 
 ### 004 Codex
 
 - **底层**：Rust；三平台 OS 沙箱；app-server JSON-RPC。
-- **附加**：`turn/steer`、`thread/queue/*`、`thread/fork`、`thread/rollback`、`thread/goal/*`、`review/start`、`turn/diff/updated`、token 与额度通知；Starlark execpolicy（规则带 match 测试）；Guardian 审核；记忆、hooks、技能、插件、云任务、实时语音。
+- **附加**：`turn/steer`、实验队列 `thread/queue/*`、`thread/fork`、`thread/revert`（仅分页对话历史）、`thread/goal/*`、`review/start`、`turn/diff/updated`、token 与额度通知；Starlark execpolicy（规则带 match 测试）；Guardian 审核；记忆、hooks、技能、插件、云任务、实时语音。
 
 ### 005 pi
 

@@ -2,11 +2,23 @@
 
 [agentscope-ai/QwenPaw](https://github.com/agentscope-ai/QwenPaw) @ [`8095e16`](https://github.com/agentscope-ai/QwenPaw/tree/8095e16973e1a7bc49fceb90a09beda35488d585)（2026-12-10）· 38.7k ★ · Python · Apache-2.0
 
-> 只读了 README（含 News）。
+> **初查记录（2026-12-10）**　只读了 README（含 News）。
 
 ## 定位
 
 阿里 AgentScope 团队的「个人 AI 助手」：本地或云端部署，用技能和插件扩展，接入各类渠道。特点是自带端侧模型 QwenPaw-Flash（2B–35B-A3B，专为 Agent 任务训练）和本地 runtime，不需要 API key 也能跑。安全功能在同类中最全。[README.md](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/README.md)
+
+## 同一 Agent 下谁能代为确认
+
+多入口共享一个 Agent 时，可能既有子任务委派，也有用户直接触发的操作。审批服务为两者设置不同的身份约束，避免把能看见会话直接当作能代表请求者。
+
+统一服务管理待决和已完成请求。AGENT 策略保留 Agent 委派语义，`EXACT_REQUESTER` 要求核对请求身份，显式管理员例外。参与核对的身份包括会话、根会话、用户、渠道和 Agent。
+
+**Loom 验收建议**　在同一项目切换账号、切换 IM 群或从子任务返回父会话后重试旧卡片。拒绝时说明该回到哪个身份处理，不泄漏其他账号的请求内容。
+
+文档与实现　[README.md](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/README.md) · [service.py L36](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/app/approvals/service.py#L36) · [approval_coordinator.py](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/app/app_services/approval_coordinator.py)
+
+[检索该产品的文档](../sources.html#p06) · [官方入口](https://qwenpaw.agentscope.io/docs) · [按功能对照](../README.md)
 
 ## 底层
 

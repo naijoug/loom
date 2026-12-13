@@ -2,7 +2,7 @@
 
 [NanmiCoder/cc-haha](https://github.com/NanmiCoder/cc-haha) @ [`da8fac8`](https://github.com/NanmiCoder/cc-haha/tree/da8fac8f36d1174343f177bdd45a9189cbd45ca4)（2026-12-10）· 15.8k ★ · TypeScript（Bun、Ink TUI、Electron + React 桌面端、手机端）· cc-haha Community Source License 1.0（禁止商用，不是开源许可证）
 
-> 按固定提交通过 GitHub API 读取 README、`docs/internals/structure.md` 和文件树，没有阅读实现代码。
+> **初查记录（2026-12-10）**　按固定提交通过 GitHub API 读取 README、`docs/internals/structure.md` 和文件树，没有阅读实现代码。
 
 ## 来源说明
 
@@ -11,6 +11,18 @@
 ## 定位
 
 中文社区的「桌面端 Claude Code 工作台」：多会话、Worktree、Diff 审阅、图形化审批、多模型供应商、Agent Teams、Workflow 编排、手机端与 IM 远程控制。
+
+## 离开隔离目录时保留什么
+
+Agent 可以在工具调用中进入工作树。离开时 keep 保留目录和分支，remove 请求同时删除两者。仅凭“任务结束”无法判断用户是否已经接收成果。
+
+退出工具的输入定义额外的 `discard_changes` 确认。未提交文件和未合并提交都会触发保护，因此工作区没有未提交变化也可能仍有要保留的成果。
+
+**Loom 验收建议**　关闭界面、归档任务、释放目录分别提供动作。构造已提交但主分支尚未合并的任务，清理对话框应显示待保留提交。
+
+文档与实现　[README.md](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/README.md) · [EnterWorktreeTool.ts](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/tools/EnterWorktreeTool/EnterWorktreeTool.ts) · [ExitWorktreeTool.ts L33](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/tools/ExitWorktreeTool/ExitWorktreeTool.ts#L33) · [sessionStorage.ts L207](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/utils/sessionStorage.ts#L207)
+
+[检索该产品的文档](../sources.html#a10) · [官方入口](https://cchaha.ai) · [官网原始索引](https://cchaha.ai/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -21,7 +33,7 @@
 | U3 与本机 Agent 的通信 | 自身就是一个终端 Agent；Antigravity 经 ACP |
 | U4 / U5 状态与审批 | 自身事件 |
 | U6 客户端与后台 | HTTP + WebSocket |
-| U7 存储 | ？ |
+| U7 存储 | 按项目目录和会话 ID 保存 JSONL |
 
 ### 实现细节
 

@@ -2,11 +2,23 @@
 
 [ParadevAI/Paradev](https://github.com/ParadevAI/Paradev) @ [`1ec7b86`](https://github.com/ParadevAI/Paradev/tree/1ec7b86c304bb783b136dcc67abd91ca970f46a0)（2026-12-10）· 17.3k ★ · Electron + React + Bun monorepo · MIT（云、移动端、自动化为付费计划）
 
-> 原仓库 `superset-sh/superset` 已迁至此处，CLI 的 `superset` 名称仍保留为别名。本次下载的 tarball 不完整，`packages/` 未展开；结论来自 README、`AGENTS.md` 和 `apps/desktop/src/main`。
+> **初查记录（2026-12-10）**　原仓库 `superset-sh/superset` 已迁至此处，CLI 的 `superset` 名称仍保留为别名。本次下载的 tarball 不完整，`packages/` 未展开；结论来自 README、`AGENTS.md` 和 `apps/desktop/src/main`。
 
 ## 定位
 
 「终端优先」的并行 Agent 工作台：每个任务一个 worktree、分支和终端，Agent 在终端里运行（也可作为聊天）。主打并行、diff 评审与 PR 合并、内置浏览器、自动化和云端工作区，以及可让 Agent 驱动 App 本身的 CLI、SDK 与 MCP 服务。
+
+## 接管已有工作树
+
+用户可能早已用命令行建好了分支目录。桌面端可以接入已有工作树，目录失踪时也有独立的工作区缺失界面。这样，项目还在、某个工作目录不在的情况可以单独处理。
+
+host-service 在要求独立目录的路径上先规范化比较仓库与工作树路径。接管过程接收已有工作区 ID，结果显式标出是否复用记录。前端因此可以区分首次纳管与回到已有工作区。
+
+**Loom 验收建议**　同一路径从不同入口导入两次应回到同一工作区。目录被外部工具移动时保留会话和重新定位入口，避免直接重建空目录。
+
+文档与实现　[README.md](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/README.md) · [require-independent-worktree.ts L6](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/packages/host-service/src/trpc/router/workspace-creation/shared/require-independent-worktree.ts#L6) · [adopt-existing-worktree.ts L44](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/packages/host-service/src/trpc/router/workspace-creation/shared/adopt-existing-worktree.ts#L44) · [db.ts L3](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/packages/host-service/src/db/db.ts#L3) · [WorkspaceMissingWorktreeState.tsx](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/apps/desktop/src/renderer/routes/_authenticated/_dashboard/workspace/%24workspaceId/components/WorkspaceMissingWorktreeState/WorkspaceMissingWorktreeState.tsx)
+
+[检索该产品的文档](../sources.html#a08) · [官方入口](https://docs.paradev.com) · [官网原始索引](https://docs.paradev.com/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -17,7 +29,7 @@
 | U3 与本机 Agent 的通信 | CLI 在 PTY 终端里以原生界面运行 |
 | U4 / U5 状态与审批 | 本机 HTTP hook 服务接收生命周期事件；审批在终端里完成 |
 | U6 客户端与后台 | Electron IPC |
-| U7 存储 | ？ |
+| U7 存储 | host-service 使用 SQLite 与 Drizzle |
 
 ### 实现细节
 

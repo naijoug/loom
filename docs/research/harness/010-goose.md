@@ -2,11 +2,23 @@
 
 [aaif-goose/goose](https://github.com/aaif-goose/goose) @ [`1e8021b`](https://github.com/aaif-goose/goose/tree/1e8021b9d08d997240476e260dbf1ffa71e63626)（2026-12-10）· 57.5k ★ · Rust · Apache-2.0
 
-> 原 block/goose，现属 Linux 基金会下的 Agentic AI Foundation。读取 README 与 `documentation/docs/`。
+> **初查记录（2026-12-10）**　原 block/goose，现属 Linux 基金会下的 Agentic AI Foundation。读取 README 与 `documentation/docs/`。
 
 ## 定位
 
 两部分：**oi-kit** 是构建 Agent 的 Rust 组件（状态机、操作、工具、provider、上下文管理，可在原生应用、服务器、WebAssembly 中运行，可进程内加载本地模型）；**goose** 是用 oi-kit 做成的通用 Agent，有桌面应用和 CLI。[README.md](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/README.md)
+
+## 一次模型请求包含多项工具时怎样授权
+
+用户可选择自主、手动或智能审批。手动和智能模式还能调整具体工具。评估一轮调用时，某条需要确认不能代表整批都需要同样决定。
+
+检查器把调用分为放行、拒绝和需确认，状态机再处理检查结果并按用户选择更新权限管理器。工具级规则与当前这一次答复拥有不同的有效期。
+
+**Loom 验收建议**　同批放入已允许读取、禁止执行、待确认写入三类请求。只出现必要的审批卡，每个工具都要有独立结论，拒绝一项不能吞掉其他结果。
+
+文档与实现　[goose-permissions.md L27](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/guides/managing-tools/goose-permissions.md#L27) · [permission_inspector.rs L72](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/permission/permission_inspector.rs#L72) · [tool_approval.rs L54](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/agents/state_machine/tool_approval.rs#L54)
+
+[检索该产品的文档](../sources.html#h10) · [官方入口](https://goose-docs.ai/docs) · [官网原始索引](https://goose-docs.ai/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与接入
 

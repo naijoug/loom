@@ -2,11 +2,23 @@
 
 [HKUDS/nanobot](https://github.com/HKUDS/nanobot) @ [`d595697`](https://github.com/HKUDS/nanobot/tree/d595697ff98eb1b6cd1c6597fc46b7f27630833f)（2026-12-10）· 50.7k ★ · Python · MIT
 
-> 读了 README、`docs/memory.md`、`docs/architecture.md`；其余只看了文件树。
+> **初查记录（2026-12-10）**　读了 README、`docs/memory.md`、`docs/architecture.md`；其余只看了文件树。
 
 ## 定位
 
 港大 HKUDS 的「轻量开源个人 Agent」：一个 Python gateway（约 149 MiB）加一个精心做的 WebUI，可以同时开多个会话、分屏，并接入 15 个以上的聊天软件。PicoClaw 说明自己受它启发而写。[README.md](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/README.md)
+
+## 压缩一次对话后，哪些内容进入长期记忆
+
+`/compact` 把较早对话的摘要写入 `memory/history.jsonl`。`/dream` 或周期整理再从新摘要中挑选需要修改的常驻文件和知识页。用户可以通过 `/dream-log` 检查 Git 记录。
+
+记忆模块维护上次整理的游标，按游标筛选新增内容，追加历史和运行整理有各自的锁。受限项目聊天和 Agent 自己的工作区有不同写入权限。
+
+**Loom 验收建议**　在两个项目中并发整理，再重复触发一次。检查重复摘要不会反复变成新偏好，并能从改动记录回到产生它的会话。
+
+文档与实现　[memory.md L29](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/memory.md#L29) · [memory.py L77](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/memory.py#L77) · [memory.py L373](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/memory.py#L373)
+
+[检索该产品的文档](../sources.html#p03) · [官方入口](https://nanobot.wiki/docs/latest) · [官网原始索引](https://nanobot.wiki/llms.txt) · [按功能对照](../README.md)
 
 ## 底层
 

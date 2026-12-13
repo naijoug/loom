@@ -2,11 +2,23 @@
 
 [langchain-ai/deepagents](https://github.com/langchain-ai/deepagents) @ [`985f0e0`](https://github.com/langchain-ai/deepagents/tree/985f0e0c9a267a5d7de584c08c2ec498aafedde4)（2026-12-10）· 31.9k ★ · Python（另有 deepagents.js）· MIT
 
-> 读取 README 与 `libs/` 下各包的 README。
+> **初查记录（2026-12-10）**　读取 README 与 `libs/` 下各包的 README。
 
 ## 定位
 
 LangChain 的「开箱即用的 agent harness」：一个有主见、可替换任意部件的 Agent。底层是 LangGraph（流式、持久化、检查点），配 LangSmith 追踪与评估。另有现成的终端编码 Agent **Deep Agents Code（`dcode`）**。[README.md](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/README.md)
+
+## 同一个文件工具如何访问多种存储
+
+Agent 使用相同的文件工具访问工作目录和持久记忆。开发者可以把特定路径交给单独的存储实现，其余请求交给默认后端。界面上相邻的目录可能具有不同生命周期。
+
+`CompositeBackend` 优先匹配最长路径前缀，转发前剥掉路由部分。搜索匹配和 glob 还要重写查询或把前缀补回结果，保证模型随后能用返回的路径重新读取。
+
+**Loom 验收建议**　把会话附件和项目文件放入不同存储，用同名文件及嵌套前缀验证列举、搜索、读取的一致性。删除会话前应明确哪些内容会一起消失。
+
+文档与实现　[README.md](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/README.md) · [composite.py L231](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/backends/composite.py#L231) · [filesystem.py](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/middleware/filesystem.py)
+
+[检索该产品的文档](../sources.html#h14) · [官方入口](https://docs.langchain.com/oss/python/deepagents) · [官网原始索引](https://docs.langchain.com/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与接入
 

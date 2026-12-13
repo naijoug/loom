@@ -6,6 +6,18 @@
 
 建立在 OpenCode 服务之上的完整工作台：OpenCode 负责运行 Agent，OpenChamber 负责「决定尝试什么、让 Agent 不跑偏、评审结果、跨设备继续、发布」。功能密度高，文档完整，许多设计可直接用作 Loom 功能规格的参考。[README.md#L33-L70](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/README.md#L33-L70)
 
+## 草稿权限与运行中会话权限
+
+用户在输入框切换权限档位时，界面要先知道是在准备新会话还是修改现有会话。如果两者都没有，操作会引导用户先打开会话。
+
+切换函数用当前模式、安全能力和可选模式集合计算下一档。新草稿只更新草稿状态，已有会话则按权限所属会话 ID 异步提交并处理失败。锁定模式还有单独的点击路径。
+
+**Loom 验收建议**　先在新建页改变档位，再切回已有线程，验证不会串改。切换请求失败时显示上一次确认的有效档位，并允许重试。
+
+文档与实现　[permissions.mdx](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/permissions.mdx) · [permissionAutoAccept.ts L46](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/ui/src/components/chat/permissionAutoAccept.ts#L46)
+
+[检索该产品的文档](../sources.html#a13) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

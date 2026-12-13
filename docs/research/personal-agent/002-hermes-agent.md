@@ -2,11 +2,23 @@
 
 [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) @ [`be5010b`](https://github.com/NousResearch/hermes-agent/tree/be5010b969805c1d447dd1f16d915016bf220502)（2026-12-10）· 270.1k ★ · Python（TUI 与桌面端为 TypeScript）· MIT（GitHub 标为 NOASSERTION）
 
-> 读了 README，以及 `apps/docs/content/en/` 下的 developer-guide/architecture 和 user-guide/features 中 overview、memory、curator、skills、heartbeat、goals、codex-app-server-runtime、acp 各页的开头；其余只看了文件名。
+> **初查记录（2026-12-10）**　读了 README，以及 `apps/docs/content/en/` 下的 developer-guide/architecture 和 user-guide/features 中 overview、memory、curator、skills、heartbeat、goals、codex-app-server-runtime、acp 各页的开头；其余只看了文件名。
 
 ## 定位
 
 Nous Research 的「会成长的 Agent」：内置学习循环，从经验中创建技能、在使用中改进技能、提醒自己沉淀知识、搜索自己过去的对话，并逐步建立对用户的画像。两个入口：终端 `hermes`，以及 messaging gateway（Telegram、Discord、Slack、WhatsApp、Signal、Email、Home Assistant）。可以跑在 5 美元的 VPS 上，也可以跑在 GPU 集群或 serverless 上。[README.md](https://github.com/NousResearch/hermes-agent/blob/be5010b969805c1d447dd1f16d915016bf220502/README.md)
+
+## 批准一条长期记忆修改时如何避免误改
+
+用户画像和通用记忆会随着使用变化。后台提出“替换旧偏好”后，用户可能先在别处编辑了同一项。审批卡上的旧值和确认时真正写入的目标必须一致。
+
+工具暂存替换或删除请求时，先用旧文本找到完整条目并保存匹配结果。批量操作也逐条绑定。确认时如果原条目已经变化，设计要求拒绝旧决定，避免重复搜索误命中新条目。
+
+**Loom 验收建议**　让两个客户端同时改一条偏好。后提交的界面展示旧值、当前值和拟写入值，重新确认前保留用户的新修改。
+
+文档与实现　[memory.md](https://github.com/NousResearch/hermes-agent/blob/be5010b969805c1d447dd1f16d915016bf220502/apps/docs/content/en/user-guide/features/memory.md) · [memory_tool.py L64](https://github.com/NousResearch/hermes-agent/blob/be5010b969805c1d447dd1f16d915016bf220502/tools/memory_tool.py#L64)
+
+[检索该产品的文档](../sources.html#h02) · [官方入口](https://hermes-agent.nousresearch.com/docs) · [按功能对照](../README.md)
 
 ## 底层
 

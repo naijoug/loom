@@ -1,5 +1,7 @@
 # 个人 Agent 产品调研：GitHub 星数排名
 
+> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+
 2026-12-10。状态：**排名与 22 个项目的详细调研已完成**。每个项目一篇笔记，放在 [personal-agent/](personal-agent/) 下；功能分层、横向与纵向对比、综合排名和对 Loom 的启示见 [个人 Agent 功能报告](personal-agent-feature-report.md)。
 
 ## 为什么叫「个人 Agent」
@@ -123,7 +125,7 @@
 - 021 Boop（#44）：用 Claude Agent SDK 与 Codex app-server 驱动 Agent，复用本机 CLI 登录，与 Loom 的接入方式相同。
 - 022 PhoneClaw（#47）：Swift 原生；iPhone 经 Bonjour 配对 Mac，使用 Mac 上的 CLI。
 
-与 ADE 调研不同，个人 Agent 的文档大多在官网，仓库内多为 README。所以本次以 README 和仓库内文档为主（OpenClaw、Hermes、nanobot 读了仓库内文档），只看目录结构、不读源码实现；每篇笔记开头注明读取范围，只在文件树中看到的功能标为「目录」。
+与 ADE 调研不同，个人 Agent 的文档大多在官网，仓库内多为 README。所以初查以 README 和仓库内文档为主（OpenClaw、Hermes、nanobot 读了仓库内文档），只看目录结构、不读源码实现；每篇笔记开头注明读取范围，只在文件树中看到的功能标为「目录」。
 
 | 编号 | 星数排名 | 笔记 | 一句话 |
 |---|---|---|---|

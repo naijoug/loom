@@ -6,6 +6,18 @@
 
 不托管 Agent，只「旁观」用户已在终端或 IDE 中运行的 Agent：在刘海区域或屏幕顶部显示所有会话状态，弹出审批和提问，点击跳回对应终端标签。支持 Claude Code 及其分支（Qoder、Qwen Code、Factory、CodeBuddy、Kimi 等）、Codex CLI 与 Codex 桌面版、Cursor、Gemini CLI、OpenCode、Grok、Hermes 等。
 
+## 用户卸载 hook 后，下一次启动怎么办
+
+菜单栏聚合多个 Agent 的状态。托管 CLI hook 能在支持阻塞的来源上通过标准输出返回指令，Pi 系扩展只上报事件。两者都能通知用户，可交互程度不同。
+
+事件经 Unix socket 转交给应用。设置模型用 untouched、installed、uninstalled 记录用户意图，以稳定的 Agent 名称作为持久化键。设计要求启动流程尊重明确卸载，不能把卸载当成首次发现。
+
+**Loom 验收建议**　升级后重新扫描 Agent 时，分别显示从未设置、用户已停用、已启用但文件损坏。只对最后一种提供修复，单向来源不展示会让用户误以为可直接答复的按钮。
+
+文档与实现　[hooks.md L3](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/docs/hooks.md#L3) · [AgentHookIntent.swift L3](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/AgentHookIntent.swift#L3) · [ClaudeHooks.swift](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/ClaudeHooks.swift)
+
+[检索该产品的文档](../sources.html#a19) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

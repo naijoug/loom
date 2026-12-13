@@ -2,11 +2,23 @@
 
 [pingdotgg/t3code](https://github.com/pingdotgg/t3code) @ [`6a21e50`](https://github.com/pingdotgg/t3code/tree/6a21e503f1a9edd6758e1501f03cec0b69299cef)（2026-12-10）· 95.5k ★ · TypeScript（Effect、React；Electron 桌面、Expo / Nitro 移动端）· MIT
 
-> 仓库较大，没有完整下载；按固定提交通过 GitHub API 读取文件树和 `docs/user/` 文档。
+> **初查记录（2026-12-10）**　仓库较大，没有完整下载；按固定提交通过 GitHub API 读取文件树和 `docs/user/` 文档。
 
 ## 定位
 
 「编码 Agent 的开源控制面」：一个本机服务驱动用户已登录的 Agent（Claude Code、Codex、OpenCode、Grok Build、Antigravity、Kiro、Pi、任意 ACP Agent），桌面、Web、手机共用同一组线程。重视性能，掉帧视为 bug。[README.md](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/README.md)
+
+## 排队时还能调整什么
+
+正在修测试时，用户可以把“先解释这个失败”送入当前回合，也能把“接着补文档”留给下一回合。前者依赖 Agent 的引导能力。编辑最近一条和立即发出最早一条使用不同快捷键，斜杠命令会等到回合结束。
+
+服务用 SQLite 保存投影，迁移为带 `queued_turn` 意图的消息建立索引。调度时先按消息 ID 找到对应运行，再区分委派完成、唤醒通知与普通消息。每组内部按位置排序，再比较各组队首请求时间。用户调整普通消息顺序时不会移动自动回报。
+
+**Loom 验收建议**　让用户连发两条再交换顺序，同时让子任务结束。队列应显示改后的顺序、单独显示子任务回报，重连后能区分已接收与已执行。
+
+文档与实现　[composer.md L42](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/composer.md#L42) · [QueuedRunOrder.ts L8](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/orchestration-v2/QueuedRunOrder.ts#L8) · [092_QueuedTurnInputIndexJsonValid.ts L6](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/persistence/Migrations/092_QueuedTurnInputIndexJsonValid.ts#L6) · [Sqlite.ts](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/persistence/Sqlite.ts)
+
+[检索该产品的文档](../sources.html#a01) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -17,7 +29,7 @@
 | U3 与本机 Agent 的通信 | Claude：官方 Agent SDK；Codex：app-server；Cursor、OpenCode、Kiro、Pi 各有 provider；其他走 ACP |
 | U4 / U5 状态与审批 | 协议事件；审批经服务转给各客户端 |
 | U6 客户端与后台 | 本机服务的网络 API，默认只绑定 localhost |
-| U7 存储 | 服务端持久化（？具体格式） |
+| U7 存储 | 服务端 SQLite，运行投影与待发输入索引 |
 
 ### 实现细节
 

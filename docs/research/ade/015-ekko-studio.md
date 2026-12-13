@@ -2,11 +2,23 @@
 
 [EKKOLearnAI/ekko-studio](https://github.com/EKKOLearnAI/ekko-studio) @ [`3fec2a6`](https://github.com/EKKOLearnAI/ekko-studio/tree/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7)（2026-12-10）· 11.9k ★ · TypeScript（Node 服务 + Socket.IO、Web 客户端、桌面外壳、手机端）· 许可见仓库 LICENSE
 
-> 按固定提交通过 GitHub API 读取 README、`docs/native-coding-agents.md` 和文件树。数据目录变量仍叫 `HERMES_WEB_UI_HOME`，项目可能由 Hermes Agent 的 Web UI 发展而来。
+> **初查记录（2026-12-10）**　按固定提交通过 GitHub API 读取 README、`docs/native-coding-agents.md` 和文件树。数据目录变量仍叫 `HERMES_WEB_UI_HOME`，项目可能由 Hermes Agent 的 Web UI 发展而来。
 
 ## 定位
 
 多 Agent「工作室」：单聊、群聊（多个 Agent 同处一个房间）、可视化工作流（节点之间有条件路由、循环和审批关口）、BOT 助手、IM 渠道、计划任务。可在桌面或 Web 打开，也可自托管（npm / Docker），手机端跟进同一工作。
+
+## 把 ACP 选项转成能安全点击的按钮
+
+不同 Agent 返回的选项并不一致。实现按 kind 寻找一次允许、总是允许和拒绝，并把实际可用的选项传给审批界面。只有拒绝可用时可以直接返回对应 ID。
+
+适配层校验选项 ID 非空且不重复。详情展示截到 16000 字符，原始输入缺失或被截断时不构造可复用的操作标识。会话内允许在协议侧返回一次允许的 ID。无法映射的选择返回空值。
+
+**Loom 验收建议**　给两个不同命令相同标题，再发送超长参数和重复选项 ID。界面不能用截断文字作为长期授权依据，也不能凭按钮位置猜协议值。
+
+文档与实现　[native-coding-agents.md](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/native-coding-agents.md) · [permission.ts L5](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/coding-agents/protocol/acp/permission.ts#L5) · [acp-chat-turn.ts L46](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/coding-agents/services/runtime/acp-chat-turn.ts#L46)
+
+[检索该产品的文档](../sources.html#a15) · [按功能对照](../README.md)
 
 ## 底层与通信
 

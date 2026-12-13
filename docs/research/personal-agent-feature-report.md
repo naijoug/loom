@@ -1,10 +1,12 @@
 # 个人 Agent 功能报告
 
+> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+
 2026-12-10。基于 [个人 Agent 产品调研](personal-agent-products.md) 中 22 个项目的笔记整理。笔记 001–018 按 GitHub 星数从高到低编号，019–022 是补入的四个项目，都放在 [personal-agent/](personal-agent/) 下。
 
 阅读说明：
 
-- 「具备」以笔记中读到的 README 或仓库内文档为准。本次多数产品只读了 README，所以表中没有列出某个产品，只表示调研中没有看到，不等于确认没有。
+- 「具备」以笔记所列官方资料和实现为准。初查时多数产品只读了 README，所以表中没有列出某个产品，只表示调研中没有看到，不等于确认没有。
 - 「目录」表示只在文件树中看到相关目录或文件，没有读文档；「？」表示没有核实。
 - 「编码 Agent」指 Claude Code、Codex、OpenCode 等 CLI；Loom 驱动的就是它们。个人 Agent 多数自带 Agent 循环，少数把编码 Agent 当作 runtime。
 - 编码体系参照 [ADE 功能报告](ade-feature-report.md)：U 为底层，B 为基础功能，A 为附加功能。两份报告的 A 编号各自独立。
@@ -73,7 +75,7 @@
 | 002 | [Hermes Agent](personal-agent/002-hermes-agent.md) | CLI、React TUI、Electron、Web dashboard | messaging gateway | 自研 `AIAgent`；可选 Codex app-server | 多种终端后端 | SQLite + FTS5；Markdown |
 | 003 | [nanobot](personal-agent/003-nanobot.md) | WebUI（四栏）、TUI | Python gateway（~149 MiB） | 自研 AgentLoop + AgentRunner | 目录 | Markdown 四层 + git 记录 |
 | 004 | [CowAgent](personal-agent/004-cowagent.md) | Web 控制台、桌面、手机 App | `cow` 服务 | 自研 Agent Core | ？ | 三层记忆 + 向量 |
-| 005 | [AstrBot](personal-agent/005-astrbot.md) | Web ChatUI、桌面外壳 | Python 服务 | 自带 harness | Agent Sandbox | 目录 |
+| 005 | [AstrBot](personal-agent/005-astrbot.md) | Web ChatUI、桌面外壳 | Python 服务 | 分阶段消息处理 | Agent Sandbox | 知识库检索，画像未核 |
 | 006 | [QwenPaw](personal-agent/006-qwenpaw.md) | Console、TUI、桌面 | Python 服务 / Docker | AgentScope；Codex、Qoder 插件 | 内核级 Sandbox | ReMe 三层记忆 |
 | 007 | [Khoj](personal-agent/007-khoj.md) | Web、桌面、手机、Obsidian、Emacs | Python 服务 | 自研 | ？ | 文档索引 |
 | 008 | [ZeroClaw](personal-agent/008-zeroclaw.md) | CLI、Web dashboard | Rust 单二进制 | 自研 | Landlock / Bubblewrap / Seatbelt / Docker | TOML 配置 + 记忆 |
@@ -147,7 +149,7 @@
 | 002 | [Hermes Agent](personal-agent/002-hermes-agent.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 003 | [nanobot](personal-agent/003-nanobot.md) | ✓ | ✓ | ✓ | ✓ | 目录 | ✓ | ✓ | ？ |
 | 004 | [CowAgent](personal-agent/004-cowagent.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 005 | [AstrBot](personal-agent/005-astrbot.md) | ✓ | ✓ | 目录 | ✓ | 目录 | ✓ | ✓ | 目录 |
+| 005 | [AstrBot](personal-agent/005-astrbot.md) | ✓ | ✓ | 部分 | ✓ | ✓ | ✓ | ✓ | 目录 |
 | 006 | [QwenPaw](personal-agent/006-qwenpaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 007 | [Khoj](personal-agent/007-khoj.md) | ✓ | 部分 | 目录 | 部分 | ？ | ✓ | ✓ | ？ |
 | 008 | [ZeroClaw](personal-agent/008-zeroclaw.md) | ✓ | ✓ | ✓ | ✓ | ？ | ✓ | ✓ | ✓ |
@@ -266,7 +268,7 @@
 - **工程与安全**（1–5）、**Loom 参考**（1–5）：调研者根据笔记的主观评分。前者看架构清晰度、默认安全性和可审计性；后者看与 Loom（macOS 原生、loomd、驱动编码 CLI）的相关度。
 - **综合** = 热度 × 20% + 功能覆盖 × 40% + 工程与安全 × 20% + Loom 参考 × 20%。
 
-只读 README 的产品功能会被低估（「目录」和「？」不计满分），排名仅供排期参考。
+以下为初查评分，补查不重算排名。初查只读 README 的产品功能可能被低估（「目录」和「？」不计满分），排名仅供排期参考。
 
 | 名次 | 产品 | ★ | 热度 | 基础 | 附加 | 工程与安全 | Loom 参考 | 综合 |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|

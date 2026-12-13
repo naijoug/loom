@@ -2,11 +2,23 @@
 
 [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) @ [`6db4edd`](https://github.com/can1357/oh-my-pi/tree/6db4edd21a3df136a0609e4f59028674f1f761f3)（2026-12-10）· 40.9k ★ · TypeScript + Rust（约 8 万行）· MIT
 
-> 读取 README（约 740 行）。由 Stencil Labs 维护。
+> **初查记录（2026-12-10）**　读取 README（约 740 行）。由 Stencil Labs 维护。
 
 ## 定位
 
 pi 的「电池全配」分支：保留 pi 的会话与扩展模型，补上 pi 刻意不做的子 Agent、LSP、调试器、评审、记忆，并用 Rust 重写了大量工具。[README.md](https://github.com/can1357/oh-my-pi/blob/6db4edd21a3df136a0609e4f59028674f1f761f3/README.md)
+
+## 从读文件到写补丁之间发生变化
+
+Hashline 编辑要求模型基于最近读到的文件片段，携带文件快照标签和原始行号。省略的区域没有被模型读过。文件名正确也不表示模型手里的位置仍然有效。
+
+Rust 应用层检查行号边界，对替换区间与邻近文本产生的歧义有专门的拒绝原因。紧凑提示描述的四位十六进制标签是编辑协议的一部分，不能拿来证明文件来源可信。
+
+**Loom 验收建议**　用户在模型阅读后插入一行，或把目标段落复制两份。失败时显示目标已变化、重新读取和新差异，避免静默猜测应改哪一段。
+
+文档与实现　[hashline-compact.md L10](https://github.com/can1357/oh-my-pi/blob/6db4edd21a3df136a0609e4f59028674f1f761f3/packages/coding-agent/src/edit/hashline-compact.md#L10) · [apply.rs L124](https://github.com/can1357/oh-my-pi/blob/6db4edd21a3df136a0609e4f59028674f1f761f3/crates/edit/src/modes/hashline/apply.rs#L124) · [apply.rs L362](https://github.com/can1357/oh-my-pi/blob/6db4edd21a3df136a0609e4f59028674f1f761f3/crates/edit/src/modes/hashline/apply.rs#L362)
+
+[检索该产品的文档](../sources.html#h13) · [官方入口](https://omp.sh/docs) · [官网原始索引](https://omp.sh/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与接入
 

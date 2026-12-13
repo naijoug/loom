@@ -6,6 +6,18 @@
 
 终端里的多 Agent 管理器。每个任务等于「一个 tmux 会话 + 一个 git worktree 分支」，在一个 TUI 中切换、预览、看 diff、提交推送。默认程序为 `claude`，可通过配置换成 `codex`、`gemini`、`aider` 等任意命令。
 
+## 暂停工作树与终端意外消失
+
+正常暂停会移除工作树并保留分支。另一个进入暂停态的原因是原先的 tmux 会话意外消失，这时工作目录和未提交文件可能都还在。
+
+恢复前检查任务是否已启动、是否处于暂停、分支有没有被其他目录占用。代码特别区分原目录还在的情况，避免重建工作树时丢弃本地修改。随后检查 tmux 是否仍存在。
+
+**Loom 验收建议**　记录进入暂停的原因。模拟主动暂停、终端崩溃、分支被占用三种情况，分别提供恢复、重新附着或解释阻塞的入口。
+
+文档与实现　[README.md](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/README.md) · [instance.go L509](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/session/instance.go#L509) · [storage.go](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/session/storage.go)
+
+[检索该产品的文档](../sources.html#a16) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

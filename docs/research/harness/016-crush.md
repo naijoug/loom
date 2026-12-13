@@ -2,11 +2,23 @@
 
 [charmbracelet/crush](https://github.com/charmbracelet/crush) @ [`262d1d9`](https://github.com/charmbracelet/crush/tree/262d1d998ec7d564e0999438b024f9e8a0b24619)（2026-12-10）· 29.3k ★ · Go · FSL-1.1-MIT（两年后转 MIT 的源码可用许可）
 
-> 读取 README 与 `docs/`。
+> **初查记录（2026-12-10）**　读取 README 与 `docs/`。
 
 ## 定位
 
 Charm 出品的终端编码 Agent，界面精致，LSP 是核心能力。可从单进程切成「后台服务 + 多个 TUI 客户端」。
+
+## 工具可见、默认放行与会话许可
+
+用户能让特定工具无需询问，也可以完全隐藏工具。只读 shell 快捷放行要求整条命令满足条件，文档明确指出重定向、管道等会使请求回到常规判断。
+
+权限服务先看具体命令或工具是否在允许集合中，还能按请求键找会话授权。等待逻辑支持按作用域串行处理。自动批准会话、一次答复和长期配置由不同状态表示。
+
+**Loom 验收建议**　把两个会话的同名请求同时送到宿主。一个会话内的选择只影响承诺范围，切换到另一会话时仍能看到自己的待决请求。
+
+文档与实现　[03-permissions.md L28](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/configuration/03-permissions.md#L28) · [permission.go L314](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/permission/permission.go#L314) · [permission.go L435](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/permission/permission.go#L435)
+
+[检索该产品的文档](../sources.html#h16) · [官方入口](https://crush.charm.land) · [官网原始索引](https://crush.charm.land/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与接入
 

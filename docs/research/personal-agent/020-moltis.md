@@ -2,11 +2,23 @@
 
 [moltis-org/moltis](https://github.com/moltis-org/moltis) @ [`31930aa`](https://github.com/moltis-org/moltis/tree/31930aaa183e14f82326461b4d7d8b384a2c72f4)（2026-12-10）· 3.0k ★ · Rust · MIT
 
-> 只读了 README。星数排名靠后，因架构与 Loom 最接近（单一 daemon + 原生桌面客户端，经本机、HTTPS 或 SSH 连接）而补入详细调研。
+> **初查记录（2026-12-10）**　只读了 README。星数排名靠后，因架构与 Loom 最接近（单一 daemon + 原生桌面客户端，经本机、HTTPS 或 SSH 连接）而补入详细调研。
 
 ## 定位
 
 「Rust 写的安全、持久的个人 Agent 服务器」：一个二进制，所有命令在沙箱容器里执行，密钥不离开本机。README 给出了与 OpenClaw、Hermes Agent 的对比表：OpenClaw 约 110 万行应用代码，Hermes 约 15.2 万行，Moltis 约 27 万行 Rust，分 59 个 crate；Agent runner 与模型接口约 7500 行。[README.md](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/README.md)
+
+## 配对请求过期和撤销一台已配对设备
+
+新设备提出配对请求，已授权设备和等待批准的请求是两类记录。请求超时只影响这一次加入，撤销则影响一台已经加入的设备。
+
+网关默认给请求五分钟有效期，写入设备标识、显示名、平台、公钥、随机值、状态与到期时间。验证端区分未配对、已撤销等结果，撤销后即使持有旧密钥也不能继续沿用原许可。
+
+**Loom 验收建议**　设置页把待批准列表和已配对设备列表分开。测试过期后再批准、改名、撤销后重连，确认设备标识不依赖可重复的显示名。
+
+文档与实现　[security.md](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/security.md) · [pairing.rs L109](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/gateway/src/pairing.rs#L109) · [pairing.rs L141](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/gateway/src/pairing.rs#L141) · [pairing.rs](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/gateway/src/methods/pairing.rs)
+
+[检索该产品的文档](../sources.html#p20) · [官方入口](https://docs.moltis.org) · [按功能对照](../README.md)
 
 ## 底层
 

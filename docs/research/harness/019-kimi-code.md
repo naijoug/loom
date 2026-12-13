@@ -2,11 +2,23 @@
 
 [MoonshotAI/kimi-code](https://github.com/MoonshotAI/kimi-code) @ [`b2bed32`](https://github.com/MoonshotAI/kimi-code/tree/b2bed32848cd82257ab4142b8225a7ef4f5985e9)（2026-12-10）· 8.4k ★ · TypeScript · MIT
 
-> 读取 README 与 `docs/en/`。旧的 Python 版 [MoonshotAI/kimi-cli](https://github.com/MoonshotAI/kimi-cli)（11.4k ★）已归档，由本仓库接替。
+> **初查记录（2026-12-10）**　读取 README 与 `docs/en/`。旧的 Python 版 [MoonshotAI/kimi-cli](https://github.com/MoonshotAI/kimi-cli)（11.4k ★）已归档，由本仓库接替。
 
 ## 定位
 
 月之暗面的终端编码 Agent，单二进制，强调 TUI 启动快、视频输入和插件市场。[README.md](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/README.md)
+
+## 审批历史里为什么要保留取消和错误
+
+用户可以从任务入口观察子任务。并行工作时，审批卡需要标出发起者，工具名本身不足以决定该把答复发回谁。
+
+Agent Core V2 暴露审批请求和处理完成两个事件。载荷保留 Agent、回合、工具调用 ID、动作、展示信息及原始输入。结果区分通过、拒绝、取消、错误，并可附带会话范围、反馈和选项文本。内部事件未必逐字段出现在 ACP。
+
+**Loom 验收建议**　两个子任务使用相同工具时取消其中一个。回放后另一张卡仍可答复，取消有独立状态，传输错误可以重试而不会被记成用户拒绝。
+
+文档与实现　[slash-commands.md L35](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/reference/slash-commands.md#L35) · [toolApprovalService.ts L41](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/packages/agent-core-v2/src/agent/toolApproval/toolApprovalService.ts#L41) · [toolApproval.ts](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/packages/agent-core-v2/src/agent/toolApproval/toolApproval.ts)
+
+[检索该产品的文档](../sources.html#h19) · [官方入口](https://moonshotai.github.io/kimi-code/en) · [按功能对照](../README.md)
 
 ## 底层与接入
 

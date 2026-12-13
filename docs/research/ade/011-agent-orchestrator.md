@@ -2,11 +2,23 @@
 
 [OrchestratorInc/agent-orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) @ [`b7b9481`](https://github.com/OrchestratorInc/agent-orchestrator/tree/b7b948156ae3f374fba6c6b3603c24902f06e505)（2026-12-10）· 15.7k ★ · Go daemon + Electron/React 桌面 + Flutter 移动端 · Apache-2.0
 
-> 按固定提交通过 GitHub API 读取文件树和 `docs/`。
+> **初查记录（2026-12-10）**　按固定提交通过 GitHub API 读取文件树和 `docs/`。
 
 ## 定位
 
 管理一组并行 Agent 的本机桌面工作台：项目主 Agent 规划工作，为每一块启动一个 worker（独立 worktree），只在需要人时回来；CI 失败、评审意见、合并冲突自动回送给负责该分支的 worker，直到 PR 获批。可选评审 Agent 先读每个 PR。
+
+## 让 PR 反馈回到原任务
+
+会话认领 PR 后，失败检查、待处理评审和符合条件的冲突可回到负责的工作会话。自动修 CI 和自动处理评审有独立开关。以审阅者身份认领时可关闭自动修复，重新开启不会补发停用期间的评论。
+
+文档将这些行为定义为内置规则。生命周期模块记录已投递事件的去重签名，部分投递成功后下一次轮询只需重试剩余部分。定时执行则属于另一类自动化。
+
+**Loom 验收建议**　把“谁负责这个 PR”作为会话关系保存。模拟同一检查被反复轮询、部分评论投递失败以及审阅者接手，确保不会重复启动修复。
+
+文档与实现　[reactions.mdx L11](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/guides/reactions.mdx#L11) · [reactions.go L209](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/lifecycle/reactions.go#L209)
+
+[检索该产品的文档](../sources.html#a11) · [官方入口](https://docs.orchestrator.inc) · [官网原始索引](https://docs.orchestrator.inc/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与通信
 

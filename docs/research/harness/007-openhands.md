@@ -2,13 +2,25 @@
 
 [OpenHands/OpenHands](https://github.com/OpenHands/OpenHands) @ [`820efc5`](https://github.com/OpenHands/OpenHands/tree/820efc5da1f3ad1a87e093dcf9438f18c3b312d7)（2026-12-10）· 95.3k ★ · TypeScript（前端）+ Python（Agent）· MIT
 
-> 原 All-Hands-AI/OpenHands。读取主仓库 README 与 `docs/`，以及 [OpenHands/software-agent-sdk](https://github.com/OpenHands/software-agent-sdk)（1.5k ★）的 README。
+> **初查记录（2026-12-10）**　原 All-Hands-AI/OpenHands。读取主仓库 README 与 `docs/`，以及 [OpenHands/software-agent-sdk](https://github.com/OpenHands/software-agent-sdk)（1.5k ★）的 README。
 
 ## 定位
 
 **主仓库已经变成「Agent Canvas」**：自托管的编码 Agent 控制中心，可运行 OpenHands 自己的 Agent，也可运行 Claude Code、Codex、Gemini CLI、Pi、OpenCode 等任意 ACP Agent，后端可在本机、Docker、虚拟机或云端之间切换，并带 Slack、GitHub、Linear 等自动化。真正的 harness 在 Software Agent SDK 里，OpenHands CLI 和 OpenHands Cloud 都建在这个 SDK 上。[README.md](https://github.com/OpenHands/OpenHands/blob/820efc5da1f3ad1a87e093dcf9438f18c3b312d7/README.md)
 
 星数记在主仓库名下，所以按 OpenHands 列入；从产品形态看，它已更接近 [ADE](../ade-products.md)。
+
+## 先确定执行环境，再决定谁审批
+
+Agent Canvas 选择外部 ACP Agent 时，需要确认执行机上的订阅登录或 API key。网页在本机打开，实际执行却可能在容器里。前端分别查询认证状态和可用模型，不能用“本机已登录”替远端作结论。
+
+自有 SDK 单独提供始终确认、从不确认和按风险确认策略，还有摘要压缩器、项目指令文件发现和 MCP 客户端。SDK 能力与 Canvas 托管外部 ACP 时对方实际开放的能力需要分别展示。下列 SDK 证据另固定提交。
+
+**Loom 验收建议**　切换执行后端后重新探测登录和模型。用已登录主机与空容器做对照，审批卡同时标明运行位置和负责执行的 Agent。
+
+文档与实现　[ACP_AGENTS.md L57](https://github.com/OpenHands/OpenHands/blob/820efc5da1f3ad1a87e093dcf9438f18c3b312d7/docs/ACP_AGENTS.md#L57) · [acp-service.api.ts L111](https://github.com/OpenHands/OpenHands/blob/820efc5da1f3ad1a87e093dcf9438f18c3b312d7/src/api/acp-service/acp-service.api.ts#L111) · [SDK · confirmation_policy.py L27](https://github.com/OpenHands/software-agent-sdk/blob/09115bcf248786797ef8182d69d863caacf8dc04/openhands-sdk/openhands/sdk/security/confirmation_policy.py#L27) · [SDK · llm_summarizing_condenser.py](https://github.com/OpenHands/software-agent-sdk/blob/09115bcf248786797ef8182d69d863caacf8dc04/openhands-sdk/openhands/sdk/context/condenser/llm_summarizing_condenser.py) · [SDK · utils.py L356](https://github.com/OpenHands/software-agent-sdk/blob/09115bcf248786797ef8182d69d863caacf8dc04/openhands-sdk/openhands/sdk/skills/utils.py#L356) · [SDK · client.py](https://github.com/OpenHands/software-agent-sdk/blob/09115bcf248786797ef8182d69d863caacf8dc04/openhands-sdk/openhands/sdk/mcp/client.py)
+
+[检索该产品的文档](../sources.html#h07) · [官方入口](https://docs.openhands.dev) · [官网原始索引](https://docs.openhands.dev/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与接入
 
@@ -29,13 +41,13 @@
 | 编码 | 基础功能 | 本产品 | 说明 |
 |---|---|---|---|
 | HB1–HB3 | 文件、Shell、检索 | ✓ | SDK 工具 |
-| HB4 | 权限与审批档位 | ？ | — |
+| HB4 | 权限与审批档位 | ✓ | SDK 支持始终、从不或按风险确认 |
 | HB5 | 会话续接与历史 | ✓ | Conversation |
-| HB6 | 上下文压缩 | ？ | — |
+| HB6 | 上下文压缩 | ✓ | SDK 提供 LLM 摘要压缩器 |
 | HB7 | 多模型 | ✓ | — |
-| HB8 | 项目指令文件 | ？ | — |
+| HB8 | 项目指令文件 | ✓ | SDK 发现 AGENTS.md、CLAUDE.md 等 |
 | HB9 | 非交互模式 | ✓ | SDK、CLI |
-| HB10 | MCP 客户端 | ？ | — |
+| HB10 | MCP 客户端 | ✓ | SDK 包含 MCP 客户端 |
 
 ## 附加功能
 

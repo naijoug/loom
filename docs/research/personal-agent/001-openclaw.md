@@ -2,11 +2,23 @@
 
 [openclaw/openclaw](https://github.com/openclaw/openclaw) @ [`89cbe08`](https://github.com/openclaw/openclaw/tree/89cbe08034664da20a915755da54b84477738d7b)（2026-12-10）· 396.0k ★ · TypeScript（Node Gateway；Swift / Kotlin 客户端）· MIT
 
-> 仓库约 6.5 万个文件，没有完整下载。读了 README，以及 `docs/concepts/`（architecture、agent-runtimes、features、memory、soul、dreaming、standing-intents、queue-steering）、`docs/tools/`（exec-approvals、self-learning）、`docs/automation/cron-jobs.md`、`docs/platforms/macos.md`；其余只看了目录和文件名。
+> **初查记录（2026-12-10）**　仓库约 6.5 万个文件，没有完整下载。读了 README，以及 `docs/concepts/`（architecture、agent-runtimes、features、memory、soul、dreaming、standing-intents、queue-steering）、`docs/tools/`（exec-approvals、self-learning）、`docs/automation/cron-jobs.md`、`docs/platforms/macos.md`；其余只看了目录和文件名。
 
 ## 定位
 
 「你的助手，在你的设备上，在你的聊天软件里」。一个本机 Gateway 常驻运行，接入 20 多个 IM 渠道和 macOS、iOS、Android、Windows、Linux 原生 App。模型和 Agent harness（Claude、Codex、本地模型）都是可替换的插件。由 OpenClaw Foundation（501(c)(3)）维护，没有付费层。前身是 Clawdbot、Moltbot（见 [cloudflare/moltworker](https://github.com/cloudflare/moltworker) 的仓库描述）。这一类产品就是由它带火的，后来者大多拿它做对比。[README.md](https://github.com/openclaw/openclaw/blob/89cbe08034664da20a915755da54b84477738d7b/README.md)
+
+## 长期记忆中如何找回一条具体决定
+
+用户问“上次为什么停掉某个任务”时，项目名适合关键词匹配，换一种说法的原因更适合语义检索。记忆文件、后台整理与本次取回的片段有不同的更新时点。
+
+混合检索合并向量与关键词候选，保留来源范围，还可引入时间衰减和多样性处理。代码区分原始向量候选和后来补分的纯关键词命中，全部加权结果都不理想时还有词法回退。
+
+**Loom 验收建议**　在两份笔记里放入相同项目名和不同日期的决定。展示最终引用的文件、范围与更新时间，允许回到原文判断结论是否过期。
+
+文档与实现　[memory.md L40](https://github.com/openclaw/openclaw/blob/89cbe08034664da20a915755da54b84477738d7b/docs/concepts/memory.md#L40) · [hybrid.ts L84](https://github.com/openclaw/openclaw/blob/89cbe08034664da20a915755da54b84477738d7b/extensions/memory-core/src/memory/hybrid.ts#L84) · [hybrid.ts L312](https://github.com/openclaw/openclaw/blob/89cbe08034664da20a915755da54b84477738d7b/extensions/memory-core/src/memory/hybrid.ts#L312)
+
+[检索该产品的文档](../sources.html#h01) · [官方入口](https://docs.openclaw.ai) · [官网原始索引](https://docs.openclaw.ai/llms.txt) · [按功能对照](../README.md)
 
 ## 底层
 

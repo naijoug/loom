@@ -2,11 +2,23 @@
 
 [nanocoai/nanoclaw](https://github.com/nanocoai/nanoclaw) @ [`0a94186`](https://github.com/nanocoai/nanoclaw/tree/0a94186254c43887db465f2707d8401d42973860)（2026-12-10）· 31.3k ★ · TypeScript · MIT
 
-> 只读了 README（v2）。
+> **初查记录（2026-12-10）**　只读了 README（v2）。
 
 ## 定位
 
 「在自己的容器里安全运行 Agent 的 AI 助手」。作者认为 OpenClaw 有近 50 万行代码，不敢把看不懂的软件交给自己的生活，于是写了一个「小到能看懂」的版本：一个宿主进程，没有自己的微服务，每个 Agent 跑在独立的 Linux 容器里。**默认用 Anthropic 官方 Claude Agent SDK 驱动 Claude**，也可以选 Codex、Cursor、OpenCode。[README.md](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/README.md)
+
+## 同一会话连续收到多次唤醒
+
+一次会话可能同时被新消息、定时扫描和上次失败后的重试唤醒。队列合并的是“再检查一遍这个会话”的工作，同一用户的多条消息仍需由上层邮箱保存。
+
+等待中的键再次入队会合并。正在运行时收到通知则记为需要再跑一遍。相同键不并发执行，失败按键从五秒起倍增退避。空闲判断不包括尚未到期的延迟任务。
+
+**Loom 验收建议**　连续到达三条消息且第一条正在处理时，确保所有输入都能被读取。单个会话持续报错时，其他会话仍应及时运行。
+
+文档与实现　[README.md](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/README.md) · [reconcile-queue.ts L5](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/reconcile-queue.ts#L5)
+
+[检索该产品的文档](../sources.html#p09) · [官方入口](https://docs.nanoclaw.dev) · [官网原始索引](https://docs.nanoclaw.dev/llms.txt) · [按功能对照](../README.md)
 
 ## 底层
 

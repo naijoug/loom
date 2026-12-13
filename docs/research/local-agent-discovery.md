@@ -39,3 +39,43 @@ Loom 要分别回答三个问题：机器上有没有这个程序、Loom 能否�
 ## 本轮验证边界
 
 免填路径的原生窗口用例已通过：从 PATH 自动找到 Claude Code 协议测试程序，仅点击开关，重启 App 后从 Research 成功发送。6 个核心单测及最终离线桌面套件通过；真实 OpenCode 2.4.3 以本机已配置模型完成三轮 Chat、中止后续发、只读 Research、引用读取及追问。调试过程中有两次 OpenCode 权限预检未获确认，均在模型调用前中止；最终 Release 的完整回归通过。此处为该次调研时的验收基线。登录 shell 补查与跨宿主认证隔离已在后续 P0 完成，见[运行时计划第 9 节](../plans/2026-12-02/18:39-swift-agent-runtime.md)。daemon、PTY 和通用 ACP 仍为后续阶段。
+
+---
+
+2026-12-12 补查沿用上表三个固定提交。Herdr 只核公开的 herdr-core。以下验收用例供 Loom 设计时使用。
+
+## Herdr 的终端接续与程序丢失
+
+用户可以后台启动程序、只读查看末尾输出或附着接管。离开查看器不结束程序。使用 keep 的终端在原程序丢失后恢复到新 shell，旧任务不会自动重跑。
+
+herdr-core 的 holder 是程序父进程，持续读取 PTY，按终端保留约 1 MB 尾部供 core 重建画面。程序状态来自 OSC 7501 上报，文档还允许把旧屏幕放在新 shell 上方。旧屏幕中的成功提示不能证明当前进程完成。
+
+**Loom 验收建议**　分别关闭查看器、重启控制服务和终止被托管的程序。界面要区分重新附着、仅有历史和需要重新启动，并明确标记历史分隔线。
+
+文档与实现　[README.md L48](https://github.com/herdrdev/herdr-core/blob/81a2cb67c8bd6d3bb6cf777ce5eeab457aee8543/README.md#L48) · [holder.rs L1](https://github.com/herdrdev/herdr-core/blob/81a2cb67c8bd6d3bb6cf777ce5eeab457aee8543/crates/herdr-core/src/holder.rs#L1) · [status.rs L1](https://github.com/herdrdev/herdr-core/blob/81a2cb67c8bd6d3bb6cf777ce5eeab457aee8543/crates/herdr-core/src/status.rs#L1)
+
+[检索该产品的文档](sources.html#x01) · [官方入口](https://herdr.dev) · [按功能对照](README.md)
+
+## Orca 如何在目标主机确认 Agent 可用
+
+用户在终端已经装好 CLI，桌面应用可能拿不到相同环境。Orca 允许覆盖命令，在目标主机合并探测正常命令与覆盖路径，还能识别宿主管理的安装。
+
+检测入口可以先补齐 shell PATH。探测列表经过去重，覆盖命令还需满足依赖集合。宿主管理的副本只在本机上下文合并，避免把它误报为 WSL 客体里的可执行工具。
+
+**Loom 验收建议**　同一工具在桌面可用、远端未安装时，分别显示各自结果。发现成功后继续分开验证协议、登录和模型可用性。
+
+文档与实现　[README.md](https://github.com/stablyai/orca/blob/03ecbd9590d97e01766e6cc96fb346c812644f6e/README.md) · [installed-agent-detection.ts L103](https://github.com/stablyai/orca/blob/03ecbd9590d97e01766e6cc96fb346c812644f6e/src/main/preflight/installed-agent-detection.ts#L103) · [agent-command-detection.ts](https://github.com/stablyai/orca/blob/03ecbd9590d97e01766e6cc96fb346c812644f6e/src/main/preflight/agent-command-detection.ts)
+
+[检索该产品的文档](sources.html#x02) · [官方入口](https://orca.dev/docs) · [按功能对照](README.md)
+
+## Paseo 如何把同一个终端搬到另一块屏幕
+
+用户从另一台设备打开工作区时，既需要 Agent 的结构化会话，也需要终端当前画面。Provider 注册表分别接入 Claude、Codex app-server、通用 ACP 与 OpenCode 等实现。
+
+终端回放单独使用 begin、data、end 三段。开始帧带行列数、保留历史行数、修订号及前导数据，正文按 64 KiB 分块。客户端据此可以先恢复终端尺寸，再绘制内容。终端字节流本身不能代替可回答的审批事件。
+
+**Loom 验收建议**　小屏重连长输出时，先应用尺寸再回放。断在半途时识别未结束的快照，恢复后核对实时输出没有重复混入历史。
+
+文档与实现　[README.md](https://github.com/getpaseo/paseo/blob/d59e2bd17c400c0cd46ef7ceab3126631ead37cb/README.md) · [provider-registry.ts](https://github.com/getpaseo/paseo/blob/d59e2bd17c400c0cd46ef7ceab3126631ead37cb/packages/server/src/server/agent/provider-registry.ts) · [terminal-replay.ts L12](https://github.com/getpaseo/paseo/blob/d59e2bd17c400c0cd46ef7ceab3126631ead37cb/packages/server/src/terminal/terminal-replay.ts#L12)
+
+[检索该产品的文档](sources.html#x03) · [官方入口](https://paseo.sh/docs) · [按功能对照](README.md)

@@ -2,11 +2,23 @@
 
 [open-jarvis/OpenJarvis](https://github.com/open-jarvis/OpenJarvis) @ [`a5d7e75`](https://github.com/open-jarvis/OpenJarvis/tree/a5d7e75c56eef882298f54b265cb41f2fe0561cf)（2026-12-10）· 21.2k ★ · Python（含 Rust 扩展）· Apache-2.0
 
-> 只读了 README，并按关键词统计了文件树。
+> **初查记录（2026-12-10）**　只读了 README，并按关键词统计了文件树。
 
 ## 定位
 
 斯坦福 Hazy Research 的「个人设备上的个人 AI」，属于 Intelligence Per Watt 研究计划。观点是：多数「个人」Agent 仍把智能交给云 API，所以要做本地优先的技术栈，并把能耗、FLOPs、延迟、成本作为一等评估指标。安装时一并装好 Ollama 和入门模型。[README.md](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/README.md)
+
+## 按历史表现自动选择模型
+
+同一用户的短问答和复杂分析未必适合同一模型。学习型路由按问题类别保存候选模型，样本不足或首选模型离线时可使用默认、备用或其余可用模型。
+
+刷新策略时从轨迹库取历史，按问题分类与模型分组，累计调用数、耗时、成功数和用户反馈。选择时还会核对可用列表。没有轨迹时会报告未更新。
+
+**Loom 验收建议**　模型选择器给出这一次实际选择和回退原因。用历史首选下线、样本太少和所有模型不可用验证界面，手动指定的模型应保留原选择。
+
+文档与实现　[README.md](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/examples/multi_model_router/README.md) · [learned_router.py L53](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/learning/routing/learned_router.py#L53) · [learned_router.py L73](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/learning/routing/learned_router.py#L73)
+
+[检索该产品的文档](../sources.html#p11) · [官方入口](https://open-jarvis.github.io/OpenJarvis) · [官网原始索引](https://open-jarvis.github.io/OpenJarvis/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层
 

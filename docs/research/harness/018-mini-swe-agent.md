@@ -2,11 +2,23 @@
 
 [SWE-agent/mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) @ [`04d809c`](https://github.com/SWE-agent/mini-swe-agent/tree/04d809ceab9df28f9adaed044884180159172930)（2026-12-10）· 10.5k ★ · Python · MIT
 
-> 读取 README 与文档。当前为 v2。
+> **初查记录（2026-12-10）**　读取 README 与文档。当前为 v2。
 
 ## 定位
 
 SWE-bench 团队（Princeton、Stanford）的「极简 harness」：Agent 类约 100 行 Python，只给模型一个 bash，SWE-bench Verified 得分超过 74%。被多家公司和高校用作评测基线。[README.md](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/README.md)
+
+## 最小循环在哪里停下来
+
+每一步先把历史交给模型，再把返回动作依次交给环境，最后将观察结果重新格式化为消息。模型、执行环境和历史序列化因而可以分别替换。
+
+默认实现在下次模型请求前检查步数、累计费用和墙钟时间。费用从上一条模型返回的元数据累加。达到限制与超时使用不同退出状态，因此费用阈值可能在最后一次调用后被越过。
+
+**Loom 验收建议**　预算界面标明检查时点和用量是否缺失。区分达到预算、单次工具还在运行、模型正常交卷，避免把停止继续请求误报成已取消在途动作。
+
+文档与实现　[default.md](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/reference/agents/default.md) · [default.py L126](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/agents/default.py#L126) · [default.py L159](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/agents/default.py#L159)
+
+[检索该产品的文档](../sources.html#h18) · [官方入口](https://mini-swe-agent.com/latest) · [官网原始索引](https://mini-swe-agent.com/latest/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与接入
 

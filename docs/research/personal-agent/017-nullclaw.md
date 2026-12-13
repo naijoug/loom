@@ -2,11 +2,23 @@
 
 [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw) @ [`5f1cade`](https://github.com/nullclaw/nullclaw/tree/5f1cade05c19b6ecdfb9565ae3305e892e484da9)（2026-12-10）· 8.3k ★ · Zig · MIT · 最近推送 2026-10-08
 
-> 只读了 README。
+> **初查记录（2026-12-10）**　只读了 README。
 
 ## 定位
 
 「最小的全自主 AI 助手基础设施」：678 KB 静态 Zig 二进制，峰值内存约 1 MB，Apple Silicon 上启动不到 2 ms，只依赖 libc。README 列出 50 多个 provider、19 个渠道、35 个以上工具、10 种记忆引擎、多层沙箱、隧道、硬件外设、MCP、子 Agent、流式和语音。配套的 nullhub 提供安装配置界面和编排观测。[README.md](https://github.com/nullclaw/nullclaw/blob/5f1cade05c19b6ecdfb9565ae3305e892e484da9/README.md)
+
+## 多条记忆如何分配输入预算
+
+每次问答只取少量相关记忆。加载器先取会话范围候选，空间仍有余量时再查全局内容。这样，同一关键词在当前任务和长期资料中出现时可以优先使用局部线索。
+
+实现为两种范围各留 64 条候选上限，默认注入最多五条，以 4000 字节为总预算判断，并对单条正文做 UTF-8 截断和键去重。字节数和模型 token 数不能等量换算。
+
+**Loom 验收建议**　用中文、表情、超长正文和两个范围重复的键测试。检查没有截坏字符，展示本轮实际引用条目，并允许用户排除全局记忆。
+
+文档与实现　[README.md](https://github.com/nullclaw/nullclaw/blob/5f1cade05c19b6ecdfb9565ae3305e892e484da9/README.md) · [memory_loader.zig L14](https://github.com/nullclaw/nullclaw/blob/5f1cade05c19b6ecdfb9565ae3305e892e484da9/src/agent/memory_loader.zig#L14) · [memory_loader.zig L93](https://github.com/nullclaw/nullclaw/blob/5f1cade05c19b6ecdfb9565ae3305e892e484da9/src/agent/memory_loader.zig#L93)
+
+[检索该产品的文档](../sources.html#p17) · [官方入口](https://nullclaw.github.io) · [按功能对照](../README.md)
 
 ## 底层
 

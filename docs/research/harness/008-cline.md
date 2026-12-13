@@ -2,11 +2,23 @@
 
 [cline/cline](https://github.com/cline/cline) @ [`271201e`](https://github.com/cline/cline/tree/271201e0432e841a32e04ed4b00ee95d75cf7624)（2026-12-10）· 72.2k ★ · TypeScript · Apache-2.0
 
-> 读取 README、`sdk/README.md`、`apps/cli/README.md` 和 `docs/` 目录列表。
+> **初查记录（2026-12-10）**　读取 README、`sdk/README.md`、`apps/cli/README.md` 和 `docs/` 目录列表。
 
 ## 定位
 
 起家于 VS Code 扩展，现在是「一个 Agent 内核，五种外壳」：SDK、CLI、VS Code、JetBrains（未开源）、桌面应用（Tauri + Bun sidecar）。[README.md](https://github.com/cline/cline/blob/271201e0432e841a32e04ed4b00ee95d75cf7624/README.md)
+
+## 恢复检查点本身也可能失败
+
+Cline 在工具操作后保留检查点，可查看差异、恢复代码并留下对话。文档描述独立于项目提交历史的影子仓库。恢复前还要保护用户在检查点之后新增的内容。
+
+SDK 的工作树恢复事务临时收起包含未跟踪文件的当前状态，转存私有引用，移出用户可见的 stash 列表。原因是恢复过程可能清理未跟踪文件。事务提供提交和回滚入口。
+
+**Loom 验收建议**　在写回一半时注入失败，验证已跟踪与未跟踪文件均能还原，原有 stash 顺序不变。界面分清“目标恢复失败”和“原状态也未能恢复”。
+
+文档与实现　[checkpoints.mdx L17](https://github.com/cline/cline/blob/271201e0432e841a32e04ed4b00ee95d75cf7624/docs/core-workflows/checkpoints.mdx#L17) · [checkpoint-restore.ts L43](https://github.com/cline/cline/blob/271201e0432e841a32e04ed4b00ee95d75cf7624/sdk/packages/core/src/session/checkpoint-restore.ts#L43) · [checkpoint-diff.ts](https://github.com/cline/cline/blob/271201e0432e841a32e04ed4b00ee95d75cf7624/sdk/packages/core/src/session/checkpoint-diff.ts)
+
+[检索该产品的文档](../sources.html#h08) · [官方入口](https://docs.cline.bot) · [官网原始索引](https://docs.cline.bot/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与接入
 

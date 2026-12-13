@@ -1,5 +1,7 @@
 # Harness 调研：GitHub 星数排名
 
+> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+
 2026-12-10。状态：**排名与 19 个项目的详细调研已完成**。每个项目一篇笔记，按星数编号 001–019，放在 [harness/](harness/) 下；功能分层、接入路线和逐项目功能见 [Harness 功能报告](harness-feature-report.md)；本文末尾是[跨项目功能矩阵](#跨项目功能矩阵)和[对 Loom 的启示](#对-loom-的启示)。
 
 ## 范围与方法
@@ -87,10 +89,10 @@
 
 按与 Loom 现有架构（loomd + Unix socket + SQLite；Codex app-server / Claude stream-json / ACP）的契合度和用户价值排序。与 [ADE 调研的启示](ade-products.md#对-loom-的启示) 中第 2、3、6、7 条互相印证，这里给出 harness 一侧已经提供的接口。
 
-1. **先用满 Codex app-server 已有的方法**。`turn/steer` 与 `thread/queue/*`（引导与排队）、`thread/fork`、`thread/rollback` / `thread/revert`、`thread/goal/*`、`review/start`、`turn/diff/updated`（本回合改动）、`thread/tokenUsage/updated` 与 `account/rateLimits/read`（用量与额度）、`thread/compact/start`。Loom 的 Codex 适配器已建立会话，这些只需加调用和界面，不需要新协议；实验方法按 `experimentalFeature` 协商并准备降级。（004）
+1. **按本机 Codex 的协议能力逐项接入**。`turn/steer` 与 `thread/queue/*`（引导与排队）、`thread/fork`、`thread/revert`（只改分页对话历史）、`thread/goal/*`、`review/start`、`turn/diff/updated`（本回合改动）、`thread/tokenUsage/updated` 与 `account/rateLimits/read`（用量与额度）、`thread/compact/start`。Loom 的 Codex 适配器已建立会话，实验队列仍需在初始化时协商 `capabilities.experimentalApi`，不支持时回到本机待发。（004）
 2. **把通用 ACP 做成主要扩展点**。19 个里有 9 个提供 ACP 服务端（另 1 个实验）：Hermes、OpenCode、Gemini CLI、Cline（`--acp`）、goose、Codewhale（`serve --acp`）、oh-my-pi、Deep Agents（`dcode`）、Kimi（`kimi acp`）。建议：在 ACP 发现列表里预置这些启动命令；写一张各 harness 的 ACP 能力对照表（会话加载、分叉、权限请求、模型列表、取消），按能力隐藏或降级 Loom 的入口。（第 3 节）
-3. **定义 Queue 与 Steer 两种中途消息**。语义参考 pi：steering 在当前 assistant 回合后进入，follow-up 在 Agent 做完后进入，中止时排队消息退回输入框。实现 steer 时采用 OpenClaw 的边界规则：已开始的工具调用跑完，未开始的串行调用跳过并补上合成结果。Codex 直接映射到 `turn/steer` 与 `thread/queue/*`；ACP 不支持时降级为排队。（001、004、005）
-4. **撤销与改写早先回合**。交互参考 OpenCode：`/undo` 恢复文件并把原提示放回输入框，提交时才生效，可 `/redo`。改写更早的回合参考 Hermes 的分级确认：改上一条直接做，截掉多个回合要额外确认。文件回退优先用 harness 自带能力（Codex `thread/rollback`），没有时再考虑 ADE 调研中的私有对象库快照。（002、003、004）
+3. **定义 Queue 与 Steer 两种中途消息**。语义参考 pi：steering 在当前 assistant 回合后进入，follow-up 在 Agent 做完后进入，中止时排队消息退回输入框。实现 steer 时采用 OpenClaw 的边界规则：已开始的工具调用跑完，未开始的串行调用跳过并补上合成结果。Codex 在完成能力协商后映射到 `turn/steer` 与 `thread/queue/*`；ACP 不支持时降级为排队。（001、004、005）
+4. **撤销与改写早先回合**。交互参考 OpenCode：`/undo` 暂存撤销时已经恢复受影响的文件并把原提示放回输入框。提交新提示前可用 `/redo` 取消。改写更早的回合参考 Hermes 的分级确认：改上一条直接做，截掉多个回合要额外确认。Codex 的 `thread/revert` 只恢复持久化分页线程的对话前缀。文件恢复另看 [Morph Code 的私有对象库](ade/018-morph-code.md)。（002、003、004）
 5. **审批规则**。规则形态参考 OpenCode 的 `{action, resource, effect}` 有序列表（最后匹配生效）；规则文件带示例并在加载时校验，参考 Codex execpolicy 的 `match` / `not_match`；审批卡片增加「本会话放行同类」，参考 Codewhale 的 `a`；档位说明按「什么情况下仍要问」来写，参考 Kimi。（003、004、012、019）
 6. **回合摘要与成本**。每回合列出改动文件、执行的命令、网络与 MCP 调用、子 Agent、审批与失败，参考 Codewhale 的回执；价格未知时显示「未知」而不是 0。Codex 用 token 通知，其他 Agent 从协议事件汇总。（004、012）
 7. **目标与自动继续要由外部判定**。若做「直到完成」，完成与否由独立验证者判定，并设 token 与次数上限，参考 Qwen Code 的 `/goal`；Codex 可直接用 `thread/goal/*`。（004、015）

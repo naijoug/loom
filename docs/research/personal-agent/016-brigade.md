@@ -2,11 +2,23 @@
 
 [spinabot/brigade](https://github.com/spinabot/brigade) @ [`6aa84b6`](https://github.com/spinabot/brigade/tree/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8)（2026-12-10）· 11.4k ★ · TypeScript（Node 22.12+）· MIT
 
-> 读了 README 的 Why、Features 两节。
+> **初查记录（2026-12-10）**　读了 README 的 Why、Features 两节。
 
 ## 定位
 
 「企业级技术打造的个人智能」：一组挂在真实组织架构上的 Agent，共享同一个长期记忆 Tideline，互相委派，可中途换模型而不丢线索。默认是小型文件系统安装，也可切换到自托管 Convex 数据库。不需要账号，无遥测；可直接复用已登录的 Claude Code 或 Codex CLI 会话。[README.md](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/README.md)
+
+## 手机发起的操作应在哪里审批
+
+通过聊天渠道发起任务时，用户可能根本没打开 TUI。审批路由将请求送回原来的对话，在普通消息分派之前尝试识别确认答复，避免把“同意”再次当成模型输入。
+
+适配器在启动时注册发送方法。渠道、对话与 Agent 信息随回合传递。按钮回调还要匹配审批 ID 和操作者。会话中止时可以按请求 ID 清掉待决项。
+
+**Loom 验收建议**　同一个聊天对象同时与两个 Agent 工作时，旧按钮不能批准后来出现的新请求。终止会话后再次点击，应给出过期提示。
+
+文档与实现　[README.md](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/README.md) · [approval-router.ts L1](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/agents/channels/approval-router.ts#L1) · [approval-bridge.ts](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/agents/approval-bridge.ts)
+
+[检索该产品的文档](../sources.html#p16) · [按功能对照](../README.md)
 
 ## 底层
 

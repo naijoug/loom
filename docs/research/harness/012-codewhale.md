@@ -2,11 +2,23 @@
 
 [codewhale-hq/Codewhale](https://github.com/codewhale-hq/Codewhale) @ [`2e69fed`](https://github.com/codewhale-hq/Codewhale/tree/2e69fed89fe93acb1f874a89d65b011cc34461d0)（2026-12-10）· 41.2k ★ · Rust · MIT
 
-> 原 Hmbown/DeepSeek-TUI，GitHub 已重定向；README 说明它从 `deepseek-tui` 起步并保持向后兼容。读取 README 与 `docs/` 列表。本调研中「DeepSeek 系列」指它。
+> **初查记录（2026-12-10）**　原 Hmbown/DeepSeek-TUI，GitHub 已重定向；README 说明它从 `deepseek-tui` 起步并保持向后兼容。读取 README 与 `docs/` 列表。本调研中「DeepSeek 系列」指它。
 
 ## 定位
 
 Rust 终端编码 Agent，默认模型是 DeepSeek（`deepseek-flash`），也支持 50 多个 provider 和本地模型。强调多 Agent「舰队」、OS 沙箱和可核对的「回执」。[README.md](https://github.com/codewhale-hq/Codewhale/blob/2e69fed89fe93acb1f874a89d65b011cc34461d0/README.md)
+
+## 压缩后哪些信息必须还在
+
+同一长任务跨过压缩阈值时，当前要求、未结束的工具调用和后台工作引用都影响下一步。产品把保护范围写成带版本的字段规则，区分可摘要内容与必须保留的事实。
+
+文档给近期对话分配扣除固定前缀后阈值的五分之一，上限为估算 20000 token。完整调用与结果配对优先，允许单次交换超出预算。历史改写前先存档，失败不能用占位摘要替换有效历史。
+
+**Loom 验收建议**　构造跨阈值的多工具批次，压缩后核对调用 ID、尚未结束的任务及工作目录。切换分支后应重新读取当前状态。
+
+文档与实现　[SURVIVAL_CONTRACT.md L5](https://github.com/codewhale-hq/Codewhale/blob/2e69fed89fe93acb1f874a89d65b011cc34461d0/crates/engine/src/compaction/SURVIVAL_CONTRACT.md#L5) · [survival_contract.rs L11](https://github.com/codewhale-hq/Codewhale/blob/2e69fed89fe93acb1f874a89d65b011cc34461d0/crates/engine/src/compaction/survival_contract.rs#L11) · [compaction_archive.rs](https://github.com/codewhale-hq/Codewhale/blob/2e69fed89fe93acb1f874a89d65b011cc34461d0/crates/engine/src/compaction_archive.rs)
+
+[检索该产品的文档](../sources.html#h12) · [按功能对照](../README.md)
 
 ## 底层与接入
 

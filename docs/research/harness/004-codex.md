@@ -2,11 +2,23 @@
 
 [openai/codex](https://github.com/openai/codex) @ [`3ce49ef`](https://github.com/openai/codex/tree/3ce49efb2151da65cd03d45b6ba46441b7edcfcd)（2026-12-10）· 137.9k ★ · Rust · Apache-2.0
 
-> 仓库内 `docs/` 大多只指向官网，主要依据 crate 列表、各 crate 的 README、`codex-rs/app-server/README.md` 和 `app-server-protocol/src/protocol/common.rs` 里的方法名。
+> **初查记录（2026-12-10）**　仓库内 `docs/` 大多只指向官网，主要依据 crate 列表、各 crate 的 README、`codex-rs/app-server/README.md` 和 `app-server-protocol/src/protocol/common.rs` 里的方法名。
 
 ## 定位
 
 OpenAI 的终端编码 Agent，可用 ChatGPT 订阅或 API key。同一 Rust 内核驱动 TUI、`codex exec`、app-server（ChatGPT 桌面与 IDE 扩展所用）和云任务。
+
+## 对话回退与文件恢复分开设计
+
+选定一个回合后，`thread/revert` 以 `beforeTurnId` 为不包含的边界，移除该回合及以后历史。官方接口要求持久化的分页线程，临时线程和旧格式不支持。本地文件保持原样。历史里的 `ThreadRolledBack` 事件仍能回放，旧的 `thread/rollback` 请求已经移除。
+
+本地存储实现为保留的前缀建立新 rollout，旧文件保持不变，通过 SQLite 中的路径切换到新记录。该层要求没有活动写入器。协议把 `thread/queue` 系列列为实验方法，初始化时需声明 `capabilities.experimentalApi`。Loom 当前初始化只送 `clientInfo`。
+
+**Loom 验收建议**　用含文件改动的三轮对话验证第二轮回退。重读后只剩首轮，磁盘文件不变，另给文件恢复选项。队列在未协商或服务拒绝时回到本机待发，避免重复发送。
+
+文档与实现　[README.md L842](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/README.md#L842) · [common.rs L695](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/src/protocol/common.rs#L695) · [ThreadRevertParams.ts L5](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/schema/typescript/v2/ThreadRevertParams.ts#L5) · [revert_thread.rs L15](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/thread-store/src/local/revert_thread.rs#L15) · [recorder.rs L76](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/rollout/src/recorder.rs#L76) · [官方协议](https://learn.chatgpt.com/docs/app-server) · [Loom 初始化](../../../src/Core/LoomCore/Adapters.swift#L91)
+
+[检索该产品的文档](../sources.html#h04) · [官方入口](https://learn.chatgpt.com/docs) · [官网原始索引](https://learn.chatgpt.com/docs/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与接入
 
@@ -16,7 +28,7 @@ OpenAI 的终端编码 Agent，可用 ChatGPT 订阅或 API key。同一 Rust �
 | HU2 核心架构 | `codex-core` + 约 140 个 crate：`app-server`、`exec`、`tui`、`thread-store`、`rollout`、`memories`、`execpolicy`、`hooks`、`skills`、`plugin`、`worktree`、`agent-roles`、`message-board`、`code-mode`、`realtime-webrtc`、`otel` 等 |
 | HU3 模型层 | OpenAI Responses API 为主；model-provider 配置，支持 Ollama、LM Studio、Bedrock、GCP |
 | HU4 工具执行与隔离 | **OS 沙箱**：macOS Seatbelt；Linux bubblewrap + seccomp（保留旧 Landlock 实现）；Windows 独立沙箱服务；网络代理与网络策略。[linux-sandbox/README.md](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/linux-sandbox/README.md) |
-| HU5 会话存储 | rollout 文件 + thread store（？具体格式） |
+| HU5 会话存储 | JSONL rollout，SQLite 保存本地线程的路径指针 |
 | HU6 前端形态 | TUI；ChatGPT 桌面、IDE 扩展经 app-server |
 | HU7 对外接入 | **app-server**（stdio JSON-RPC，另有 daemon 与远程客户端）；`codex exec --json`；`codex mcp-server` |
 
@@ -41,9 +53,9 @@ OpenAI 的终端编码 Agent，可用 ChatGPT 订阅或 API key。同一 Rust �
 
 | 编码 | 功能 | 说明 | 对 Loom |
 |---|---|---|---|
-| HA10 | **引导与排队** | `turn/steer`；`thread/queue/add`、`list`、`update`、`reorder`、`delete`、`start` | **Loom 已用 app-server，可直接接入** |
+| HA10 | **引导与排队** | `turn/steer`；`thread/queue/add`、`list`、`update`、`reorder`、`delete`、`start` | 先协商实验队列能力 |
 | HA12 | 分叉 | `thread/fork` | 可直接接入 |
-| HA11 | 回退 | `thread/rollback`、`thread/revert` | 可直接接入 |
+| HA11 | 回退 | `thread/revert` 限持久化分页历史，文件不变 | 分开提供文件恢复 |
 | HA13 | 目标 | `thread/goal/set`、`get`、`clear` | 可直接接入 |
 | HA34 | 评审 | `review/start` | 可直接接入 |
 | HA02 | 计划 | `turn/plan/updated`、`thread/prepareApprovedPlan`；collaboration mode 模板 | 可借鉴 |
@@ -61,9 +73,9 @@ OpenAI 的终端编码 Agent，可用 ChatGPT 订阅或 API key。同一 Rust �
 
 ## 值得参考的实现
 
-- **能力全在协议里**：引导、排队、分叉、回退、目标、评审、diff、用量都是 app-server 的方法或通知。Loom 的 Codex 适配器已经建好会话，补这些能力只需加调用和界面，不需要新协议。
+- **按版本协商能力**。协议已有引导、分叉和用量等入口。实验队列需要握手，回退有线程格式限制，文件恢复还需宿主另行实现。
 - **规则自带测试**：execpolicy 的 `match` / `not_match` 示例在加载时验证，规则写错立即失败。Loom 做审批白名单时可采用。
 
 ## 不宜照搬
 
-- 很多方法标为 experimental，Loom 接入时要按 `experimentalFeature` 协商并准备降级。
+- 很多方法标为 experimental，Loom 接入时要按 `capabilities.experimentalApi` 协商并准备降级。
