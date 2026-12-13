@@ -2,11 +2,23 @@
 
 [netease-youdao/LobsterAI](https://github.com/netease-youdao/LobsterAI) @ [`329ab0d`](https://github.com/netease-youdao/LobsterAI/tree/329ab0dd275d8abf9eab6cdf164175763a78e4b9)（2026-12-10）· 6.5k ★ · TypeScript（Electron）· MIT
 
-> 只读了 README。
+> **初查记录（2026-12-10）**　只读了 README。
 
 ## 定位
 
 网易有道的开源桌面 AI Agent：「在你电脑上做实事」。用自然语言描述任务，它读文件、跑工具、驱动浏览器、编辑 Office 文档，交回完成的结果；也可以从手机上的 IM 指挥它。内置 DeepSeek Harness（DSH）runtime，关闭了上游遥测。和其他产品相比，它最像「桌面 Cowork App + 个人 Agent」的结合，也是本组里与 Loom 形态最接近的一个。[README.md](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md)
+
+## 同一张交互卡背后的不同答复路径
+
+看起来相似的卡片可能是本地问卷、运行时追问或工具审批。本地问题可以直接交给已有回调，运行时请求则需要交回执行端并等待相应结果。
+
+桌面 IPC 先校验请求 ID 和决定，再查审批或问题快照，解析所属会话并记录当前账号。提交带有独立 ID，分派前和异步返回时再次检查访问权。持久请求读不到时不能按普通表单处理。
+
+**Loom 验收建议**　在答复发出和回执到达之间切换账号，再打开原会话。旧结果不能显示到新账号，本地表单也不能替代运行时的确认记录。
+
+文档与实现　[README.md](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md) · [coworkPermissionIpc.ts L28](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/coworkPermissionIpc.ts#L28) · [permissions.ts](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/ipcHandlers/cowork/permissions.ts)
+
+[检索该产品的文档](../sources.html#p19) · [按功能对照](../README.md)
 
 ## 底层
 

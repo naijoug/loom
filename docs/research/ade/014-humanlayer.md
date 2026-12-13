@@ -6,6 +6,18 @@
 
 面向团队的「任务 + 工作流」型 ADE：一个任务包含多个会话（调研、设计、实现、评审），共享任务产物（研究文档、设计文档、实施计划），可以评论、跨机器继续。会话由桌面 App 启动的本机 daemon 或远程 daemon 执行，状态经云端 API 同步到桌面、网页和手机。2026-11 起核心开源，托管云服务因并入 Factory 停止接收新组织。[release-notes.md#L5-L12](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/release-notes.md#L5-L12)
 
+## 最后一个审批完成后才恢复运行
+
+团队里可能有多人处理同一会话的多个请求。某位成员批准一项操作之后，其他成员仍需要知道还有什么没处理，谁已经做过决定。
+
+API 在事务中读取请求、核对授权及 pending 状态，写入决定和操作人，再统计会话内剩余的待决项。数量为零才把会话切回 running。另有按条件批量拒绝待决项的数据库操作。
+
+**Loom 验收建议**　用两个窗口分别处理同一会话的两张卡。第一张关闭后仍显示等待，第二张处理后再更新会话。重放旧答复不能覆盖已有决定。
+
+文档与实现　[README.md](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/README.md) · [resolve.effect.ts L67](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-api/src/orpc/api/approvals/resolve.effect.ts#L67) · [reject-pending-approvals.ts L15](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-api/src/db/reject-pending-approvals.ts#L15)
+
+[检索该产品的文档](../sources.html#a14) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

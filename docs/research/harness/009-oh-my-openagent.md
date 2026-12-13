@@ -2,11 +2,23 @@
 
 [code-yeongyu/oh-my-openagent](https://github.com/code-yeongyu/oh-my-openagent) @ [`5f04539`](https://github.com/code-yeongyu/oh-my-openagent/tree/5f045390e73e84a9e956654553e47655d8b31b70)（2026-12-10）· 71.4k ★ · TypeScript · SUL-1.0（可读源码，非 OSI 开源许可）
 
-> 原 oh-my-opencode。读取 README 与 `docs/guide/`、`docs/reference/` 的目录和概览。
+> **初查记录（2026-12-10）**　原 oh-my-opencode。读取 README 与 `docs/guide/`、`docs/reference/` 的目录和概览。
 
 ## 定位
 
 「多模型 Agent 编排 harness」。最初是 OpenCode 插件；**OmO 5.0 起有独立的 `omo` 命令（OmO Native），运行在 senpi 上——它自己维护的 pi 分支**；OpenCode 版和 Codex 版另行发布。[README.md](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/README.md)、[overview.md](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/docs/guide/overview.md)
+
+## 待办未完成时是否应该自动继续
+
+长任务还有待办时，空闲事件可以触发后续提示。若 Agent 刚向用户提问、上一条助手消息被中止或内部接续仍待响应，自动追问会打断正常流程。
+
+这里核的是 OmO 的 OpenCode 插件。空闲处理器读取会话状态、未完成计数和停止原因，结合停滞检测后才进入继续提示注入。该实现不能直接外推给 Native 或 Codex 发行版。
+
+**Loom 验收建议**　同样显示空闲时再区分等待用户、已停止和可继续。用用户主动停止、连续无进展和等待澄清验证自动继续不会夺回控制。
+
+文档与实现　[README.md](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/README.md) · [idle-event.ts L28](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/packages/omo-opencode/src/hooks/todo-continuation-enforcer/idle-event.ts#L28) · [continuation-injection.ts](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/packages/omo-opencode/src/hooks/todo-continuation-enforcer/continuation-injection.ts)
+
+[检索该产品的文档](../sources.html#h09) · [官方入口](https://omo.dev/docs) · [按功能对照](../README.md)
 
 ## 底层与接入
 

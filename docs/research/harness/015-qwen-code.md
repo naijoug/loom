@@ -2,11 +2,23 @@
 
 [QwenLM/qwen-code](https://github.com/QwenLM/qwen-code) @ [`f6db90d`](https://github.com/QwenLM/qwen-code/tree/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf)（2026-12-10）· 31.3k ★ · TypeScript · Apache-2.0
 
-> 稀疏克隆未完成，按固定提交读取 README 与文件树（含 `docs/plans/` 文件名）。
+> **初查记录（2026-12-10）**　稀疏克隆未完成，按固定提交读取 README 与文件树（含 `docs/plans/` 文件名）。
 
 ## 定位
 
 阿里通义的开源终端编码 Agent，与 Qwen 模型一起演进。早期源自 Gemini CLI，现在功能面已远超后者：Agent 团队、多模型竞技场、动态工作流、IM 渠道都内置。[README.md](https://github.com/QwenLM/qwen-code/blob/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf/README.md)
+
+## 审批后继续原来的哪次调用
+
+托管场景中，用户批准的是某一次工具调用的输入。同名工具可能一轮调用多次，钩子也可能重写参数。官方设计要求预览引用当前调用捕获的输入，变更后重新审批。
+
+托管续接结构记录会话键、提示 ID、快照引用、运行时与工作区代次、批次、轮次、审批序号及动作 ID。命令步骤还可包含输入引用和配置版本。这里描述托管实现与设计，未核实每个客户端都呈现完整预览。
+
+**Loom 验收建议**　同一批次连续发起两次同名操作，审批期间修改第二次参数再重连。旧卡只能对应旧输入，新的输入要单独确认。
+
+文档与实现　[2026-10-05-hosted-approval-input-wiring.md L9](https://github.com/QwenLM/qwen-code/blob/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf/docs/design/2026-10-05-hosted-approval-input-wiring.md#L9) · [hosted-approval-continuation.ts L104](https://github.com/QwenLM/qwen-code/blob/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf/packages/cli/src/serve/hosted-approval-continuation.ts#L104) · [hosted-approval-selection.ts](https://github.com/QwenLM/qwen-code/blob/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf/packages/cli/src/serve/hosted-approval-selection.ts)
+
+[检索该产品的文档](../sources.html#h15) · [官方入口](https://qwenlm.github.io/qwen-code-docs/zh) · [按功能对照](../README.md)
 
 ## 底层与接入
 

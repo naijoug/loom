@@ -2,11 +2,23 @@
 
 [TencentCloud/Octop](https://github.com/TencentCloud/Octop) @ [`5a8fbf8`](https://github.com/TencentCloud/Octop/tree/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea)（2026-12-10）· 13.2k ★ · Python · MIT
 
-> 只读了 README。
+> **初查记录（2026-12-10）**　只读了 README。
 
 ## 定位
 
 腾讯云的自托管 AI 助手，面向家庭和小团队：一个管理员、多个成员，每个成员可以用不同的「专家」（Agent）。一个 `octop run` 进程同时提供 Web 控制台、CLI、IM 渠道和 cron。[README.md](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/README.md)
+
+## 主动提醒怎样避免打断用户
+
+主动关怀在最短和最长间隔内抽取时间，再检查是否落入允许打扰的窗口。窗口可以跨午夜。错过时间时等下一次开放，用户正在交互或安静时间不足时也会推迟。
+
+调度模块分开处理目标会话选择和间隔退避。自己发出的提醒不计作用户回访，避免在用户没有回应时反复把活跃度重置。
+
+**Loom 验收建议**　测试夜间跨日、用户在发送前重新上线以及长时间未回复三种情况。界面应能解释为什么推迟，并允许为单个项目静音。
+
+文档与实现　[README.md](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/README.md) · [scheduler.py L1](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/infra/proactive/scheduler.py#L1) · [scheduler.py L76](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/infra/proactive/scheduler.py#L76)
+
+[检索该产品的文档](../sources.html#p14) · [按功能对照](../README.md)
 
 ## 底层
 

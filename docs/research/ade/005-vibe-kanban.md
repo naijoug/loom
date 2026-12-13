@@ -2,11 +2,23 @@
 
 [BloopAI/vibe-kanban](https://github.com/BloopAI/vibe-kanban) @ [`09576b3`](https://github.com/BloopAI/vibe-kanban/tree/09576b3e6589abe3ee11d090fc1abd506bc39272)（2026-12-05）· 29.0k ★ · Rust（Axum、SQLx + SQLite）+ React；Tauri 外壳 · Apache-2.0
 
-> 项目已宣布停止维护（README 顶部的 sunsetting 公告），仍可作为实现参考。按固定提交通过 GitHub API 读取。
+> **初查记录（2026-12-10）**　项目已宣布停止维护（README 顶部的 sunsetting 公告），仍可作为实现参考。按固定提交通过 GitHub API 读取。
 
 ## 定位
 
 「计划与评审优先」：用看板 issue 规划工作，就绪后为 issue 创建工作区，让 Agent 执行。每个工作区有自己的分支、终端和 dev server；评审 diff、行内评论回送给 Agent，开 PR 并合并。支持 10 多种 Agent。
+
+## 追问会覆盖还是累积
+
+用户在运行期间填好下一条消息，附带本次执行的变体。会话路由提供提交、查询和撤销。界面能明确显示当前有没有待发内容。
+
+`QueuedMessageService` 用会话 UUID 索引内存 DashMap，值含草稿与排队时间。同一会话再次插入会替换旧值，取走或取消都会移除条目。这个服务本身没有提供跨进程恢复的保证。
+
+**Loom 验收建议**　如果产品只留一个位置，第二次发送前应显示“替换待发内容”。若要允许多条，需独立消息 ID、顺序和持久化。用两条追问加一次后台重启检验承诺。
+
+文档与实现　[README.md](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/README.md) · [queue.rs L22](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/server/src/routes/sessions/queue.rs#L22) · [queued_message.rs L31](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/services/src/services/queued_message.rs#L31)
+
+[检索该产品的文档](../sources.html#a05) · [官方入口](https://vibekanban.com/docs) · [官网原始索引](https://vibekanban.com/docs/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -52,7 +64,7 @@
 | A02 | **Diff 流与行内评论**（A02 Diff 审阅与行评论回送） | 实时 diff，评论发给 Agent | A02：008、009、010、012、014、016、018 | 可借鉴 |
 | A03 | **停止时提醒提交**（A03 提交、推送与 PR） | Stop hook 检查未提交的改动 | A03：001、008、011、012、013、016、017、018 | 可借鉴 |
 | A03 | **PR 生成与监视**（A03 提交、推送与 PR） | AI 写 PR 描述、监视 PR 状态 | A03：001、008、011、012、013、016、017、018 | 可借鉴（低优先级） |
-| A06 | **排队消息**（A06 回合中排队 / 引导） | 回合进行中输入的后续消息 | A06：001、012、018 | 可借鉴 |
+| A06 | **排队消息**（A06 回合中排队 / 引导） | 每个会话一个内存待发位，新消息覆盖旧消息 | A06：001、012、018 | 可借鉴 |
 | A07 | **回到指定消息继续**（A07 分叉、编辑早先消息） | `--resume-session-at` | A07：001、006、007、011、012、018 | 可借鉴 |
 | A10 | **计划模式**（A10 计划评审） | Claude plan 模式，退出后切换权限 | A10：009 | 可借鉴 |
 | A13 | **通知**（A13 通知与注意力分级） | `services` 中的通知服务 | A13：004、006、008、011、012、013、019 | 可借鉴：Loom 尚无系统通知 |

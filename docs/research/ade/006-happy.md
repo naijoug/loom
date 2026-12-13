@@ -2,11 +2,23 @@
 
 [slopus/happy](https://github.com/slopus/happy) @ [`104ff1e`](https://github.com/slopus/happy/tree/104ff1e33f29883853076e8ec6a2077bf186b664)（2026-12-10）· 25.0k ★ · TypeScript CLI 与中继服务；原生 iOS（Swift / UIKit）与 Android（Kotlin / Compose）· MIT
 
-> 按固定提交通过 GitHub API 读取。本仓库是移动端、原始 CLI 和中继服务；桌面端（happy-desktop）和新的 Agent 运行时（happy-agent）在别的仓库，未调研。
+> **初查记录（2026-12-10）**　按固定提交通过 GitHub API 读取。本仓库是移动端、原始 CLI 和中继服务；桌面端（happy-desktop）和新的 Agent 运行时（happy-agent）在别的仓库，未调研。
 
 ## 定位
 
 「离开电脑也能继续」：`happy claude` / `happy codex` 在终端包装原生 CLI，同一会话同步到手机端；设备间传输端到端加密。新版本强调多模型（Claude、Codex、Grok、Gemini、OpenCode、ACP Agent）、复用已有订阅、多人同时观看与操控同一会话。
+
+## 手机选的权限在 CLI 如何落地
+
+远端用户看到的是跨 Agent 的统一选项。以 Claude 为例，`read-only` 与 `safe-yolo` 在此转换函数都映射为 default，yolo 映射为 `bypassPermissions`。未指定模式时会保留 `undefined`，让 SDK 继续读取自己的配置。
+
+模式转换和单次请求分开。通用处理器以请求 ID 保存待决回调，回复到达时先查表。另一个细节是权限说明列出的 Claude 模式漏了 auto，固定版本的映射函数明确透传它。不能单凭选项名推断进程获得的文件权限。
+
+**Loom 验收建议**　切换 Agent 后在发送前列出实际模式。让手机和桌面先后答同一张卡，后到的答复应提示已经处理。
+
+文档与实现　[permission-resolution.md L9](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/permission-resolution.md#L9) · [types.ts L41](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/types.ts#L41) · [permissionMode.ts L23](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/utils/permissionMode.ts#L23) · [BasePermissionHandler.ts L79](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/utils/BasePermissionHandler.ts#L79)
+
+[检索该产品的文档](../sources.html#a06) · [官方入口](https://happy.engineering) · [官网原始索引](https://happy.engineering/sitemap.xml) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -26,7 +38,7 @@
 ### 实现细节
 
 - `packages/happy-cli`：包装 Claude Code 与 Codex。Claude 会话在 **local 和 remote 两种模式间循环切换**：local 时用户直接在终端交互（原生 TUI）；手机端发来消息时切到 remote，通过 SDK 以程序方式驱动 Claude；用户回到终端按键时再切回 local，同一个 Claude 会话继续。[claude/loop.ts#L78-L115](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/loop.ts#L78-L115)
-- 统一的权限模式类型共 7 种，Codex 的模式在 SDK 边界映射。[loop.ts#L11-L20](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/loop.ts#L11-L20)
+- 统一类型有 8 种可选值，Claude 转换函数保留其中 5 种。详见上方模式映射与类型定义。
 - **加密**：tweetnacl（libsodium 兼容）box 加密；中继服务只存密文。[api/encryption.ts](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/encryption.ts)
 - `happy-server`（Prisma）与 `happy-server-rs`（Rust 重写）做加密同步中继；`happy-push-server` 是 Cloudflare Worker，通过 APNs / FCM 推送。
 - 测试夹具覆盖 Claude 会话 JSONL 的边界情况：重复的 assistant 回复、被中断取消的权限请求、SDK 与非 SDK 任务、限流错误、goal 状态（active / cleared / completed）。

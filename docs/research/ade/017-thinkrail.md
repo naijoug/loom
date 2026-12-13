@@ -6,6 +6,18 @@
 
 围绕 `pi` 编码 Agent 构建的「越用越懂项目」的 Agentic IDE：worktree 工作区、Monaco 编辑器、终端，加上与代码并存的 `SPEC.md` 规格图（spec graph），让项目意图跨会话保留。只运行 pi 一种 Agent，进程内调用。
 
+## 发现已有工作树并处理失效记录
+
+打开已有工作树时，候选列表加载失败与某个目录打开失败是两种状态。界面分别保存错误和正在打开的路径，可以在选择器内重试。
+
+服务调用 Git 的机器可读列表，用 NUL 分隔记录和字段，解析绝对路径、可选分支以及 `prunable` 标记。路径相等性由规范化后的路径决定。Git 命令失败会抛出错误。
+
+**Loom 验收建议**　用带空格路径、符号链接别名、分离 HEAD 与已失效目录测试选择器。读取失败时不要把空列表呈现成“还没有工作树”。
+
+文档与实现　[README.md](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/README.md) · [worktreeRegistry.ts L10](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/workspaces/worktreeRegistry.ts#L10) · [ExistingWorktreeDialog.tsx L33](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/apps/web/src/panels/ExistingWorktreeDialog.tsx#L33) · [persistence.ts L139](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/persistence/persistence.ts#L139)
+
+[检索该产品的文档](../sources.html#a17) · [官方入口](https://thinkrail.ai/docs) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |
@@ -15,7 +27,7 @@
 | U3 与本机 Agent 的通信 | 只运行 pi，进程内调用 SDK |
 | U4 / U5 状态与审批 | 进程内事件 |
 | U6 客户端与后台 | HTTP + WebSocket，类型化协议包 |
-| U7 存储 | host 持久化（？格式） |
+| U7 存储 | host 用 JSON 文件保存项目与工作区等状态 |
 
 ### 实现细节
 

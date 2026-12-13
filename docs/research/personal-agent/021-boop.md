@@ -2,11 +2,23 @@
 
 [raroque/boop-agent](https://github.com/raroque/boop-agent) @ [`3197913`](https://github.com/raroque/boop-agent/tree/31979130b1371acd9defbea115279a06c63c1fb4)（2026-12-10）· 1.4k ★ · TypeScript · MIT · 最近推送 2026-07-13
 
-> 只读了 README。星数排名靠后，因为它与 Loom 驱动 Agent 的方式相同（Claude Agent SDK 或 Codex app-server，复用用户本机登录），所以补入详细调研。
+> **初查记录（2026-12-10）**　只读了 README。星数排名靠后，因为它与 Loom 驱动 Agent 的方式相同（Claude Agent SDK 或 Codex app-server，复用用户本机登录），所以补入详细调研。
 
 ## 定位
 
 一个通过 iMessage 使用的个人 Agent，可选用 Claude Code 订阅或 Codex / ChatGPT 订阅运行，不需要单独的 API key。名字取自「会主动轻推你一下」：通过 iMessage 发提醒、草稿和跟进。作者明说这是个人项目，未针对成本和安全优化。[README.md](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md)
+
+## 用临时 Codex 线程承接长期聊天
+
+用户从 iMessage 进入同一助手，可以选择 Claude 或 Codex。Codex 路径为这次请求创建临时线程，宿主传入指令、模型、工作目录与动态工具。长期聊天身份需要由宿主另外维护。
+
+初始化显式启用实验能力，启动线程时指定 ephemeral，回合再按模式传沙箱策略。先安装完成等待器再发 turn/start，拿到回合 ID 后还会检查是否已经收到完成通知，以处理响应与事件的先后竞争。
+
+**Loom 验收建议**　让测试替身先发结束事件再返回启动响应。界面只结束一次、没有永久转圈。重新打开旧聊天时明确哪些上下文由宿主重建。
+
+文档与实现　[README.md](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md) · [codex-app-server.ts L300](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/runtimes/codex-app-server.ts#L300) · [codex-app-server.ts L325](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/runtimes/codex-app-server.ts#L325) · [claude.ts](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/runtimes/claude.ts)
+
+[检索该产品的文档](../sources.html#p21) · [按功能对照](../README.md)
 
 ## 底层
 

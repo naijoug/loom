@@ -2,11 +2,23 @@
 
 [google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli) @ [`81ea1a3`](https://github.com/google-gemini/gemini-cli/tree/81ea1a3773fed80923b76216932029b870e5c81b)（2026-12-10）· 109.9k ★ · TypeScript · Apache-2.0
 
-> 读取 README 与 `docs/` 的文件列表和部分文档。
+> **初查记录（2026-12-10）**　读取 README 与 `docs/` 的文件列表和部分文档。
 
 ## 定位
 
 Google 的终端编码 Agent。**2026-06-18 起免费个人用户和 Google AI Pro / Ultra 已迁到 Antigravity CLI（`agy`）**；本仓库现只面向 Gemini Code Assist 企业版与 Code Assist for GitHub，README 说明它未针对 Gemini 4 调优、不宜用于跑分。[README.md](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/README.md)
+
+## 只撤销文件，或只重写对话
+
+用户在回合选择器查看原始提示和受影响文件数，可同时恢复对话与文件、仅回退对话或仅恢复代码。保留失败讨论而移除失败修改，有助于继续让模型分析原因。
+
+界面钩子负责交互，文件工具模块分开计算回合统计、目标范围影响和实际恢复。评估时应区分交互式 rewind 与另一份 checkpointing 文档所述机制，不能默认两者有相同覆盖范围。
+
+**Loom 验收建议**　给每种恢复方式预览将保留的内容。用同一路径跨两轮修改、只有文字的回合和回合后手改文件测试影响统计及冲突提示。
+
+文档与实现　[rewind.md L23](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/rewind.md#L23) · [rewindFileOps.ts L125](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/cli/src/ui/utils/rewindFileOps.ts#L125) · [useRewind.ts](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/cli/src/ui/hooks/useRewind.ts)
+
+[检索该产品的文档](../sources.html#h06) · [官方入口](https://geminicli.com/docs) · [按功能对照](../README.md)
 
 ## 底层与接入
 

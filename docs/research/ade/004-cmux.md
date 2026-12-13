@@ -2,11 +2,23 @@
 
 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) @ [`046874b`](https://github.com/manaflow-ai/cmux/tree/046874b34187e9a1b50eb6f49de60ea2d9b85bc6)（2026-12-10）· 29.1k ★ · Swift + AppKit，渲染用 libghostty · GPL-3.0
 
-> 本仓库较大，没有完整下载；按固定提交通过 GitHub API 读取文件树和具体文件。
+> **初查记录（2026-12-10）**　本仓库较大，没有完整下载；按固定提交通过 GitHub API 读取文件树和具体文件。
 
 ## 定位
 
 为并行运行 Agent 设计的原生 macOS 终端：竖向标签、分屏、通知、内置浏览器，以及可脚本化的 CLI 与 socket API。项目自称「原语而非方案」，不规定使用 Agent 的方式。与 Loom 终端页的方向最接近（原生 Swift、终端托管 Agent、状态上报）。
+
+## 把通知带回需要处理的终端
+
+用户可以在通知面板找到 Agent 的消息，也能从系统通知获知进展。处理权限、计划或提问使用 Feed 桥接。一次提示音和一次可回答的请求有不同的生命周期。
+
+CLI 策略把完成、需要权限、空闲提醒、其他事件分别编码。权限和空闲可以共用需要输入的声音，元数据仍保留类别、待处理标记，还能附加 Agent、子任务与关联键，供接收端按偏好筛选。
+
+**Loom 验收建议**　关闭完成提示音后触发审批，再从另一个窗口答复。原窗口应能撤掉待处理标记，避免用户点击已处理请求。
+
+文档与实现　[notifications.md L3](https://github.com/manaflow-ai/cmux/blob/046874b34187e9a1b50eb6f49de60ea2d9b85bc6/docs/notifications.md#L3) · [AgentHookNotificationPolicy.swift L10](https://github.com/manaflow-ai/cmux/blob/046874b34187e9a1b50eb6f49de60ea2d9b85bc6/CLI/AgentHookNotificationPolicy.swift#L10)
+
+[检索该产品的文档](../sources.html#a04) · [官方入口](https://cmux.com/docs) · [官网原始索引](https://cmux.com/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与通信
 

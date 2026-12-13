@@ -2,11 +2,23 @@
 
 [iOfficeAI/AionUi](https://github.com/iOfficeAI/AionUi) @ [`e108b6b`](https://github.com/iOfficeAI/AionUi/tree/e108b6b56b1a6eb99a00904878d0582f657b2908)（2026-11-05，默认分支最新提交）· 34.8k ★ · Electron + React（TypeScript）；内置 Agent 引擎在独立仓库 AionCore / aionrs（Rust）· Apache-2.0
 
-> 按固定提交通过 GitHub API 读取 README、文件树和 `docs/prds/`。
+> **初查记录（2026-12-10）**　按固定提交通过 GitHub API 读取 README、文件树和 `docs/prds/`。
 
 ## 定位
 
 面向通用办公的「Cowork」桌面应用：自带 Agent 引擎，粘贴任意 API key 即可用；也自动检测本机已安装的 CLI Agent（Claude Code、Codex、Qwen Code、Gemini CLI、Goose、OpenCode、Kimi CLI 等），统一界面、并行会话。重点在 PPT / Word / Excel 生成、定时任务、聊天平台远程控制，而不是代码评审。
+
+## “始终允许”的作用域
+
+ACP 单聊中，审批卡展示操作及目标，用户可以拒绝、单次允许或记住选择。产品需求把记住的决定限定在当前会话，重置后需重新询问。需求文档自己把 30 分钟自动拒绝标为未完成，不能据此承诺超时行为。
+
+共用审批接口提供查询、写入、清空和计数。基础实现把操作类型与可选标识序列化成键，存在内存 Map。适配器可以改写键的构造方式。桌面数据库另有 SQLite 驱动，不能由此推断授权一定跨重启保存。
+
+**Loom 验收建议**　在两个会话里发起同名操作，再改变目标路径。检查许可是否只在界面承诺的范围内复用，并让停止后的卡片失效。
+
+文档与实现　[permissions.md L9](https://github.com/iOfficeAI/AionUi/blob/e108b6b56b1a6eb99a00904878d0582f657b2908/docs/prds/conversations/acp/permissions.md#L9) · [ApprovalStore.ts L37](https://github.com/iOfficeAI/AionUi/blob/e108b6b56b1a6eb99a00904878d0582f657b2908/packages/desktop/src/common/chat/approval/ApprovalStore.ts#L37) · [BetterSqlite3Driver.ts](https://github.com/iOfficeAI/AionUi/blob/e108b6b56b1a6eb99a00904878d0582f657b2908/packages/desktop/src/process/services/database/drivers/BetterSqlite3Driver.ts)
+
+[检索该产品的文档](../sources.html#a03) · [官方入口](https://github.com/iOfficeAI/AionUi/wiki) · [按功能对照](../README.md)
 
 ## 底层与通信
 

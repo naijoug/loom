@@ -1,5 +1,7 @@
 # ADE 功能报告
 
+> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+
 2026-12-10。基于 [ADE 产品调研](ade-products.md) 中 19 个项目的源码笔记整理。笔记按 GitHub 星数从高到低编号为 001–019，放在 [ade/](ade/) 下。
 
 阅读说明：
@@ -76,23 +78,23 @@
 
 | 编号 | 产品 | 客户端（U1） | 后台（U2） | 与本机 Agent 的通信（U3） | 状态与审批（U4 / U5） | 客户端与后台（U6） | 存储（U7） |
 |---|---|---|---|---|---|---|---|
-| 001 | [T3 Code](ade/001-t3code.md) | Electron、Web、Expo 手机端 | Node（Effect）本机服务，可装为用户后台服务 | Claude：官方 Agent SDK；Codex：app-server；Cursor、OpenCode、Kiro、Pi 各有 provider；其他走 ACP | 协议事件；审批经服务转给各客户端 | 本机服务的网络 API，默认只绑定 localhost | 服务端持久化（？具体格式） |
-| 002 | [Warp](ade/002-warp.md) | Rust 自研 GPU UI | 终端进程本身 | 自带 Agent；第三方 CLI 在终端里以原生界面运行；云端编排时读取 CLI 的会话记录 | 给各 CLI 安装插件，插件经 OSC 777 发出带版本的 JSON 事件 | 进程内 | ？ |
+| 001 | [T3 Code](ade/001-t3code.md) | Electron、Web、Expo 手机端 | Node（Effect）本机服务，可装为用户后台服务 | Claude：官方 Agent SDK；Codex：app-server；Cursor、OpenCode、Kiro、Pi 各有 provider；其他走 ACP | 协议事件；审批经服务转给各客户端 | 本机服务的网络 API，默认只绑定 localhost | 服务端 SQLite，运行投影与待发输入索引 |
+| 002 | [Warp](ade/002-warp.md) | Rust 自研 GPU UI | 终端进程本身 | 自带 Agent；第三方 CLI 在终端里以原生界面运行；云端编排时读取 CLI 的会话记录 | 给各 CLI 安装插件，插件经 OSC 777 发出带版本的 JSON 事件 | 进程内 | 本机 SQLite，另有沙箱会话记录 |
 | 003 | [AionUi](ade/003-aionui.md) | Electron + React | Electron 主进程启动 AionCore（Rust）后端 | 外部 CLI 主要经 ACP；也有内置 Agent | ACP 权限请求 | Electron IPC | SQLite |
 | 004 | [cmux](ade/004-cmux.md) | Swift + AppKit，libghostty 渲染 | App 自身 | CLI 在终端里以原生界面运行 | Claude hooks 经 `--settings` 注入，另有 20 种 Agent 的 hook 配置；环境变量绑定终端；审批在终端里完成 | App 的 CLI 与 socket API | JSON 文件（hook 会话记录） |
 | 005 | [Vibe Kanban](ade/005-vibe-kanban.md) | React Web，Tauri 外壳 | Rust（Axum）本机服务 | Claude：双向 stream-json；Codex：app-server；Copilot 等：ACP；其余各有执行器 | 协议事件；Claude 审批走 `--permission-prompt-tool=stdio` + PreToolUse hooks | 本机 HTTP / WebSocket | SQLite（SQLx） |
 | 006 | [Happy](ade/006-happy.md) | 原生 iOS、Android；终端 CLI | `happy` CLI 包装进程 + 云端加密中继 | Claude：在终端时是原生界面，手机接管时改用 SDK 驱动；Codex：app-server | 协议事件；审批推送到手机 | 端到端加密中继 | 中继只存密文 |
 | 007 | [opcode](ade/007-opcode.md) | Tauri 2 + React | 无独立后台，Tauri Rust 端直接拉起子进程 | 每次发送启动 `claude -p … --output-format stream-json` | 只读流事件；固定跳过权限，没有审批 | Tauri IPC；可选 REST + WebSocket | SQLite + 直接读 `~/.claude/projects/` |
-| 008 | [Paradev](ade/008-paradev.md) | Electron + React | host-service + pty-daemon | CLI 在 PTY 终端里以原生界面运行 | 本机 HTTP hook 服务接收生命周期事件；审批在终端里完成 | Electron IPC | ？ |
-| 009 | [Plannotator](ade/009-plannotator.md) | 浏览器页面、VS Code 扩展 | Bun 本机服务（按需启动） | 不托管 Agent，通过各 Agent 的插件、hooks 介入 | `PermissionRequest` hook 拦截 `ExitPlanMode`，阻塞等待评审结果 | 本机 HTTP | ？ |
-| 010 | [cc-haha](ade/010-cc-haha.md) | Electron + React；Ink TUI；手机端 | Bun 本机服务 | 自身就是一个终端 Agent；Antigravity 经 ACP | 自身事件 | HTTP + WebSocket | ？ |
+| 008 | [Paradev](ade/008-paradev.md) | Electron + React | host-service + pty-daemon | CLI 在 PTY 终端里以原生界面运行 | 本机 HTTP hook 服务接收生命周期事件；审批在终端里完成 | Electron IPC | host-service 使用 SQLite 与 Drizzle |
+| 009 | [Plannotator](ade/009-plannotator.md) | 浏览器页面、VS Code 扩展 | Bun 本机服务（按需启动） | 不托管 Agent，通过各 Agent 的插件、hooks 介入 | `PermissionRequest` hook 拦截 `ExitPlanMode`，阻塞等待评审结果 | 本机 HTTP | 计划、批注及版本用 Markdown，版本旁保存 Agent 元数据 JSON |
+| 010 | [cc-haha](ade/010-cc-haha.md) | Electron + React；Ink TUI；手机端 | Bun 本机服务 | 自身就是一个终端 Agent；Antigravity 经 ACP | 自身事件 | HTTP + WebSocket | 按项目目录和会话 ID 保存 JSONL |
 | 011 | [Agent Orchestrator](ade/011-agent-orchestrator.md) | Electron + React；Flutter 手机端 | Go daemon；每个 Chat 会话一个独立的 provider host | TUI 模式：PTY 中运行原生 CLI；Chat 模式：Codex app-server、ACP（Claude 也经 ACP） | TUI 用 hooks，Chat 用协议事件 | 本机 HTTP；provider host 用回环 TCP + 能力令牌 | SQLite |
 | 012 | [CloudCLI](ade/012-cloudcli.md) | React Web，Electron 外壳 | Node 服务 | Claude：官方 Agent SDK；Codex：app-server；OpenCode、Cursor 各有 runtime | 协议事件 | WebSocket（chat、shell 两路） | SQLite + 同步各 CLI 的原生会话文件 |
 | 013 | [OpenChamber](ade/013-openchamber.md) | React；Electron、VS Code、PWA、手机 | Bun 服务管理 OpenCode 进程 | 只用 OpenCode，经 OpenCode 服务的 API | OpenCode 事件与权限请求 | 本机 HTTP，默认只监听 127.0.0.1 | OpenCode 自身 |
 | 014 | [HumanLayer](ade/014-humanlayer.md) | Electron / Tauri 外壳 + Web | 本机或远程 daemon + 云端 API | Claude：官方 Agent SDK，挂载自己的 MCP 与 hooks；Codex：自建执行器 | hooks + 审批白名单 | 云端 API；Electric 同步 Postgres | Postgres（云端） |
 | 015 | [Ekko Studio](ade/015-ekko-studio.md) | Web 客户端、桌面外壳、手机 | Node 服务 | 每个 Agent 一个适配目录；公共 ACP；可按会话隔离配置目录 | 原生事件管生命周期，代理事件管用量 | Socket.IO | SQLite |
 | 016 | [Claude Squad](ade/016-claude-squad.md) | Go TUI（Bubble Tea） | 可选 AutoYes 后台进程 | 在 tmux 会话中运行任意 CLI 命令 | 抓屏哈希判断有无更新，匹配提示文字判断等待输入 | 进程内 | JSON 文件 |
-| 017 | [ThinkRail](ade/017-thinkrail.md) | React，Electrobun 系统 WebView | Bun engine host | 只运行 pi，进程内调用 SDK | 进程内事件 | HTTP + WebSocket，类型化协议包 | host 持久化（？格式） |
+| 017 | [ThinkRail](ade/017-thinkrail.md) | React，Electrobun 系统 WebView | Bun engine host | 只运行 pi，进程内调用 SDK | 进程内事件 | HTTP + WebSocket，类型化协议包 | host 用 JSON 文件保存项目与工作区等状态 |
 | 018 | [Morph Code](ade/018-morph-code.md) | SwiftUI + AppKit | Go daemon | Claude：stream-json，需要审批时切到双向 + `--permission-prompt-tool stdio`；Codex：app-server；Antigravity：ACP；另有内置 Agent | 协议事件；审批以 `control_request` / `control_response` 往返 | 本机 HTTP + SSE（127.0.0.1:4415） | SQLite + FTS5；独立 git 对象库存检查点 |
 | 019 | [Open Island](ade/019-open-vibe-island.md) | Swift（SwiftUI + AppKit）刘海浮层 | App 自身 | 不托管，旁观用户在外部终端运行的 Agent | 各 Agent 的 hooks 调用一个小 CLI，经 Unix socket 把事件送进 App；审批结果由 hook 回写 | Unix socket（换行分隔 JSON） | 会话持久化文件 |
 | — | **Loom** | SwiftUI | loomd daemon | Codex：app-server；Claude：stream-json；OpenCode：ACP 或 run；通用 ACP | Chat：协议事件与审批卡片；终端页：OSC 7501，Claude hooks 经启动参数注入 | Unix socket | SQLite |
@@ -105,14 +107,14 @@
 |---|---|---|
 | Codex app-server（JSON-RPC） | 001、005、006、011、012、018 | 已用 |
 | Claude CLI stream-json（`-p --output-format stream-json`） | 005、006、007、018 | 已用 |
-| Claude 双向 stream-json + `--permission-prompt-tool stdio` | 005、018 | ？对照 |
+| Claude 双向 stream-json + `--permission-prompt-tool stdio` | 005、018 | [可写模式已启用](../../src/Core/LoomCore/Adapters.swift#L502)，只读模式关闭提示 |
 | Claude 官方 Agent SDK | 001、012、014 | — |
 | ACP（Agent Client Protocol） | 001、003、005、010、011、015、018 | 已用（OpenCode、通用 ACP） |
 | 进程内 SDK | 017（pi） | — |
 | 单一 Agent 的服务 API | 013（OpenCode） | — |
 | 在终端中运行原生界面 | 002、004、006、008、011、016、019（外部终端） | 已有（终端页） |
 
-结论：**Codex app-server、Claude stream-json / SDK、ACP 是三条主流接入路线**，Loom 已全部覆盖。差别主要在 Claude 的审批：Loom 可以对照 005 和 018 的双向 stream-json 与 `control_request` 处理。
+结论：**Codex app-server、Claude stream-json / SDK、ACP 是三条主流接入路线**，Loom 已全部覆盖。Loom 的 Claude 适配器在可写模式下通过标准输入输出接收审批。可以对照 005 和 018 检查请求取消与重复答复。
 
 ### 3.2 状态感知与审批（U4、U5）
 
@@ -134,7 +136,7 @@
 | 后台与 Agent 进程分离（升级不中断） | 008（pty-daemon 交接 fd）、011（独立 provider host） | 无 |
 | Unix socket | 004、019 | 已用 |
 | 本机 HTTP + WebSocket / SSE | 001、005、009、010、012、013、017、018 | — |
-| SQLite | 003、005、007、011、012、015、018 | 已用 |
+| SQLite | 001、002、003、005、007、008、011、012、015、018 | 已用 |
 | 直接读取 Agent 的原生会话文件 | 007、012、018（导入）、019 | — |
 | PTY | 004、008、011、012、018 | 已用 |
 | tmux | 016、011（兜底） | — |
@@ -304,7 +306,7 @@ Loom 的基础功能已经完整，差距都在附加功能。
 ### 006 Happy
 
 - **底层**：`happy claude` / `happy codex` 包装原生 CLI；Claude 在终端原生界面与 SDK 驱动之间切换，Codex 走 app-server；端到端加密中继。
-- **基础功能**：B1–B7；B8 部分（包装终端）；权限统一为 7 种。
+- **基础功能**：B1–B7；B8 部分（包装终端）；统一权限类型有 8 种，Claude 映射后保留 5 种。
 - **附加功能**：
   - A07：Codex 线程分叉。
   - A13：APNs / FCM 推送。

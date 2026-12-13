@@ -2,11 +2,23 @@
 
 [HKUDS/OpenHarness](https://github.com/HKUDS/OpenHarness) @ [`6007fcc`](https://github.com/HKUDS/OpenHarness/tree/6007fcc371541e3d37fc617965378b532e194698)（2026-12-10）· 16.3k ★ · Python · MIT
 
-> 只读了 README。
+> **初查记录（2026-12-10）**　只读了 README。
 
 ## 定位
 
 港大 HKUDS 的第二个项目。`oh` 是开源的 Agent harness（工具、技能、记忆、多 Agent 协作），面向研究者理解生产级 Agent 的内部结构；`ohmo` 是在它之上做的个人 Agent：在飞书、Slack、Telegram、Discord 中对话，它会自己开分支、写代码、跑测试、开 PR。**ohmo 跑在现有的 Claude Code 或 Codex 订阅上**，不需要额外 API key。[README.md](https://github.com/HKUDS/OpenHarness/blob/6007fcc371541e3d37fc617965378b532e194698/README.md)
+
+## 结束对话后如何形成可复用规则
+
+OpenHarness 的个性化模块提供会话结束处理函数，把对话片段中可提取的事实整理为以后能读取的规则。此处核到的是底层函数，不能据此认定每个 ohmo 渠道都自动启用。
+
+处理函数收集消息块里的文本，提取新事实并与已有事实合并，保存后再生成本地 Markdown 规则。没有文本或没有新事实时直接返回，新增数量按合并前后条目差计算。
+
+**Loom 验收建议**　把助手的建议和用户明确确认的偏好分开。生成的规则进入可查看的变更列表，支持拒绝、修订和追溯来源，避免建议自动变成全局要求。
+
+文档与实现　[README.md](https://github.com/HKUDS/OpenHarness/blob/6007fcc371541e3d37fc617965378b532e194698/README.md) · [session_hook.py L22](https://github.com/HKUDS/OpenHarness/blob/6007fcc371541e3d37fc617965378b532e194698/src/openharness/personalization/session_hook.py#L22) · [session_runner.py](https://github.com/HKUDS/OpenHarness/blob/6007fcc371541e3d37fc617965378b532e194698/src/openharness/bridge/session_runner.py)
+
+[检索该产品的文档](../sources.html#p13) · [按功能对照](../README.md)
 
 ## 底层
 

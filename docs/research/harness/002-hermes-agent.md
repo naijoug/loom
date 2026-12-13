@@ -2,13 +2,25 @@
 
 [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) @ [`be5010b`](https://github.com/NousResearch/hermes-agent/tree/be5010b969805c1d447dd1f16d915016bf220502)（2026-12-10）· 270.1k ★ · Python（另有 Node TUI、桌面应用）· MIT
 
-> 只读取 README 与 `apps/docs/content/en/` 下的用户指南、开发者指南。
+> **初查记录（2026-12-10）**　只读取 README 与 `apps/docs/content/en/` 下的用户指南、开发者指南。
 
 > 作为个人 Agent 的完整笔记见 [personal-agent/002-hermes-agent.md](../personal-agent/002-hermes-agent.md)；这里只看 harness 一面。
 
 ## 定位
 
 Nous Research 的通用 Agent，主打「自我改进」：从经验中生成技能、使用中改进技能、主动整理记忆。可在终端、TUI、桌面应用和十多个消息平台上使用，任意模型可选。提供从 OpenClaw 迁移的工具。[README.md](https://github.com/NousResearch/hermes-agent/blob/be5010b969805c1d447dd1f16d915016bf220502/README.md)
+
+## 长任务中怎样压缩上下文
+
+连续查日志再修代码时，大块工具输出比用户指令更快耗尽上下文。压缩器优先缩减旧工具输出，用迭代摘要承接较早的交互，并为近期对话单独保留预算。
+
+预算会随可用空间变化，局部估算参与摘要和尾部裁剪。开发文档区分供应商报告的用量与实际可读摘要长度。摘要请求失败或卡住后，会话进入冷却，常规阈值触发暂缓，避免每条输入都重试。
+
+**Loom 验收建议**　时间线记录压缩原因、是否成功、保留范围和用量来源。模拟摘要服务连续超时，检查原历史仍可查看，下一次发送不会无限等待。
+
+文档与实现　[context-compression-and-caching.md L146](https://github.com/NousResearch/hermes-agent/blob/be5010b969805c1d447dd1f16d915016bf220502/apps/docs/content/en/developer-guide/context-compression-and-caching.md#L146) · [context_compressor.py L1](https://github.com/NousResearch/hermes-agent/blob/be5010b969805c1d447dd1f16d915016bf220502/agent/context_compressor.py#L1)
+
+[检索该产品的文档](../sources.html#h02) · [官方入口](https://hermes-agent.nousresearch.com/docs) · [按功能对照](../README.md)
 
 ## 底层与接入
 

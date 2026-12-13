@@ -6,6 +6,18 @@
 
 自托管的 Web/移动端 Agent 工作台，也有桌面伴侣 App 和云托管版。支持 Claude Code、Codex、Cursor CLI、OpenCode，能自动发现本机已有的全部原生会话。
 
+## 从指定消息分叉 Claude 会话
+
+选中一条消息作为分叉点时，新对话包含该条消息。用户可以尝试另一条解法，继续保留原对话。此处确认的是 Claude 记录的分叉，不涉及工作目录副本。
+
+服务端把原生会话 ID、项目工作目录、可选截止消息和标题交给 Claude Agent SDK。SDK 负责重排消息 UUID 和父链。传入已编码的日志目录会导致二次编码。未收到新 ID 时适配器返回分叉失败。
+
+**Loom 验收建议**　确认分叉后能关掉进程、从新 ID 续聊，并检查新旧分支的后续消息互不出现。界面单独标出两个对话是否共享文件。
+
+文档与实现　[README.md](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/README.md) · [claude-fork.provider.ts L10](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/providers/list/claude/claude-fork.provider.ts#L10) · [sessions.db.ts](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/database/repositories/sessions.db.ts)
+
+[检索该产品的文档](../sources.html#a12) · [官方入口](https://cloudcli.ai/docs) · [官网原始索引](https://cloudcli.ai/sitemap.xml) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

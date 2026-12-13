@@ -6,6 +6,18 @@
 
 只服务 Claude Code 的桌面 GUI。以 `~/.claude/projects/` 中的原生会话文件为数据源，增加自定义 Agent、用量统计、MCP 管理和会话检查点。
 
+## 从检查点恢复会删掉哪些文件
+
+会话时间线既可查看检查点，也可从某一节点另开分支。要把文件带回过去，需要知道当时哪些路径存在、哪些已删除，仅保存对话内容无法回答这个问题。
+
+管理器跟踪消息与文件变化，快照记录删除标记。恢复时先从非删除项构造应存在的文件集合，再比对当前跟踪到的路径，处理目标时刻尚不存在的文件。存储层分开读写检查点与时间线。
+
+**Loom 验收建议**　回退确认页分别预览覆盖、恢复和删除。用回合中新建的文件与用户后来编辑过的文件测试，遇到后者应先暴露冲突。
+
+文档与实现　[README.md](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/README.md) · [manager.rs L452](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/checkpoint/manager.rs#L452) · [storage.rs L46](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/checkpoint/storage.rs#L46)
+
+[检索该产品的文档](../sources.html#a07) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

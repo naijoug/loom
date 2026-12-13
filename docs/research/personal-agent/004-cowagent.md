@@ -2,11 +2,23 @@
 
 [zhayujie/CowAgent](https://github.com/zhayujie/CowAgent) @ [`bbcd9dd`](https://github.com/zhayujie/CowAgent/tree/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0)（2026-12-10）· 48.3k ★ · Python · MIT
 
-> 只读了 README（含更新日志）。
+> **初查记录（2026-12-10）**　只读了 README（含更新日志）。
 
 ## 定位
 
 「开源个人 AI Agent，也是可扩展的 Agent Harness」。主动规划任务、调用工具和技能，靠长期记忆、知识库和自我进化逐渐了解用户。国内 IM 覆盖最全：微信、飞书、钉钉、企业微信、QQ、公众号、微信客服，以及 Telegram、Slack、Discord。另有桌面端、手机 App（iOS / Android / 鸿蒙，公测）和云托管版。[README.md](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/README.md)
+
+## 模型检索服务失败时还剩什么
+
+用户按原词寻找材料和按意思提问可以走同一个入口。记忆管理器把文本切片、检索候选和最后的相关性排序分开，便于替换嵌入模型或重排器。
+
+向量检索不可用时可退到关键词，候选融合之后还有可选重排。重排成功会换用新分数，失败则保留原候选。因此不同路径的分数不能直接当成统一置信度。
+
+**Loom 验收建议**　分别关闭嵌入服务和重排服务，结果页仍应展示能找到的来源，并说明这次只用了哪种检索。检索降级与确实没有资料应有不同提示。
+
+文档与实现　[memory-knowledge.mdx](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/cli/memory-knowledge.mdx) · [manager.py L92](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/memory/manager.py#L92) · [manager.py L943](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/memory/manager.py#L943)
+
+[检索该产品的文档](../sources.html#p04) · [官方入口](https://docs.cowagent.ai) · [官网原始索引](https://docs.cowagent.ai/llms.txt) · [按功能对照](../README.md)
 
 ## 底层
 

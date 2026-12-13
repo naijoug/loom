@@ -2,13 +2,25 @@
 
 [openclaw/openclaw](https://github.com/openclaw/openclaw) @ [`b87ff56`](https://github.com/openclaw/openclaw/tree/b87ff5603192ed2656ba9da0a8dd3dd80c5a2d29)（2026-12-10）· 396.0k ★ · TypeScript（Node）· MIT
 
-> 仓库很大（约 6.5 万个文件），只按固定提交读取 Markdown 文档，主要是 `docs/concepts/` 与 `docs/tools/`。
+> **初查记录（2026-12-10）**　仓库很大（约 6.5 万个文件），只按固定提交读取 Markdown 文档，主要是 `docs/concepts/` 与 `docs/tools/`。
 
 > 作为个人 Agent 的完整笔记见 [personal-agent/001-openclaw.md](../personal-agent/001-openclaw.md)；这里只看 harness 一面。
 
 ## 定位
 
 个人 AI 助理，不是专门的编码 Agent。本机 Gateway 是控制面，用户从 WhatsApp、Telegram、Slack、iMessage 等 20 多个渠道，以及 macOS / iOS / Android 应用和 Control UI 与它对话。它把「Agent 运行时」做成可替换的层：自带运行时之外，Codex、Claude CLI、Copilot 都可以作为 harness 插进来。[README.md](https://github.com/openclaw/openclaw/blob/b87ff5603192ed2656ba9da0a8dd3dd80c5a2d29/README.md)
+
+## 纠正指令到达时，哪些动作已经无法撤回
+
+用户在执行中补一句“只做分析”。默认引导会尝试交给当前运行，接收失败则保留原队列顺序。Slack 私聊默认走后续回合。Discord 群组里来自不同用户的普通请求也可能拆成独立回合。
+
+串行批次先让首个可执行调用启动，之后在检查点读取新消息，未启动的尾部调用可以跳过并补齐合成结果。并行批次一起发出。等待后台命令时可以提前结束等待，后台任务仍可能稍后返回。
+
+**Loom 验收建议**　在同一次纠正后分别展示已运行、跳过、仍在后台三种状态。不要把“已发送纠正”显示为“原操作已取消”，回放时也要保留跳过原因。
+
+文档与实现　[queue-steering.md L20](https://github.com/openclaw/openclaw/blob/b87ff5603192ed2656ba9da0a8dd3dd80c5a2d29/docs/concepts/queue-steering.md#L20) · [agent-loop-steering.ts L43](https://github.com/openclaw/openclaw/blob/b87ff5603192ed2656ba9da0a8dd3dd80c5a2d29/packages/agent-core/src/agent-loop-steering.ts#L43) · [stream-steering.ts](https://github.com/openclaw/openclaw/blob/b87ff5603192ed2656ba9da0a8dd3dd80c5a2d29/packages/agent-core/src/stream-steering.ts)
+
+[检索该产品的文档](../sources.html#h01) · [官方入口](https://docs.openclaw.ai) · [官网原始索引](https://docs.openclaw.ai/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与接入
 

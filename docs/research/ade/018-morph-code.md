@@ -6,6 +6,18 @@
 
 与 Loom 架构最接近的项目：原生 macOS SwiftUI App + 本机后台服务 + 独立 CLI。daemon 既能驱动本机官方 CLI（Antigravity `agy` 走 ACP、Claude Code、Codex app-server），也内置一个 Go 编写的 Agent 循环，可直接用 API key。
 
+## 按回合撤销和用户 Git 状态
+
+每个回合前后各拍一次工作区快照，就能列出本轮改变的文件并支持恢复。用户自己的暂存区可能早已有别的修改，不能拿它当临时快照区。
+
+Go daemon 把 Git tree 存到自身数据目录的对象库，只读工作仓库。默认跳过大于 10 MiB 的未跟踪文件，以及超过 2000 个文件的未跟踪目录。非仓库父目录另有嵌套仓库数量限制。
+
+**Loom 验收建议**　预览里列出不在保护范围内的路径。准备已暂存补丁和大型未跟踪文件，执行一次恢复，核对索引保持原状且界面没有承诺恢复被排除的文件。
+
+文档与实现　[README.md](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/README.md) · [checkpoint.go L1](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/internal/checkpoint/checkpoint.go#L1)
+
+[检索该产品的文档](../sources.html#a18) · [按功能对照](../README.md)
+
 ## 底层与通信
 
 | 底层 | 实现 |

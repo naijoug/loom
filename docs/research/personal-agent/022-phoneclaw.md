@@ -2,11 +2,23 @@
 
 [kellyvv/PhoneClaw](https://github.com/kellyvv/PhoneClaw) @ [`31bf61d`](https://github.com/kellyvv/PhoneClaw/tree/31bf61d3219f597f62b7672f94475148bca5de19)（2026-12-10）· 1.3k ★ · Swift · Apache-2.0 · 最近推送 2026-08-06
 
-> 只读了 README（含更新记录）。星数排名靠后，因为它是与 Loom 同技术栈的 Swift 原生项目，并且有「iPhone 配对 Mac 使用 Mac 上 CLI」的功能，所以补入详细调研。
+> **初查记录（2026-12-10）**　只读了 README（含更新记录）。星数排名靠后，因为它是与 Loom 同技术栈的 Swift 原生项目，并且有「iPhone 配对 Mac 使用 Mac 上 CLI」的功能，所以补入详细调研。
 
 ## 定位
 
 把手机变成本地 AI Agent runtime：在 iPhone 上用 LiteRT 运行 Gemma 4 E2B / E4B，用 MiniCPM-V 4.6 做多模态，通过原生技能操作日历、提醒事项、通讯录、剪贴板和健康数据，离线也能用。已上 TestFlight。[README.md](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/README.md)
+
+## 发现 Mac、允许设备、选用模型
+
+Mac 广播服务，手机在局域网发现后发起配对。用户在 Mac 端答复，再到手机选择 Mac 上的模型。发现设备和真正把请求发往这台机器之间有两次明确选择。
+
+Mac 应用给网关注入人工批准回调。共享处理器收到配对请求后调用它，拒绝时返回 403。设备有稳定标识，令牌另存钥匙串并可撤销。共享实现未提供回调时有不同的默认分支，不能把应用接线外推到所有嵌入方式。
+
+**Loom 验收建议**　测试仅发现、拒绝配对、已配对但仍选本机、撤销后重连。发送前标明请求在哪台设备运行，以及使用该 CLI 是否还会访问上游。
+
+文档与实现　[README.md](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/README.md) · [GatewayApp.swift L577](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/MacGateway/Sources/PhoneClawGateway/GatewayApp.swift#L577) · [MacGateway.swift L257](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/LLM/Backends/Remote/MacGateway.swift#L257) · [MacGateway.swift L442](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/LLM/Backends/Remote/MacGateway.swift#L442)
+
+[检索该产品的文档](../sources.html#p22) · [按功能对照](../README.md)
 
 ## 底层
 

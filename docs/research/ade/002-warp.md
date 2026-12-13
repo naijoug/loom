@@ -2,11 +2,23 @@
 
 [warpdotdev/warp](https://github.com/warpdotdev/warp) @ [`e667852`](https://github.com/warpdotdev/warp/tree/e66785261e56db054a56bdc265eb51831ff1ef0e)（2026-12-10）· 66.3k ★ · Rust（自研 GPU UI 框架 warpui）· AGPL-3.0（UI 框架 crate 为 MIT）
 
-> 仓库较大，没有完整下载；按固定提交通过 GitHub API 读取文件树和具体文件。
+> **初查记录（2026-12-10）**　仓库较大，没有完整下载；按固定提交通过 GitHub API 读取文件树和具体文件。
 
 ## 定位
 
 「从终端长出来的 ADE」：自带编码 Agent，也可以托管第三方 CLI Agent（Claude Code、Codex、Gemini CLI、OpenCode 等）。客户端开源，仓库本身由 Warp Factories（云端 Agent 流水线）驱动开发，每个需求有 `specs/<ID>/PRODUCT.md` 和 `TECH.md`。
+
+## 重新打开对话后，模型记得多少
+
+在新沙箱继续旧对话时，界面可能已经有完整历史，CLI 还没有上次的上下文。Warp 先把保存的记录写回 CLI 预期的位置，再按初始化返回的能力选择重开方式。
+
+支持 `session/resume` 时优先恢复。只有 `session/load` 时，Agent 会回放历史，界面已经恢复过的部分要丢弃。没有记录、能力不支持或请求被拒时可以开新会话。已有记录下载或写回失败则中止本次运行。源码还注明 Claude ACP 批准计划后的重启可能截断上传。
+
+**Loom 验收建议**　分别模拟“只有历史”“已恢复 Agent”“记录损坏”。第一种要提示模型不会自动记得上文，第二种只出现一份历史，第三种要保留重试入口。
+
+文档与实现　[README.md](https://github.com/warpdotdev/warp/blob/e66785261e56db054a56bdc265eb51831ff1ef0e/README.md) · [resume.rs L9](https://github.com/warpdotdev/warp/blob/e66785261e56db054a56bdc265eb51831ff1ef0e/app/src/ai/agent_sdk/driver/harness/acp/resume.rs#L9) · [sqlite.rs L36](https://github.com/warpdotdev/warp/blob/e66785261e56db054a56bdc265eb51831ff1ef0e/app/src/persistence/sqlite.rs#L36) · [harness_persistence.rs](https://github.com/warpdotdev/warp/blob/e66785261e56db054a56bdc265eb51831ff1ef0e/app/src/ai/agent_sdk/driver/harness/harness_persistence.rs)
+
+[检索该产品的文档](../sources.html#a02) · [官方入口](https://docs.warp.dev) · [官网原始索引](https://docs.warp.dev/llms.txt) · [按功能对照](../README.md)
 
 ## 底层与通信
 
@@ -17,7 +29,7 @@
 | U3 与本机 Agent 的通信 | 自带 Agent；第三方 CLI 在终端里以原生界面运行；云端编排时读取 CLI 的会话记录 |
 | U4 / U5 状态与审批 | 给各 CLI 安装插件，插件经 OSC 777 发出带版本的 JSON 事件 |
 | U6 客户端与后台 | 进程内 |
-| U7 存储 | ？ |
+| U7 存储 | 本机 SQLite，另有沙箱会话记录 |
 
 相关功能：
 

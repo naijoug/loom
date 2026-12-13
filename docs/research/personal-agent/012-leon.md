@@ -2,11 +2,23 @@
 
 [leon-ai/leon](https://github.com/leon-ai/leon) @ [`c866310`](https://github.com/leon-ai/leon/tree/c86631087824368de2c88ce16620630a28bb11be)（2026-12-10）· 17.8k ★ · TypeScript（Node 24）· MIT
 
-> 只读了 README；`core/context/ARCHITECTURE.md` 未读。
+> **初查记录（2026-12-10）**　只读了 README；`core/context/ARCHITECTURE.md` 未读。
 
 ## 定位
 
 2017 年开始、2019 年开源的个人助手，现在为 2.0 重写成 Agent 形态，还没有正式发布（「It is not ready yet」）。作者强调自己写 Agent loop，不套别人的：持续的 Agent 循环、在隔离 worker 中执行工具、渐进式上下文管理、多层记忆。桌面端计划在 2.0 alpha 提供，目前是 Web 预览。[README.md](https://github.com/leon-ai/leon/blob/c86631087824368de2c88ce16620630a28bb11be/README.md)
+
+## 常驻助手如何刷新设备上下文
+
+Leon 的受控模式执行已定义的技能和动作，Agent 模式可以持续选择工具。架构文档把用户工作区的说明和资源引用与会话历史分开，解除工作区归属不代表删除引用源。
+
+上下文文件有各自的有效期，管理器区分开机后台更新、周期更新和读取触发的更新。这样系统信息和长期资料可以采用不同频率。README 提醒旧版官网指南对应上一代，此处取仓库内的 2.0 设计。
+
+**Loom 验收建议**　设备信息已过期且刷新超时时保留最后一次成功时间。切换项目时检查上一项目的资料不会被当成当前上下文。
+
+文档与实现　[ARCHITECTURE.md L5](https://github.com/leon-ai/leon/blob/c86631087824368de2c88ce16620630a28bb11be/core/context/ARCHITECTURE.md#L5) · [context-file.ts L1](https://github.com/leon-ai/leon/blob/c86631087824368de2c88ce16620630a28bb11be/server/src/core/context-manager/context-file.ts#L1) · [context-manager.ts L60](https://github.com/leon-ai/leon/blob/c86631087824368de2c88ce16620630a28bb11be/server/src/core/context-manager/context-manager.ts#L60)
+
+[检索该产品的文档](../sources.html#p12) · [按功能对照](../README.md)
 
 ## 底层
 

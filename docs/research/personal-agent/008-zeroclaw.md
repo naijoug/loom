@@ -2,11 +2,23 @@
 
 [zeroclaw-labs/zeroclaw](https://github.com/zeroclaw-labs/zeroclaw) @ [`669cf07`](https://github.com/zeroclaw-labs/zeroclaw/tree/669cf079548e309a10c652f8ba91b4459e2a5414)（2026-12-10）· 33.7k ★ · Rust · MIT 或 Apache-2.0
 
-> 只读了 README；`docs/book/` 只看了目录。
+> **初查记录（2026-12-10）**　只读了 README；`docs/book/` 只看了目录。
 
 ## 定位
 
 「你拥有 Agent、数据和运行它的机器」。一个单一 Rust 二进制的 Agent runtime：约 20 家模型 provider，30 多个渠道（Discord、Telegram、Matrix、邮件、语音、webhook、CLI），工具、沙箱和硬件外设。官网有与 Hermes Agent、OpenClaw 的对比页。[README.md](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/README.md)
+
+## 无人答复时流程怎样继续
+
+SOP 跑到人工关口后可能长时间无人答复。默认升级策略让它继续等待，刷新等待时间，再按配置向另一条路线提示。也可配置超时取消，代码另有自动批准分支。
+
+升级和取消都要求先把关口事件可靠记录下来。写入失败时跳过本次变更，等待下一次检查。升级通知投递成败与审批是否放行相互独立。
+
+**Loom 验收建议**　让审计存储暂时不可写，再模拟提醒投递失败。界面分别显示仍在等待和提醒失败，不能因为定时器到期就把任务标成已获批准。
+
+文档与实现　[README.md](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/README.md) · [timeout.rs L10](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/sop/approval/timeout.rs#L10) · [broker.rs](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/sop/approval/broker.rs)
+
+[检索该产品的文档](../sources.html#p08) · [官方入口](https://docs.zeroclaw.com/master/en) · [官网原始索引](https://docs.zeroclaw.com/master/en/llms.txt) · [按功能对照](../README.md)
 
 ## 底层
 
