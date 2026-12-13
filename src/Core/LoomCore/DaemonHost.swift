@@ -30,6 +30,9 @@ private final class DaemonHost {
   private let commands = NSLock()
   private var clients = [String: TimeInterval]()
   private var runs = [String: Cancellation]()
+  private var conversationRuns = [String: String]()
+  private var lastEnvironment = [String: LaunchEnvironment]()
+  private var lastInteractive = [String: Bool]()
   private let socketPath: String
   private let onCommit: (RunEvent) -> Void
   private let instanceID = UUID().uuidString
@@ -38,6 +41,7 @@ private final class DaemonHost {
     db = store
     self.onCommit = onCommit
     self.socketPath = socketPath
+    try db.reconcileQueueOnStartup()
   }
   private func notify() {
     changes.lock()
@@ -69,31 +73,34 @@ private final class DaemonHost {
       [method, p["request"], try signature(p), String(decoding: bytes, as: UTF8.self)])
   }
 
-  private func start(_ p: Fields, env: LaunchEnvironment?) throws -> String {
-    if let found = try receipt("run.start", p) as? String { return found }
-    let change = try ChatModelChange.parse(p)
-    let conversation = try p.field("conversation")
-    let question = try p.field("question")
-    let request = try p.field("request")
+  private func launchTurn(
+    conversation: String, question: String, request: String, access: AccessMode,
+    timeout: Int, retryOf: String?, modelChange: ChatModelChange?,
+    interactive: Bool, env: LaunchEnvironment?, queuedID: String?,
+    onAdmitted: ((String) throws -> Void)?
+  ) -> StartReceipt {
     let run = UUID().uuidString
     let cancel = Cancellation()
     let started = StartReceipt()
-    let access = AccessMode(access: p["access"], write: p["write"] == "1")
     let writable = access.writable
     let now = ProcessInfo.processInfo.systemUptime
     clients = clients.filter { $0.value > now }
-    let approvals = writable && (p["interactive"] == "1" || !clients.isEmpty) ? broker : nil
-    guard let timeout = Int(p["timeout"] ?? "300"), (1...1200).contains(timeout) else {
-      throw LoomError("Invalid timeout")
-    }
+    let approvals = writable && (interactive || !clients.isEmpty) ? broker : nil
     runs[run] = cancel
+    conversationRuns[conversation] = run
+    if let env { lastEnvironment[conversation] = env }
+    if interactive { lastInteractive[conversation] = true }
     DispatchQueue.global(qos: .userInitiated).async { [self] in
+      var finishedStatus: String?
       do {
         let result = try db.send(
           conversation, question: question, request: request, access: access,
-          cancellation: cancel, timeout: Double(timeout), approvals: approvals, retryOf: p["retry"],
-          modelChange: change, environmentOverride: env, runID: run,
-          onStarted: { id in try self.remember("run.start", p, id) }
+          cancellation: cancel, timeout: Double(timeout), approvals: approvals, retryOf: retryOf,
+          modelChange: modelChange, environmentOverride: env, runID: run,
+          onStarted: { id in
+            if let onAdmitted { try onAdmitted(id) }
+            if let queuedID { try self.db.completeQueuedTurnAdmission(queuedID) }
+          }
         ) { event in
           self.onCommit(event)
           if event.type == "started" || event.type == "existing" {
@@ -101,14 +108,82 @@ private final class DaemonHost {
           }
           self.notify()
         }
+        finishedStatus = result.status
         started.finish(.success(result.id))
-      } catch { started.finish(.failure(error)) }
-      commands.withLock { _ = runs.removeValue(forKey: run) }
+      } catch {
+        if let queuedID {
+          _ = try? db.pauseClaimedQueuedTurn(queuedID, reason: error.localizedDescription)
+        }
+        started.finish(.failure(error))
+      }
+      commands.withLock {
+        _ = runs.removeValue(forKey: run)
+        if conversationRuns[conversation] == run {
+          conversationRuns.removeValue(forKey: conversation)
+        }
+      }
       // A storage error after admission may leave a running projection. The OS lease
       // has been released, so recovery is safe even if another turn started.
       if let c = try? db.conversation(conversation) { _ = try? db.recoverIfAbandoned(c) }
+      if let status = finishedStatus {
+        if status == "completed" {
+          scheduleNextQueuedTurn(conversation)
+        } else {
+          let reason =
+            status == "cancelled"
+            ? "当前回合已停止，队列已暂停"
+            : "上一回合未完成（\(status)），队列已暂停"
+          _ = try? db.pauseQueue(conversation, reason: reason)
+        }
+      }
       notify()
     }
+    return started
+  }
+
+  private func scheduleNextQueuedTurn(_ conversation: String) {
+    DispatchQueue.global(qos: .userInitiated).async { [self] in
+      var claimedItem: QueuedTurn?
+      commands.withLock {
+        guard conversationRuns[conversation] == nil else { return }
+        let env = lastEnvironment[conversation]
+        let interactive = lastInteractive[conversation] ?? false
+        guard let item = try? db.claimNextQueuedTurn(conversation, environmentOverride: env) else {
+          return
+        }
+        claimedItem = item
+        _ = launchTurn(
+          conversation: item.conversation,
+          question: item.question,
+          request: item.request,
+          access: item.access.persistedForQueue,
+          timeout: 300,
+          retryOf: nil,
+          modelChange: item.modelChange,
+          interactive: interactive,
+          env: env,
+          queuedID: item.id,
+          onAdmitted: nil)
+      }
+      if claimedItem == nil { notify() }
+    }
+  }
+
+  private func start(_ p: Fields, env: LaunchEnvironment?) throws -> String {
+    if let found = try receipt("run.start", p) as? String { return found }
+    let change = try ChatModelChange.parse(p)
+    let conversation = try p.field("conversation")
+    let question = try p.field("question")
+    let request = try p.field("request")
+    let access = AccessMode(access: p["access"], write: p["write"] == "1")
+    guard let timeout = Int(p["timeout"] ?? "300"), (1...1200).contains(timeout) else {
+      throw LoomError("Invalid timeout")
+    }
+    let started = launchTurn(
+      conversation: conversation, question: question, request: request, access: access,
+      timeout: timeout, retryOf: p["retry"], modelChange: change,
+      interactive: p["interactive"] == "1", env: env, queuedID: nil,
+      onAdmitted: { id in try self.remember("run.start", p, id) })
     return try started.wait()
   }
 
@@ -199,6 +274,7 @@ private final class DaemonHost {
       }
       return try wireValue(page)
     case "turn.logs": return try wireValue(db.diagnostics(p.field("id")))
+    case "queue.list": return try wireValue(db.queuedTurns(p.field("conversation")))
     case "research.citations": return try wireValue(db.citations(p.field("id")))
     case "research.source":
       let id = try p.field("id")
@@ -224,7 +300,8 @@ private final class DaemonHost {
       return ["pid": String(getpid()), "profile": db.root.path, "socket": socketPath]
     default: break
     }
-    return try commands.withLock {
+    var dispatchConversation: String?
+    let output: Any = try commands.withLock {
       if method == "run.start" { return try start(p, env: env) }
       return try db.transaction {
         if let result = try receipt(method, p) { return result }
@@ -252,11 +329,86 @@ private final class DaemonHost {
           result = true
         case "run.stop":
           let id = try p.field("id")
-          guard try !db.rows("SELECT 1 FROM turns WHERE id=?", [id]).isEmpty else {
+          guard let row = try db.rows("SELECT conversation FROM turns WHERE id=?", [id]).first,
+            let conversation = row[0]
+          else {
             throw LoomError("Unknown run")
           }
           runs[id]?.cancel()
+          _ = try db.pauseQueue(conversation, reason: "当前回合已停止，队列已暂停")
           result = true
+        case "queue.enqueue":
+          let conversation = try p.field("conversation")
+          let question = try p.field("question")
+          let request = try p.field("request")
+          let access: AccessMode? =
+            p["access"].flatMap(AccessMode.init(rawValue:))
+            ?? p["write"].map { $0 == "1" ? .ask : .read }
+          let change = try ChatModelChange.parse(p)
+          let attachments: [String] = try p["attachments"].map {
+            try JSONDecoder().decode([String].self, from: Data($0.utf8))
+          } ?? []
+          let hasRunningRow =
+            !(try db.rows(
+              "SELECT 1 FROM turns WHERE conversation=? AND status='running' LIMIT 1", [conversation]
+            )).isEmpty
+          let isRunning = conversationRuns[conversation] != nil || hasRunningRow
+          var shouldPause = p["paused"] == "1"
+          var pauseNotice: String? = nil
+          if !isRunning && !shouldPause {
+            if let lastStatus = try db.rows(
+              "SELECT status FROM turns WHERE conversation=? ORDER BY rowid DESC LIMIT 1",
+              [conversation]
+            ).first?[0], lastStatus != "completed" {
+              shouldPause = true
+              pauseNotice = "上一回合未完成，请确认后继续发送"
+            }
+          }
+          let item = try db.enqueueTurn(
+            conversation, question: question, request: request, access: access,
+            modelChange: change, attachments: attachments, paused: shouldPause, notice: pauseNotice)
+          if let env { lastEnvironment[conversation] = env }
+          if p["interactive"] == "1" { lastInteractive[conversation] = true }
+          if !isRunning && item.state == .queued && p["defer"] != "1" {
+            dispatchConversation = conversation
+          }
+          result = try wireValue(item)
+        case "queue.update":
+          let id = try p.field("id")
+          let access = p["access"].flatMap(AccessMode.init(rawValue:))
+          let change: ChatModelChange??
+          if p["clearModel"] == "1" {
+            change = .some(nil)
+          } else if p["expectedModel"] != nil || p["nextModel"] != nil {
+            change = .some(try ChatModelChange.parse(p))
+          } else {
+            change = nil
+          }
+          let attachments: [String]? = try p["attachments"].map {
+            try JSONDecoder().decode([String].self, from: Data($0.utf8))
+          }
+          let resume = p["resume"] == "1"
+          let updated = try db.updateQueuedTurn(
+            id, question: p["question"], access: access, modelChange: change,
+            attachments: attachments, resume: resume)
+          if let env { lastEnvironment[updated.conversation] = env }
+          if p["interactive"] == "1" { lastInteractive[updated.conversation] = true }
+          if resume && conversationRuns[updated.conversation] == nil && p["defer"] != "1" {
+            dispatchConversation = updated.conversation
+          }
+          result = try wireValue(updated)
+        case "queue.cancel":
+          let removed = try db.cancelQueuedTurn(p.field("id"))
+          result = try wireValue(removed)
+        case "queue.resume":
+          let conversation = try p.field("conversation")
+          let items = try db.resumeQueue(conversation)
+          if let env { lastEnvironment[conversation] = env }
+          if p["interactive"] == "1" { lastInteractive[conversation] = true }
+          if conversationRuns[conversation] == nil && p["defer"] != "1" {
+            dispatchConversation = conversation
+          }
+          result = try wireValue(items)
         case "permit.answer":
           let id = try p.field("id")
           let allow = p["allow"] == "1"
@@ -278,6 +430,10 @@ private final class DaemonHost {
         return result
       }
     }
+    if let conversation = dispatchConversation {
+      scheduleNextQueuedTurn(conversation)
+    }
+    return output
   }
   private func nextPage(_ id: String, after seq: Int, details: Bool) throws -> EventPage {
     changes.lock()
@@ -309,7 +465,8 @@ private final class DaemonHost {
           socket.limit = min(offered, wireLimit)
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
-            "capabilities": "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline",
+            "capabilities":
+              "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline,chatQueue",
           ]
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }

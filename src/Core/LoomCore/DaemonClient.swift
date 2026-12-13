@@ -109,6 +109,81 @@ extension DaemonClient {
   public func stop(_ run: String, request: String = UUID().uuidString) throws {
     let _: Bool = try rpc("run.stop", ["id": run, "request": request])
   }
+  public func queuedTurns(_ conversation: String) throws -> [QueuedTurn] {
+    try rpc("queue.list", ["conversation": conversation], requiring: ["chatQueue"])
+  }
+  @discardableResult
+  public func enqueueTurn(
+    _ conversation: String, question: String, request: String = UUID().uuidString,
+    access: AccessMode? = nil, modelChange: ChatModelChange? = nil,
+    attachments: [String] = [], interactive: Bool = false, deferDispatch: Bool = false
+  ) throws -> QueuedTurn {
+    var p: Fields = [
+      "conversation": conversation,
+      "question": question,
+      "request": request,
+      "interactive": interactive ? "1" : "0",
+    ]
+    if let access {
+      p["write"] = access.writable ? "1" : "0"
+      p["access"] = access.rawValue
+    }
+    if deferDispatch { p["defer"] = "1" }
+    if !attachments.isEmpty {
+      p["attachments"] = String(decoding: try JSONEncoder().encode(attachments), as: UTF8.self)
+    }
+    var required: Set<String> = ["chatQueue"]
+    if let change = modelChange {
+      guard change.expected != "", change.target != "" else {
+        throw LoomError("模型标识不能为空。")
+      }
+      required.insert("chatModel")
+      p["expectedModel"] = change.expected ?? ""
+      p["nextModel"] = change.target ?? ""
+    }
+    return try rpc("queue.enqueue", p, env: environment, requiring: required)
+  }
+  @discardableResult
+  public func updateQueuedTurn(
+    _ id: String, question: String? = nil, access: AccessMode? = nil,
+    modelChange: ChatModelChange?? = nil, attachments: [String]? = nil,
+    resume: Bool = false, interactive: Bool = false, request: String = UUID().uuidString
+  ) throws -> QueuedTurn {
+    var p: Fields = ["id": id, "request": request]
+    if let question { p["question"] = question }
+    if let access { p["access"] = access.rawValue }
+    if let attachments {
+      p["attachments"] = String(decoding: try JSONEncoder().encode(attachments), as: UTF8.self)
+    }
+    if resume { p["resume"] = "1" }
+    if interactive { p["interactive"] = "1" }
+    var required: Set<String> = ["chatQueue"]
+    if let modelChange {
+      if let change = modelChange {
+        guard change.expected != "", change.target != "" else {
+          throw LoomError("模型标识不能为空。")
+        }
+        required.insert("chatModel")
+        p["expectedModel"] = change.expected ?? ""
+        p["nextModel"] = change.target ?? ""
+      } else {
+        p["clearModel"] = "1"
+      }
+    }
+    return try rpc("queue.update", p, env: environment, requiring: required)
+  }
+  @discardableResult
+  public func cancelQueuedTurn(_ id: String, request: String = UUID().uuidString) throws -> QueuedTurn {
+    try rpc("queue.cancel", ["id": id, "request": request], requiring: ["chatQueue"])
+  }
+  @discardableResult
+  public func resumeQueue(
+    _ conversation: String, interactive: Bool = false, request: String = UUID().uuidString
+  ) throws -> [QueuedTurn] {
+    var p: Fields = ["conversation": conversation, "request": request]
+    if interactive { p["interactive"] = "1" }
+    return try rpc("queue.resume", p, env: environment, requiring: ["chatQueue"])
+  }
   public func start(
     _ conversation: String, question: String, request: String = UUID().uuidString,
     allowWrite: Bool = false, access: AccessMode? = nil, interactive: Bool = false,

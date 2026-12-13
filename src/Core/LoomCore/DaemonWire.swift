@@ -204,6 +204,7 @@ public final class DaemonClient: @unchecked Sendable {
       else if ["conversation.status", "conversation.read"].contains(method) {
         requirements.insert("attention")
       }
+      else if method.hasPrefix("queue.") { requirements.insert("chatQueue") }
       if let required = requirements.subtracting(capabilities).first {
         throw LoomError("当前 loomd 不支持 \(required)。请先结束活动任务，再重启后台服务。")
       }

@@ -180,6 +180,7 @@ public final class Store {
     try migrateResearchRequests()
     try migrateReads()
     try migrateTurnMetrics()
+    try migrateTurnQueue()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
