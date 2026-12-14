@@ -6,7 +6,7 @@
 | [plans/](plans/README.md) | 实施计划与验收记录，按日期 `plans/<YYYY-MM-DD>/<HH:MM>-<主题>.md` 存放，索引在 `plans/README.md` |
 | [research/](research/) | 同类产品与源码调研 |
 
-使用说明、构建与验收命令见仓库根目录的 [README](../README.md)。截图和设计草稿放在被忽略的 `.designs/`，不进入本目录。根目录的 `openwiki/` 是 OpenWiki 工作流生成的证据索引，不手工编辑。
+使用说明、构建与验收命令见仓库根目录的 [README](../README.md)。截图和设计草稿放在被忽略的 `.designs/`，不进入本目录。
 
 ## 写文档的约定
 

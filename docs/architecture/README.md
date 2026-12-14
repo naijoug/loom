@@ -73,8 +73,7 @@ loom/
 │       ├── Fixtures/      假 Agent 可执行文件（codex、claude、opencode、acp-peer、terminal-agent）
 │       └── RuntimeHost/   依赖 LoomCore 的故障注入宿主，供 p1/p2 验收脚本使用
 ├── scripts/               debug.sh 与 smoke / P0–P4 验收脚本
-├── docs/                  架构、计划、调研
-└── openwiki/              OpenWiki 自动生成的证据索引（工作流维护，勿手改）
+└── docs/                  架构、计划、调研
 ```
 
 `Package.swift` 留在仓库根目录，`swift build`、`swift test` 与 CI 命令不需要额外参数。Xcode 工程通过本地包引用 `../..` 使用同一份 `LoomCore`。
