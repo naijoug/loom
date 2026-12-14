@@ -51,7 +51,7 @@
 
 ## 5. 偏差
 
-- `openwiki/` 仍在根目录。它由 `.github/workflows/openwiki-update.yml` 每日按 `openwiki/` 路径生成并提 PR，移动需要同时改 OpenWiki 配置，本轮未改。现有页面描述的是 Tauri 版本，内容已过时，待工作流下次运行时重新生成。
+- `openwiki/` 仍在根目录。它由 `.github/workflows/openwiki-update.yml` 每日按 `openwiki/` 路径生成并提 PR，移动需要同时改 OpenWiki 配置，本轮未改。现有页面描述的是 Tauri 版本，内容已过时，待工作流下次运行时重新生成。（2026-12-14 补注：OpenWiki 已卸载，`openwiki/` 与该工作流已删除。）
 
 ## 6. 验证
 
