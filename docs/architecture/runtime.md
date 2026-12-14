@@ -2,11 +2,11 @@
 
 ## 本机协议
 
-- **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/DaemonHost.swift)（服务端）。
+- **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
 - **握手**：每个连接先发 `hello {major:"1", frameLimit}`；服务端返回主版本、资料目录、协商后的帧上限和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`）。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
-- **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
+- **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
 - **环境**：请求可附带客户端的 `LaunchEnvironment` 快照（登录 shell 环境）。服务端只用于本次调用，不落盘。
 
 ### 方法一览
@@ -45,37 +45,37 @@ sequenceDiagram
   S->>S: 写终态（done / failed / cancelled / timeout / interrupted）
 ```
 
-- [Service.swift](../../src/Core/LoomCore/Service.swift) 的 `Store.send` 校验输入、获取回合租约、组装 `AgentCall`，并在结束时写终态。`loomd` 异常退出后，下次读取会把遗留的运行中回合标为 interrupted（`recoverIfAbandoned`）。
+- [Service.swift](../../src/Core/LoomCore/Runtime/Service.swift) 的 `Store.send` 校验输入、获取回合租约、组装 `AgentCall`，并在结束时写终态。`loomd` 异常退出后，下次读取会把遗留的运行中回合标为 interrupted（`recoverIfAbandoned`）。
 - 超时由 `run.start` 的 `timeout` 指定，范围 1–1200 秒，默认 300。`run.stop` 触发 `Cancellation`，进程树由 `loom_supervise` 回收。
-- [Transport.swift](../../src/Core/LoomCore/Transport.swift) 的工作线程独占子进程管道，用 `poll` 保证静默时也能响应取消；[PipeInbox.swift](../../src/Core/LoomCore/PipeInbox.swift) 并发排空 stdout / stderr，只对 stdout 施加背压。stderr 只记录分类，不保存原文（可能含凭据或提示词）。
+- [Transport.swift](../../src/Core/LoomCore/Agents/Process/Transport.swift) 的工作线程独占子进程管道，用 `poll` 保证静默时也能响应取消；[PipeInbox.swift](../../src/Core/LoomCore/Agents/Process/PipeInbox.swift) 并发排空 stdout / stderr，只对 stdout 施加背压。stderr 只记录分类，不保存原文（可能含凭据或提示词）。
 
 ### 用量与错误类别
 
-- 适配器用 `Update.usage(TurnUsage)` 上报本回合的累计用量，Service 写入 `turn_metrics`（字段只覆盖本次带来的值）。回合开始和结束时间与 `turns` 的插入、终态写在同一事务里。类型与迁移在 [Metrics.swift](../../src/Core/LoomCore/Metrics.swift)。
+- 适配器用 `Update.usage(TurnUsage)` 上报本回合的累计用量，Service 写入 `turn_metrics`（字段只覆盖本次带来的值）。回合开始和结束时间与 `turns` 的插入、终态写在同一事务里。类型与迁移在 [Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)。
 - **Codex**：`thread/tokenUsage/updated` 的 `total` 是整个线程的累计，`last` 是最近一次模型请求。`thread/start` 之后基线为 0，本回合用量 = `total` − 基线；`thread/resume` 之后基线未知，改为累加本回合的 `last`。`inputTokens` 已包含缓存部分。上下文取 `last.inputTokens` 与 `modelContextWindow`。基线存在 `RuntimeSession.codexTotal`，进程关闭时清空。
 - **Claude**：`result.usage` 是单回合的；`total_cost_usd` 和 `modelUsage` 是进程内累计（`--resume` 时包含恢复会话的历史花费）。输入 = `input_tokens` + 缓存读 + 缓存写。费用 = 本次 `total_cost_usd` − 同一进程上一回合的值；新进程的新对话基线为 0，新进程 `--resume` 时不显示费用。上下文取最后一个 `message_start` 的输入，窗口取 `modelUsage[*].contextWindow` 的最大值。
 - 错误类别：`safeDiagnostic` 把原文映射为 `Diagnostic` 中的固定英文说明（未登录、找不到 CLI、CLI 版本过旧、鉴权、额度、模型、网络、其他）。`PipeInbox` 只升级不降级：已有具体类别时，泛化的「Agent reported an error」不覆盖它。失败回合由 `ErrorKind.of(detail)` 归类后写入 `turn_metrics.errorKind`；取消、超时、中断不写。
 
 ## Agent 适配器
 
-[Adapters.swift](../../src/Core/LoomCore/Adapters.swift) 按 `Agent` 分派：
+[Adapters.swift](../../src/Core/LoomCore/Agents/AgentCall.swift) 按 `Agent` 分派：
 
 | Agent | 调用方式 | 进程复用 |
 | --- | --- | --- |
 | Codex | `codex app-server --listen stdio://`，关闭 hooks、plugins 等；JSON-RPC `thread/start`、`thread/resume` | 是 |
 | Claude Code | `claude -p --input-format stream-json --output-format stream-json`，审批走 `--permission-prompt-tool stdio` | 是 |
-| OpenCode | 默认 ACP v1（[OpenCode.swift](../../src/Core/LoomCore/OpenCode.swift) 生成私有配置），可切回 `opencode run --format json` | 每回合独立进程 |
-| 通用 ACP | [ACP.swift](../../src/Core/LoomCore/ACP.swift) 的 `ACPPeer`；启动器由 [ACPRegistry.swift](../../src/Core/LoomCore/ACPRegistry.swift) 发现并登记 | 兼容回合间复用 |
+| OpenCode | 默认 ACP v1（[OpenCode.swift](../../src/Core/LoomCore/Agents/OpenCode.swift) 生成私有配置），可切回 `opencode run --format json` | 每回合独立进程 |
+| 通用 ACP | [ACP.swift](../../src/Core/LoomCore/Agents/ACP.swift) 的 `ACPPeer`；启动器由 [ACPRegistry.swift](../../src/Core/LoomCore/Agents/ACPRegistry.swift) 发现并登记 | 兼容回合间复用 |
 
-[Runtime.swift](../../src/Core/LoomCore/Runtime.swift) 的 `AgentRuntime` 按配置（程序、工作目录、权限、模型来源）缓存空闲会话，空闲 300 秒或超过 12 个时回收；配置变化则重新建进程。
+[Runtime.swift](../../src/Core/LoomCore/Runtime/Runtime.swift) 的 `AgentRuntime` 按配置（程序、工作目录、权限、模型来源）缓存空闲会话，空闲 300 秒或超过 12 个时回收；配置变化则重新建进程。
 
-可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/ShellEnvironment.swift)。
+可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/Agents/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/Agents/ShellEnvironment.swift)。
 
 ## 工具活动与增量订阅
 
-- [ToolEvent.swift](../../src/Core/LoomCore/ToolEvent.swift) 统一处理 Codex、Claude、ACP 和 OpenCode run。每轮以未截断的调用 ID 摘要分配本地序号，回放重试时清除映射。没有 ID 的活动分开记录。只允许展示受限命令、相对路径、部分构建与测试结果及补丁行数，不存储工具协议包、混合错误流或补丁原文。目标与输出合计每次调用最多 4 KiB、每轮最多 256 KiB。
-- [TurnSnapshot.swift](../../src/Core/LoomCore/TurnSnapshot.swift) 在同一读事务获取单轮正文、用量、元数据和日志最高序号。以正文 UTF-8 偏移锚定工具、审批、公开计划及重建提示。更新同一调用时保留首次位置，回合结束时仍未完成的调用标记为未返回结果。
-- `chatTimeline` 增加 `turn.recent(id,before?,limit?)` 和 `turn.snapshot(id,offset?)`。前者按同会话回合 ID 向前取页，默认 8 轮，最多 32 轮，携带更早部分的用量和最近上下文。按编码大小缩短页长，超大单轮由 [TimelineClient.swift](../../src/Core/LoomCore/TimelineClient.swift) 分段读回并校验摘要，内容变化时重新获取。
+- [ToolEvent.swift](../../src/Core/LoomCore/Timeline/ToolEvent.swift) 统一处理 Codex、Claude、ACP 和 OpenCode run。每轮以未截断的调用 ID 摘要分配本地序号，回放重试时清除映射。没有 ID 的活动分开记录。只允许展示受限命令、相对路径、部分构建与测试结果及补丁行数，不存储工具协议包、混合错误流或补丁原文。目标与输出合计每次调用最多 4 KiB、每轮最多 256 KiB。
+- [TurnSnapshot.swift](../../src/Core/LoomCore/Timeline/TurnSnapshot.swift) 在同一读事务获取单轮正文、用量、元数据和日志最高序号。以正文 UTF-8 偏移锚定工具、审批、公开计划及重建提示。更新同一调用时保留首次位置，回合结束时仍未完成的调用标记为未返回结果。
+- `chatTimeline` 增加 `turn.recent(id,before?,limit?)` 和 `turn.snapshot(id,offset?)`。前者按同会话回合 ID 向前取页，默认 8 轮，最多 32 轮，携带更早部分的用量和最近上下文。按编码大小缩短页长，超大单轮由 [TimelineClient.swift](../../src/Core/LoomCore/Timeline/TimelineClient.swift) 分段读回并校验摘要，内容变化时重新获取。
 - `run.subscribe` 指定 `details=1` 时，每页至多 64 条，附工具详情与累计用量，省略时保留原响应。跳过重复序号，缺口重试两次后读快照。结束后只校正最后一轮。完整导出仍使用 `turn.list`。
 
 ## Chat 换模型
@@ -92,17 +92,17 @@ sequenceDiagram
 
 ## 下一轮排队
 
-- `chatQueue` 由 `loomd` 按会话维护持久化待发队列（`queued_turns` 表，见 [TurnQueue.swift](../../src/Core/LoomCore/TurnQueue.swift)），提供 `queue.list`、`queue.enqueue`、`queue.update`、`queue.cancel`、`queue.resume`。写操作均带 `request` 幂等回执。
+- `chatQueue` 由 `loomd` 按会话维护持久化待发队列（`queued_turns` 表，见 [TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)），提供 `queue.list`、`queue.enqueue`、`queue.update`、`queue.cancel`、`queue.resume`。写操作均带 `request` 幂等回执。
 - 队列条目保存唯一 ID、顺序、草稿、附件路径、模型变更和权限意图，但**严格不持久化 `full` 权限**（数据库约束限定 `read`/`ask`/`auto`，入队或编辑传入 `full` 时自动降级为 `ask` 并附带提示）。
 - 仅在当前回合以 `completed` 正常结束且会话配置（项目目录、Agent 可用性、预期模型、权限）仍有效时按 FIFO 顺序原子认领并启动下一条；条目在与 `turns` 写入同一受理事务中移出队列，避免丢失或重复消费。
 - 停止、失败、超时、中断、配置失效或 `loomd` 重启时暂停队列并保留待确认草稿；重启对账先清理已在 `turns` 受理的请求再暂停剩余条目，防止重复执行。
 
 ## 权限与审批
 
-- [AccessMode.swift](../../src/Core/LoomCore/AccessMode.swift)：`read`（Research、诊断，内部使用）、`ask`、`auto`、`full`。各 Agent 的参数映射见 [2026-12-10 三档权限计划](../plans/2026-12-10/06:56-permission-modes-terminal-polish.md)。
-- [Permissions.swift](../../src/Core/LoomCore/Permissions.swift)：`PermissionBroker` 只存在于持有回合的 `loomd`。Agent 发来的审批请求成为不可变的 `PermissionRequest`，客户端用 `permit.list` 读取、`permit.answer` 作答，首个有效答复生效。没有审批客户端在线且未要求等待时直接拒绝。
-- Research 一律只读；引用由 [Research.swift](../../src/Core/LoomCore/Research.swift) 在打开时按目录句柄逐级解析，并校验行范围与内容指纹，防止符号链接逃逸出项目。
+- [AccessMode.swift](../../src/Core/LoomCore/Models/AccessMode.swift)：`read`（Research、诊断，内部使用）、`ask`、`auto`、`full`。各 Agent 的参数映射见 [2026-12-10 三档权限计划](../plans/2026-12-10/06:56-permission-modes-terminal-polish.md)。
+- [Permissions.swift](../../src/Core/LoomCore/Runtime/Permissions.swift)：`PermissionBroker` 只存在于持有回合的 `loomd`。Agent 发来的审批请求成为不可变的 `PermissionRequest`，客户端用 `permit.list` 读取、`permit.answer` 作答，首个有效答复生效。没有审批客户端在线且未要求等待时直接拒绝。
+- Research 一律只读；引用由 [Research.swift](../../src/Core/LoomCore/Research/Research.swift) 在打开时按目录句柄逐级解析，并校验行范围与内容指纹，防止符号链接逃逸出项目。
 
 ## 原生终端
 
-[NativeTerminals.swift](../../src/Core/LoomCore/NativeTerminals.swift) 与 [TerminalSession.swift](../../src/Core/LoomCore/TerminalSession.swift)：`loomd` 持有 PTY 并在服务端运行 SwiftTerm，保证窗口断开时 TUI 仍能收到终端设备应答。同一时刻只有一个窗口持有输入。输入与滚屏只存在于内存；受理回执写入数据库，避免重连时启动第二个 TUI。支持 OSC 7501 的程序可报告工作、空闲或等待状态；Claude Code 的状态钩子通过启动参数注入，不修改用户设置文件。
+[NativeTerminals.swift](../../src/Core/LoomCore/Terminals/NativeTerminals.swift) 与 [TerminalSession.swift](../../src/Core/LoomCore/Terminals/TerminalSession.swift)：`loomd` 持有 PTY 并在服务端运行 SwiftTerm，保证窗口断开时 TUI 仍能收到终端设备应答。同一时刻只有一个窗口持有输入。输入与滚屏只存在于内存；受理回执写入数据库，避免重连时启动第二个 TUI。支持 OSC 7501 的程序可报告工作、空闲或等待状态；Claude Code 的状态钩子通过启动参数注入，不修改用户设置文件。

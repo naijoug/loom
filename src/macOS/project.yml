@@ -72,7 +72,7 @@ targets:
     platform: macOS
     sources:
       - UITests
-      - App/NativeTerminalView.swift
+      - App/Features/Terminals/Components/NativeTerminalView.swift
       - path: ../TestSupport/Fixtures/acp-peer
         buildPhase: resources
       - path: ../TestSupport/Fixtures/terminal-agent
