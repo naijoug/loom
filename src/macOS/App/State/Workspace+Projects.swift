@@ -1,0 +1,64 @@
+import AppKit
+import LoomCore
+import SwiftUI
+
+/// Projects: the selected project's name and path, adding a folder, opening research
+/// citation sources, and the @-reference file index.
+
+extension Workspace {
+  var projectName: String? {
+    let id = item.map(\.project) ?? project
+    return projects.first { $0.id == id }?.name
+  }
+
+  func openSource(_ turn: Turn, _ ref: Citation) {
+    do {
+      guard let db else { throw LoomError("资料库不可用。") }
+      let result = try db.source(turn.id, citation: ref)
+      source = SourcePreview(
+        turn: turn.id, citation: ref, title: ref.id, text: result.text, changed: result.changed)
+    } catch {
+      source = SourcePreview(
+        turn: turn.id, citation: ref, title: ref.id, text: error.localizedDescription, failed: true)
+    }
+  }
+
+  var projectPath: String? {
+    let id = item.map(\.project) ?? project
+    return projects.first { $0.id == id }?.path
+  }
+
+  func addProject() {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.prompt = "Open Project"
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    do {
+      project = try db?.register(url.path).id
+      reload()
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func refreshProjectFiles(force: Bool = false) {
+    guard let path = projectPath else {
+      fileIndexTask?.cancel()
+      projectFiles = nil
+      return
+    }
+    let canonical = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+    if !force, projectFiles?.rootPath == canonical { return }
+    fileIndexTask?.cancel()
+    fileIndexTask = Task {
+      let scanned = await Task.detached(priority: .utility) {
+        ProjectFileIndex.scan(root: URL(fileURLWithPath: path))
+      }.value
+      guard !Task.isCancelled, self.projectPath == path else { return }
+      self.projectFiles = scanned
+    }
+  }
+
+  func fileCandidates(for query: String, limit: Int = 8) -> [ProjectFileCandidate] {
+    projectFiles?.filter(query: query, limit: limit) ?? []
+  }
+}

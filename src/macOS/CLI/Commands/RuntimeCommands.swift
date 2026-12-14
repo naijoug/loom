@@ -1,0 +1,58 @@
+import Darwin
+import Foundation
+import LoomCore
+
+// Daemon state: `status`, `runtime info`, `permit list|allow|deny`, `run watch|stop`.
+
+extension CLI {
+  /// What needs attention, loomd info, pending approvals and run control.
+  func runtimeCommand() async throws -> Int32? {
+    if w == ["status"] {
+      let waiting = try db.statuses().filter { $0.attention != .idle }
+      if machine {
+        writeLine(try json(waiting))
+      } else {
+        for s in waiting {
+          let title = s.title.isEmpty ? "(untitled)" : s.title
+          let extra = s.approvals > 1 ? " ×\(s.approvals)" : ""
+          writeLine("\(s.id)  \(s.kind.rawValue)  \(s.attention.rawValue)\(extra)  \(title)")
+        }
+      }
+      return 0
+    }
+    if w == ["runtime", "info"] {
+      writeLine(try json(db.info()))
+      return 0
+    }
+    if w == ["permit", "list"] {
+      for r in try db.pending() {
+        writeLine(
+          machine ? try json(r) : "\(r.id.uuidString)  \(r.agent.name) · \(r.tool)\n\(r.detail)")
+      }
+      return 0
+    }
+    if w.count == 3, w[0] == "permit", ["allow", "deny"].contains(w[1]) {
+      let answer = try db.answer(w[2], allow: w[1] == "allow", request: mutationID)
+      writeLine(machine ? try json(answer) : answer.rawValue)
+      return [.accepted, .alreadyAnswered].contains(answer) ? 0 : 1
+    }
+    if w.count == 3, w[0] == "run" {
+      if w[1] == "stop" {
+        try db.stop(w[2], request: mutationID)
+        return 0
+      }
+      guard w[1] == "watch", let seq = Int(a.options["--after-seq"] ?? "0"), seq >= 0 else {
+        throw Usage(help)
+      }
+      try db.follow(w[2], afterSeq: seq) { entry in
+        if machine {
+          if let line = try? json(entry) { writeLine(line) }
+        } else {
+          writeLine("\(entry.seq)  \(entry.event.type)  \(entry.event.value)")
+        }
+      }
+      return 0
+    }
+    return nil
+  }
+}

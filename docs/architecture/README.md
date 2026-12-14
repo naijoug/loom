@@ -1,6 +1,6 @@
 # Loom 技术架构
 
-本目录描述 2026-12-10 时的代码结构与运行方式，以源码为准；发现文档与代码不一致时，先改代码或文档中错误的一方，再更新这里。
+本目录描述 2026-12-14 时的代码结构与运行方式，以源码为准；发现文档与代码不一致时，先改代码或文档中错误的一方，再更新这里。
 
 | 文档 | 内容 |
 | --- | --- |
@@ -39,7 +39,7 @@ flowchart LR
 - **LoomSystem**：C 写的系统调用封装（[LoomSystem.h](../../src/Core/LoomSystem/include/LoomSystem.h)）。`loom_supervise` 让子进程随宿主退出而回收，`loom_terminal_*` 创建和调整 PTY，`loom_socket_*` 处理私有 Unix socket，`loom_capture_shell` 有时限地读取登录 shell 环境。链接系统 `sqlite3`。
 - **LoomCore**：全部业务逻辑。客户端（App、CLI）只用其中的 `DaemonClient` 和公开数据类型；`loomd` 用 `runDaemon` 承载 `Store`、`AgentRuntime`、`PermissionBroker` 和 `NativeTerminals`。
 - **loomd**（[src/macOS/Daemon/main.swift](../../src/macOS/Daemon/main.swift)）：每个资料目录一个实例，独占 SQLite 写入并运行 Agent。窗口或 CLI 退出后回合继续。
-- **loom**（[src/macOS/CLI/main.swift](../../src/macOS/CLI/main.swift)）：与桌面对等的命令行客户端，也是验收脚本的驱动入口。
+- **loom**（[src/macOS/CLI/](../../src/macOS/CLI/)，入口 [main.swift](../../src/macOS/CLI/main.swift)）：与桌面对等的命令行客户端，也是验收脚本的驱动入口。
 - **Loom.app**（[src/macOS/App/](../../src/macOS/App/)）：单窗口 SwiftUI 客户端，把 `loomd` 与 LaunchAgent plist 打包进 App。
 
 App 和 CLI 不直接读写数据库，所有状态都经 `loomd` 读取；这让桌面与终端可以交替操作同一会话，也是将来 iOS 端接入的基础（见 [ios.md](ios.md)）。
@@ -47,7 +47,7 @@ App 和 CLI 不直接读写数据库，所有状态都经 `loomd` 读取；这�
 ## 进程模型
 
 1. 客户端创建 `DaemonClient`，按资料目录算出 socket 路径并连接。连不上时，安装版先通过 `SMAppService` 注册随包的 LaunchAgent；临时签名构建、开发构建和独立 CLI 直接启动同目录或包内的 `loomd`。
-2. 每个连接先 `hello` 握手（主版本 `1`、帧上限、资料目录一致性、能力列表 `subscribe,approve,stop,terminal,acp`），然后只发一个请求。
+2. 每个连接先 `hello` 握手（主版本 `1`、帧上限、资料目录一致性、能力列表，见 [runtime.md](runtime.md#本机协议)），然后只发一个请求。
 3. `loomd` 为每个运行中的回合启动 Agent 子进程，事件提交到 SQLite 后才对订阅者可见。客户端用 `run.subscribe` 加游标长轮询拉取事件。
 4. 交互终端是 `loomd` 持有的 PTY；窗口断开后进程继续运行，再次 attach 时恢复屏幕快照。
 
@@ -59,12 +59,22 @@ loom/
 ├── src/
 │   ├── Core/
 │   │   ├── LoomSystem/    C 系统封装
-│   │   ├── LoomCore/      共享引擎
+│   │   ├── LoomCore/      共享引擎，按领域分目录：
+│   │   │   ├── Models/        跨层数据类型：Agent、Conversation/Turn、AccessMode、QueuedTurn
+│   │   │   ├── Storage/       SQLite Store、运行日志 RunJournal
+│   │   │   ├── Agents/        AgentCall 与各适配器（Codex、Claude、OpenCode、ACP）、Agent 设置、登录 shell 环境；Process/ 为子进程管道
+│   │   │   ├── Runtime/       回合执行：Service、AgentRuntime、审批、重试记录、下一轮队列、用量
+│   │   │   ├── Timeline/      工具事件、单轮快照、分页读取
+│   │   │   ├── Conversations/ 关注状态、阅读锚点、项目文件索引
+│   │   │   ├── Research/      Research 提示词与引用校验
+│   │   │   ├── Markdown/      Markdown 解析与解析缓存
+│   │   │   ├── Terminals/     loomd 持有的原生终端
+│   │   │   └── Daemon/        本机协议：DaemonWire、DaemonClient、DaemonHost（+Dispatch）、DaemonServer、DaemonProfile
 │   │   └── Tests/         LoomCoreTests（swift test）
 │   ├── macOS/
-│   │   ├── App/           SwiftUI 客户端
+│   │   ├── App/           SwiftUI 客户端：State/、Window/、Features/、Components/（见 macos-app.md）
 │   │   ├── Daemon/        loomd 入口
-│   │   ├── CLI/           loom 入口
+│   │   ├── CLI/           loom：main.swift 路由，Commands/ 每组命令一个文件，Support/ 参数解析
 │   │   ├── UITests/       XCUITest（LoomUITests）
 │   │   ├── Packaging/     loomd 的 LaunchAgent plist
 │   │   ├── project.yml    XcodeGen 规格

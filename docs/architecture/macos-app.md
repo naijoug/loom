@@ -4,10 +4,10 @@
 
 ## 状态与数据流
 
-- [Workspace.swift](../../src/macOS/App/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、终端、设置）、所选项目、Agent、模型与权限档位。
+- [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、终端、设置）、所选项目、Agent、模型与权限档位。
 - 每 0.5 秒查询 `revision` 和 `permit.list`，后者同时登记交互客户端。普通流式更新只检查状态和审批变化。支持 `chatTimeline` 的后台通过 `turn.recent` 异步加载最近一页 Chat 和未加载部分的用量。Research 为保留引用编号继续读完所有报告页。
-- [Workspace.swift](../../src/macOS/App/Workspace.swift) 以选择代次和运行 ID 隔离异步结果。后台按 `highSeq` 串行合并事件，每批只替换当前尾轮，结束时取一次单轮快照。切换时取消跟随，断线后延迟重取。旧后台仍通过 `turn.list` 重读历史。
-- [TranscriptScroll.swift](../../src/macOS/App/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。尚未记录跨会话滚动偏移。
+- [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 以选择代次和运行 ID 隔离异步结果。后台按 `highSeq` 串行合并事件，每批只替换当前尾轮，结束时取一次单轮快照。切换时取消跟随，断线后延迟重取。旧后台仍通过 `turn.list` 重读历史。
+- [TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。尚未记录跨会话滚动偏移。
 - 从 `revision` 同一次握手读取 `chatRetry`、`chatModel`、`chatTimeline` 和 `attention`。临时状态读取失败保留旧状态并重试。旧后台缺少 `chatRetry` 时可取回原文编辑，隐藏 Chat 重试按钮。
 - 现有 Chat 的待选模型按会话 ID 暂存，可撤销。受理成功后只清除原会话的选择。输入框和模型错误卡片共用模型面板，运行中禁用。旧后台不显示入口，自定义 ACP 暂不提供会话换模。历史回合读取各自的 `TurnAttempt`，展示请求模型、不同的上报模型和换模后的上下文重建提示。
 - 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。
@@ -17,23 +17,51 @@
 - 启动后后台读取登录 shell 环境（`hydrateEnvironment`），完成前先显示已找到的 Agent。
 - 所有写操作都走 `DaemonClient`，App 本身不打开数据库。
 
-## 页面与文件
+## 目录与文件
 
-| 文件 | 内容 |
+App 按「入口 → 状态 → 窗口外壳 → 功能页 → 公共组件」组织。每个文件开头有一段说明它负责什么；单个文件不超过约 470 行。
+
+```
+src/macOS/App/
+├── main.swift               入口：LoomApp、单窗口、菜单命令、菜单栏
+├── AppDelegate.swift        通知代理与启动配置
+├── State/                   窗口唯一的模型 Workspace，按职责拆成扩展
+├── Window/                  窗口外壳：WorkspaceView、侧栏、通用页头
+├── Features/                功能页，每个功能一个目录，私有组件放其 Components/
+│   ├── Conversations/       会话（Chat 与 Research 两个 tab）
+│   │   ├── Chat/            Chat 页与单轮 ChatTurn
+│   │   ├── Research/        Research 页；Components/ 为报告、引用、源码面板
+│   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限
+│   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具卡、回合页脚、审批卡、滚动跟随、用量
+│   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
+│   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、通知分区
+│   └── Attention/           通知中心、Dock 角标、菜单栏面板、状态点
+└── Components/              多个功能共用的视图
+    ├── Theme/               Palette/Typo、按钮样式、通用控件（芯片、横幅、搜索框、卡片、状态胶囊）、FlowLayout
+    ├── Markdown/            回答排版：分块、代码块、语法高亮
+    ├── AgentSkin/           各 Agent 的图标、头像、配色
+    ├── Motion.swift         运行动画
+    ├── ApprovalLink.swift   跳到待审批项（Chat 与终端页共用）
+    └── Utilities.swift      小工具函数
+```
+
+| 位置 | 内容 |
 | --- | --- |
 | [main.swift](../../src/macOS/App/main.swift) | `LoomApp` 入口、单窗口与菜单命令 |
-| [WorkspaceView.swift](../../src/macOS/App/WorkspaceView.swift) | 侧栏 `SidebarView`、页面切换、通用页头 |
-| [ConversationView.swift](../../src/macOS/App/ConversationView.swift) | Chat 页：会话头、消息流、输入框停靠区、空白页 |
-| [TranscriptScroll.swift](../../src/macOS/App/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
-| [ToolActivitySummary.swift](../../src/Core/LoomCore/ToolActivitySummary.swift) | 新回合按结构化调用计数，旧回合按可辨认的短标签合并。缺少可靠 ID 时隐藏计数。Chat 在正文之间展示工具卡片，Research 在活动区集中展示 |
-| [ResearchView.swift](../../src/macOS/App/ResearchView.swift) | Research 页：左侧报告，右侧校验后的源码面板 |
-| [Composer.swift](../../src/macOS/App/Composer.swift)、[ComposerPickers.swift](../../src/macOS/App/ComposerPickers.swift) | 输入框与项目、Agent、模型、权限弹出面板 |
-| [AnswerText.swift](../../src/macOS/App/AnswerText.swift) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |
-| [TerminalPage.swift](../../src/macOS/App/TerminalPage.swift)、[NativeTerminalView.swift](../../src/macOS/App/NativeTerminalView.swift) | 终端启动页、会话标签、SwiftTerm 视图 |
-| [SettingsPage.swift](../../src/macOS/App/SettingsPage.swift) | Agent 设置、测试连接、添加 ACP Agent |
-| [Attention.swift](../../src/macOS/App/Attention.swift) | `AttentionCenter`：比较两次状态，发系统通知（审批带允许和拒绝按钮）、更新 Dock 角标、处理通知点击；`AppDelegate` |
-| [MenuBar.swift](../../src/macOS/App/MenuBar.swift) | 状态点 `AttentionIndicator`、菜单栏面板、设置页的通知分区 |
-| [Theme.swift](../../src/macOS/App/Theme.swift)、[AgentSkin.swift](../../src/macOS/App/AgentSkin.swift)、[Motion.swift](../../src/macOS/App/Motion.swift) | 设计系统、各 Agent 的图标与配色、运行动画 |
+| [State/Workspace.swift](../../src/macOS/App/State/Workspace.swift) | 存储状态、轮询 `loomd`、页面与会话选择；行为分在 `Workspace+Timeline`（消息流加载与跟随）、`+Sending`（发送、重试、停止、下一轮队列）、`+Attention`（审批与关注状态）、`+Agents`（Agent、环境、模型）、`+Projects`（项目、引用源码、文件索引） |
+| [Window/](../../src/macOS/App/Window/) | `WorkspaceView` 页面切换与错误提示、`SidebarView`、`PageHeader` |
+| [Features/Conversations/Chat/](../../src/macOS/App/Features/Conversations/Chat/) | Chat 页：消息流、输入框停靠区、空白页 |
+| [Features/Conversations/Shared/TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
+| [ToolActivitySummary.swift](../../src/Core/LoomCore/Timeline/ToolActivitySummary.swift) | 新回合按结构化调用计数，旧回合按可辨认的短标签合并。缺少可靠 ID 时隐藏计数。Chat 在正文之间展示工具卡片，Research 在活动区集中展示 |
+| [Features/Conversations/Research/](../../src/macOS/App/Features/Conversations/Research/) | Research 页：左侧报告，右侧校验后的源码面板 |
+| [Features/Conversations/Composer/](../../src/macOS/App/Features/Conversations/Composer/) | 输入框、排队条、@ 文件弹窗，`Pickers/` 为项目、Agent、模型、权限弹出面板 |
+| [Components/Markdown/](../../src/macOS/App/Components/Markdown/) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |
+| [Features/Terminals/](../../src/macOS/App/Features/Terminals/) | 终端启动页、会话标签、SwiftTerm 视图（`NativeTerminalView` 同时编入 UITests） |
+| [Features/Settings/](../../src/macOS/App/Features/Settings/) | Agent 设置、测试连接、添加 ACP Agent、通知分区 |
+| [Features/Attention/](../../src/macOS/App/Features/Attention/) | `AttentionCenter`：比较两次状态，发系统通知（审批带允许和拒绝按钮）、更新 Dock 角标、处理通知点击；状态点 `AttentionIndicator`；菜单栏面板 |
+| [Components/](../../src/macOS/App/Components/) | 设计系统、各 Agent 的图标与配色、运行动画、共用小控件 |
+
+放置规则：只被一个功能用的视图放在该功能目录（或其 `Components/`）；被两个以上功能用的放到 `App/Components/`；Chat 与 Research 共用的会话视图放在 `Conversations/Shared/`。
 
 ## 通知、角标与菜单栏
 

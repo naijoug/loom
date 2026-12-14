@@ -107,7 +107,7 @@
 |---|---|---|
 | Codex app-server（JSON-RPC） | 001、005、006、011、012、018 | 已用 |
 | Claude CLI stream-json（`-p --output-format stream-json`） | 005、006、007、018 | 已用 |
-| Claude 双向 stream-json + `--permission-prompt-tool stdio` | 005、018 | [可写模式已启用](../../src/Core/LoomCore/Adapters.swift#L508)，只读模式关闭提示 |
+| Claude 双向 stream-json + `--permission-prompt-tool stdio` | 005、018 | [可写模式已启用](../../src/Core/LoomCore/Agents/AgentLaunch.swift#L35)，只读模式关闭提示 |
 | Claude 官方 Agent SDK | 001、012、014 | — |
 | ACP（Agent Client Protocol） | 001、003、005、010、011、015、018 | 已用（OpenCode、通用 ACP） |
 | 进程内 SDK | 017（pi） | — |

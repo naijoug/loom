@@ -13,13 +13,13 @@
     └── workspaces/<conversation>  无项目 Research 的独立工作目录
 ```
 
-- 路径由 [DaemonProfile.swift](../../src/Core/LoomCore/DaemonProfile.swift) 解析。它先解析已存在的父级符号链接，保证所有客户端算出同一个 socket 名。
+- 路径由 [DaemonProfile.swift](../../src/Core/LoomCore/Daemon/DaemonProfile.swift) 解析。它先解析已存在的父级符号链接，保证所有客户端算出同一个 socket 名。
 - 首次启动新版 `loomd` 时，用 SQLite 在线备份复制旧 `loom.sqlite`，核对完整性和记录数后才启用 `runtime.sqlite`；旧库保持原样，旧版仍可打开。
 - `scripts/debug.sh` 预览默认使用 `.build/desktop/preview-data/`，测试一律用临时 `LOOM_DATA_DIR`。
 
 ## SQLite 表
 
-定义在 [Store.swift](../../src/Core/LoomCore/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/RunJournal.swift)、[TurnQueue.swift](../../src/Core/LoomCore/TurnQueue.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/NativeTerminals.swift)。
+定义在 [Store.swift](../../src/Core/LoomCore/Storage/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/Storage/RunJournal.swift)、[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/Terminals/NativeTerminals.swift)。
 
 | 表 | 内容 |
 | --- | --- |
@@ -34,8 +34,8 @@
 | `approvals` | 审批请求、投递阶段与决定 |
 | `research_requests` | Research 创建请求与会话的对应关系 |
 | `reads` | 每个会话已读到的回合；升级时把已有的已结束回合记为已读 |
-| `turn_metrics` | 每回合的开始/结束时间（Unix 秒）、输入/缓存读/缓存写/输出/推理 token、上下文占用与窗口、费用（百万分之一美元）、失败类别 `errorKind`；旧回合没有这一行（[Metrics.swift](../../src/Core/LoomCore/Metrics.swift)） |
-| `queued_turns` | 按会话维护的下一轮待发队列（顺序、草稿、附件路径、模型变更、权限意图、请求编号、状态与说明）；权限列约束为 `read`/`ask`/`auto`，不持久化 `full`（[TurnQueue.swift](../../src/Core/LoomCore/TurnQueue.swift)） |
+| `turn_metrics` | 每回合的开始/结束时间（Unix 秒）、输入/缓存读/缓存写/输出/推理 token、上下文占用与窗口、费用（百万分之一美元）、失败类别 `errorKind`；旧回合没有这一行（[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)） |
+| `queued_turns` | 按会话维护的下一轮待发队列（顺序、草稿、附件路径、模型变更、权限意图、请求编号、状态与说明）；权限列约束为 `read`/`ask`/`auto`，不持久化 `full`（[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)） |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |
 | `terminal_launches` `terminal_hooks` | 终端受理回执与 Claude 状态钩子开关 |

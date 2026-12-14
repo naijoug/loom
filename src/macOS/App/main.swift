@@ -1,6 +1,11 @@
 import LoomCore
 import SwiftUI
 
+// Entry point of Loom.app. Starts the supervisor hook, then declares the single main window
+// (Window/WorkspaceView), the menu commands (new conversation, Chat / Research / Terminal,
+// Agent settings) and the menu bar extra. App state lives in State/Workspace; the pages live
+// in Features/, and views shared by several pages live in Components/.
+
 superviseIfRequested()
 LoomApp.main()
 

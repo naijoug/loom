@@ -1,0 +1,101 @@
+import Darwin
+import Foundation
+import LoomCore
+
+// Shared CLI plumbing: help text, argument parsing, output helpers and the command context.
+
+let help = """
+  Loom · native local agents
+    loom acp discover | register ID [--command PROGRAM [--arguments JSON_ARRAY]]
+    loom agent models AGENT
+    loom agent backend opencode acp|run
+    loom project add PATH | project list
+    loom agent list | agent doctor [codex|claude|opencode] [--test-model]
+    --terminal-env uses explicitly exported terminal provider settings for this command.
+    loom chat new --project ID [--agent codex|claude|opencode] [--model NAME]
+    loom chat send ID --stdin|--question TEXT [--access ask|auto|full | --allow-write] [--request-id ID]
+    loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
+    loom research ask ID --question TEXT | research retry ID
+    loom chat|research list | show ID | logs ID
+    loom status   conversations waiting for approval, failed, running or unread
+    loom run watch ID [--after-seq N] | run stop ID | runtime info
+    loom terminal list | new [--agent NAME] [--project ID] [--login] | stop ID
+    loom hook status | install claude | uninstall claude
+    loom permit list | permit allow ID | permit deny ID
+    --wait-for-approval allows another client to answer a writable turn.
+    loom research sources ID | source ID --turn TURN --index N
+    --timeout-seconds N sets the time limit (1–1200 seconds).
+    Add --json for structured output. Ctrl-C stops a foreground run.
+  """
+struct Usage: Error {
+  let message: String
+  init(_ text: String) { message = text }
+}
+struct Args {
+  var options = [String: String](), flags = Set<String>(), words = [String]()
+  init(_ input: [String]) throws {
+    var i = 0
+    while i < input.count {
+      let key = input[i]
+      i += 1
+      if [
+        "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
+        "--wait-for-approval", "--login",
+      ].contains(key) {
+        flags.insert(key)
+      } else if [
+        "--command", "--arguments", "--project", "--agent", "--model", "--question", "--request-id",
+        "--turn", "--index", "--access",
+        "--timeout-seconds", "--after-seq",
+      ].contains(key) {
+        guard i < input.count else { throw Usage("Missing value for " + key) }
+        options[key] = input[i]
+        i += 1
+      } else if key.hasPrefix("-") {
+        throw Usage("Unknown option " + key)
+      } else {
+        words.append(key)
+      }
+    }
+  }
+  func question() throws -> String {
+    if flags.contains("--stdin") {
+      guard options["--question"] == nil else { throw Usage("Choose one input source") }
+      var d = Data()
+      while d.count <= 65536 {
+        let part =
+          try FileHandle.standardInput.read(upToCount: min(8192, 65537 - d.count)) ?? Data()
+        if part.isEmpty { break }
+        d.append(part)
+      }
+      guard d.count <= 65536, let text = String(data: d, encoding: .utf8) else {
+        throw Usage("Invalid question")
+      }
+      return text
+    }
+    guard let text = options["--question"], !text.isEmpty else {
+      throw Usage("Pass --question or --stdin")
+    }
+    return text
+  }
+}
+func writeLine(_ value: String, to handle: FileHandle = .standardOutput) {
+  handle.write(Data((value + "\n").utf8))
+}
+func json<T: Encodable>(_ value: T) throws -> String {
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+  return String(decoding: try encoder.encode(value), as: UTF8.self)
+}
+
+/// Parsed invocation passed to every command group. Each group returns nil when the words
+/// are not one of its commands, so `main` can try the groups in order.
+struct CLI {
+  let a: Args
+  var w: [String] { a.words }
+  /// `--json`: one JSON value per line instead of human text.
+  let machine: Bool
+  let db: DaemonClient
+  /// Idempotency key for mutating calls (`--request-id`, or a fresh UUID).
+  let mutationID: String
+}

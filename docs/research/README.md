@@ -17,11 +17,11 @@
 
 | 用户看到的变化 | 需要记录的事实 | Loom 中可先查看的位置 | 可比较的实现 |
 |---|---|---|---|
-| 选择 Agent，点击发送 | 可执行程序、启动位置、实际权限、所用模型、原生会话标识 | [Shell 环境](../../src/Core/LoomCore/ShellEnvironment.swift)、[权限能力](../../src/Core/LoomCore/AccessMode.swift)、[适配器](../../src/Core/LoomCore/Adapters.swift) | Orca 的主机探测与 OpenHands 的执行环境认证 |
-| 执行中补充要求 | 消息被宿主接收、运行时接收、真正生效是三个时间点 | [下一轮队列](../../src/Core/LoomCore/TurnQueue.swift)、[运行服务](../../src/Core/LoomCore/Service.swift)、[ACP](../../src/Core/LoomCore/ACP.swift) | T3 Code 的多条排序、Vibe Kanban 的单条替换、OpenClaw 的工具边界 |
-| 等待人工决定 | 发起回合与尝试、请求 ID、由谁答复、是否已过期、工具是否执行 | [审批请求与答复](../../src/Core/LoomCore/Permissions.swift)、[工具事件](../../src/Core/LoomCore/ToolEvent.swift) | HumanLayer 的剩余待决计数和 Nod 的执行结果 |
-| 重新打开窗口 | 已保存的消息、最后事件序号、原生进程是否存活、模型上下文能否续接 | [回合快照](../../src/Core/LoomCore/TurnSnapshot.swift)、[事件分页](../../src/Core/LoomCore/RunJournal.swift)、[客户端](../../src/Core/LoomCore/TimelineClient.swift) | Warp 的会话恢复与 Paseo 的终端画面回放 |
-| 查看改动、撤销或分叉 | 对话边界、文件基准、工作树、外部操作结果，以及回退后仍保留什么 | [会话存储](../../src/Core/LoomCore/Store.swift)、[回合记录](../../src/Core/LoomCore/TurnAttempt.swift) | Codex 的对话前缀、OpenCode 的暂存撤销、Morph Code 的独立对象库 |
+| 选择 Agent，点击发送 | 可执行程序、启动位置、实际权限、所用模型、原生会话标识 | [Shell 环境](../../src/Core/LoomCore/Agents/ShellEnvironment.swift)、[权限能力](../../src/Core/LoomCore/Models/AccessMode.swift)、[适配器](../../src/Core/LoomCore/Agents/AgentCall.swift) | Orca 的主机探测与 OpenHands 的执行环境认证 |
+| 执行中补充要求 | 消息被宿主接收、运行时接收、真正生效是三个时间点 | [下一轮队列](../../src/Core/LoomCore/Runtime/TurnQueue.swift)、[运行服务](../../src/Core/LoomCore/Runtime/Service.swift)、[ACP](../../src/Core/LoomCore/Agents/ACP.swift) | T3 Code 的多条排序、Vibe Kanban 的单条替换、OpenClaw 的工具边界 |
+| 等待人工决定 | 发起回合与尝试、请求 ID、由谁答复、是否已过期、工具是否执行 | [审批请求与答复](../../src/Core/LoomCore/Runtime/Permissions.swift)、[工具事件](../../src/Core/LoomCore/Timeline/ToolEvent.swift) | HumanLayer 的剩余待决计数和 Nod 的执行结果 |
+| 重新打开窗口 | 已保存的消息、最后事件序号、原生进程是否存活、模型上下文能否续接 | [回合快照](../../src/Core/LoomCore/Timeline/TurnSnapshot.swift)、[事件分页](../../src/Core/LoomCore/Storage/RunJournal.swift)、[客户端](../../src/Core/LoomCore/Timeline/TimelineClient.swift) | Warp 的会话恢复与 Paseo 的终端画面回放 |
+| 查看改动、撤销或分叉 | 对话边界、文件基准、工作树、外部操作结果，以及回退后仍保留什么 | [会话存储](../../src/Core/LoomCore/Storage/Store.swift)、[回合记录](../../src/Core/LoomCore/Runtime/TurnAttempt.swift) | Codex 的对话前缀、OpenCode 的暂存撤销、Morph Code 的独立对象库 |
 
 以上位置是阅读 Loom 现有代码的入口。下文涉及的新增交互和验收标准是设计建议，未列入发布计划。
 
@@ -53,7 +53,7 @@
 
 ### 决策三　多个窗口都能操作时，谁说了算
 
-- **审批。** [Loom 的 PermissionBroker](../../src/Core/LoomCore/Permissions.swift) 已区分重复答复、冲突、过期和写入失败。可以把这些结果直接呈现在旧卡片上。用 [HumanLayer](ade/014-humanlayer.md) 的多请求案例检验会话何时离开等待状态，再用 [QwenPaw](personal-agent/006-qwenpaw.md) 的身份边界检验谁能答复。
+- **审批。** [Loom 的 PermissionBroker](../../src/Core/LoomCore/Runtime/Permissions.swift) 已区分重复答复、冲突、过期和写入失败。可以把这些结果直接呈现在旧卡片上。用 [HumanLayer](ade/014-humanlayer.md) 的多请求案例检验会话何时离开等待状态，再用 [QwenPaw](personal-agent/006-qwenpaw.md) 的身份边界检验谁能答复。
 - **恢复。** [Herdr](local-agent-discovery.md) 保留的终端尾部、[Warp](ade/002-warp.md) 恢复的原生会话和 Loom 保存的回合快照分别回答“之前看见什么”“模型还记得什么”“宿主记录了什么”。断线重连先恢复只读视图，确认原生会话后再开放继续执行。
 - **远程。** 如果将来支持手机，比较 [PhoneClaw](personal-agent/022-phoneclaw.md) 的显式选机与 [Moltis](personal-agent/020-moltis.md) 的设备撤销。通知跳转要定位到原任务。过期卡片不能因为手机保留了旧界面就重新生效。
 - **长期信息。** [nanobot](personal-agent/003-nanobot.md) 先归档再整理，[Hermes](personal-agent/002-hermes-agent.md) 在写入前重新核对用户确认过的目标。若 Loom 只需要跨回合接续，可先提供可查看的项目摘要，另行决定哪些事实值得跨项目保留。
@@ -173,7 +173,7 @@
 | 位置 | 本次核实 | 对设计的影响 |
 |---|---|---|
 | [Codex 回退](harness/004-codex.md) | [协议说明](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/README.md#L842) 移除了旧回退请求。[参数定义](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/schema/typescript/v2/ThreadRevertParams.ts#L5) 限定为分页对话历史 | 已从接入建议删除旧方法，文件恢复另列 |
-| [Codex 队列](harness-products.md) | [方法表](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/src/protocol/common.rs#L695) 标注实验能力。[现有握手](../../src/Core/LoomCore/Adapters.swift#L91) 只发客户端信息 | 更正为协商 `capabilities.experimentalApi` 并准备降级 |
+| [Codex 队列](harness-products.md) | [方法表](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/src/protocol/common.rs#L695) 标注实验能力。[现有握手](../../src/Core/LoomCore/Agents/CodexAdapter.swift#L48) 只发客户端信息 | 更正为协商 `capabilities.experimentalApi` 并准备降级 |
 | [Loom 现状列](ade-feature-report.md#5-附加功能哪些产品具备) | 12-10 已有[系统通知与菜单栏](../architecture/macos-app.md#通知角标与菜单栏)、每回合用量与失败分类；12-13 新增[下一轮排队](../architecture/runtime.md#下一轮排队) | ADE、Harness 矩阵及相关产品笔记改为已有或部分，选题时不再把这些列为缺口 |
 | [本机发现](local-agent-discovery.md) | 12-02 写作时 loomd、终端页 PTY、通用 ACP 与 OpenCode ACP 均未实现，现已上线 | 正文保留原建议，补注实现位置 |
 | [Happy 权限](ade/006-happy.md) | [上游说明](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/permission-resolution.md#L9) 漏列 auto。[类型](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/types.ts#L41) 与[转换函数](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/utils/permissionMode.ts#L23) 已包含 | 统一枚举修订为八种，Claude 端保留五种。界面应说明有效值 |
