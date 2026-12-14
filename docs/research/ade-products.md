@@ -159,16 +159,16 @@ ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Cod
 | 权限模式 | t3code（4 档）、openchamber（3 档）、cc-haha（5 档）、happy（8 种）、aionui（允许 / 本会话始终允许 / 拒绝） | 已有三档与审批卡片 | t3code 的 provider 差异表、aionui 的权限 PRD |
 | 审批白名单、超时 | humanlayer、aionui | 无 | humanlayer whitelist.ts |
 | 计划评审 | plannotator、vibe-kanban | 无 | plannotator（`ExitPlanMode` 权限请求） |
-| 回合中 steer / 排队 | morph-code、t3code、vibe-kanban、cmux | 无 | morph-code、t3code |
+| 回合中 steer / 排队 | morph-code、t3code、vibe-kanban、cmux | 部分（下一轮排队，无 steer） | morph-code、t3code |
 | Fork、编辑早先消息、回到某条消息 | morph-code、t3code、vibe-kanban | 无 | vibe-kanban（`--resume-session-at`）、morph-code（`--fork-session`） |
 | 按回合检查点 / 撤销 | morph-code、opcode、t3code、cc-haha | 无 | morph-code（独立对象库） |
 | 侧问（不进入主会话） | morph-code | 无 | morph-code Side Chat |
 | 导入原生 CLI 会话 | opcode、cloudcli、cmux、morph-code | 无 | opcode |
 | 终端托管 + Agent 状态上报 | cmux、warp、paradev、open-vibe-island、claude-squad、agent-orchestrator | 已有（OSC 7501） | warp（协议版本）、cmux（hook 分类） |
 | Hook 注入方式 | cmux（`--settings`）；warp、plannotator、open-vibe-island（插件或全局配置） | 已用启动参数注入 | cmux |
-| 通知与注意力分级 | cmux、open-vibe-island、agent-orchestrator、openchamber、happy | 无 | cmux AgentHookNotificationPolicy |
-| 用量与额度 | openchamber、warp、ekko-studio、cc-haha、t3code | 无 | warp_harness_usage、openchamber 用量页 |
-| 错误归类（额度、登录、密钥） | warp | 部分（`agent doctor`） | warp harness |
+| 通知与注意力分级 | cmux、open-vibe-island、agent-orchestrator、openchamber、happy | 已有（关注状态、系统通知、菜单栏） | cmux AgentHookNotificationPolicy |
+| 用量与额度 | openchamber、warp、ekko-studio、cc-haha、t3code | 部分（每回合 token 与费用，无额度） | warp_harness_usage、openchamber 用量页 |
+| 错误归类（额度、登录、密钥） | warp | 已有（每回合失败分类、`agent doctor`） | warp harness |
 | daemon 重启不中断回合 | paradev（PTY fd 交接）、agent-orchestrator（独立 provider host）、morph-code（自动续跑） | 部分：loomd 重启后把未完成的运行标记为 interrupted，下一回合原生续接；进行中的回合会丢失 | agent-orchestrator ADR 0003 |
 | 显示状态由持久事实推导 | agent-orchestrator | 部分 | agent-orchestrator architecture.md |
 | 会话目标与自动继续 | openchamber、happy（goal 状态） | 无 | openchamber Session Goals |
@@ -183,12 +183,12 @@ ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Cod
 按与 Loom 现有架构（loomd + Unix socket + SQLite，Codex app-server / Claude stream-json / ACP）的契合度和用户价值排序：
 
 1. **worktree 与 git 面板**：新会话可选「当前工作树 / 隔离 worktree」；本轮改动逐文件 diff；diff 行评论作为下一条消息发回 Agent。几乎所有同类产品都有，是 Loom 最大的缺口。
-2. **回合控制**：回合中排队或 steer、编辑早先消息、fork、侧问。用适配器能力标记控制可用性（Claude 用 `--resume-session-at` / `--fork-session`，Codex app-server 用对应 RPC）。
+2. **回合控制**：回合中排队或 steer、编辑早先消息、fork、侧问。（2026-12-13 已实现下一轮排队，其余待做。）用适配器能力标记控制可用性（Claude 用 `--resume-session-at` / `--fork-session`，Codex app-server 用对应 RPC）。
 3. **检查点**：每回合在独立对象库做 git 快照，不污染用户分支，支撑「撤销本轮」和编辑早先消息时回退文件（参考 morph-code）。
 4. **daemon 升级不中断**：目前 loomd 重启只能把进行中的运行标记为中断。把 Agent 进程放到 loomd 之外的会话 host，通过用户私有 Unix socket 重连（参考 agent-orchestrator ADR 0003）；终端页可考虑 PTY fd 交接（参考 paradev）。
-5. **注意力与通知**：区分需要审批、需要回答、已完成、失败；菜单栏或系统通知；侧栏按「需要我」排序（参考 cmux、agent-orchestrator 的分道）。
+5. **注意力与通知**：区分需要审批、需要回答、已完成、失败；菜单栏或系统通知；侧栏按「需要我」排序（参考 cmux、agent-orchestrator 的分道）。（2026-12-10 已实现，见 [macOS App](../architecture/macos-app.md#通知角标与菜单栏)。）
 6. **审批增强**：计划审批渲染 Markdown 并可批注退回（plannotator）；「本会话始终允许同类操作」与审批超时（aionui、humanlayer）；写一张各 Agent 权限语义对照表（t3code）。
-7. **用量与错误**：每回合 token、缓存、耗时；额度、登录、密钥问题单独提示（warp、openchamber）。
+7. **用量与错误**：每回合 token、缓存、耗时；额度、登录、密钥问题单独提示（warp、openchamber）。（2026-12-10 已实现每回合用量与失败分类；账户额度查询待做。）
 8. **OSC 7501 协议演进**：增加版本字段与环境变量协商，停止事件带后台任务数（warp）。
 9. **会话导入与搜索**：导入 `~/.claude/projects` 等原生会话；全局搜索（opcode、thinkrail）。
 

@@ -22,9 +22,9 @@ Loom 要分别回答三个问题：机器上有没有这个程序、Loom 能否�
 
 **第二步，补齐 Finder 与终端的一致性。** 建议在 LoomCore 中增加一个 Swift actor，异步解析用户真实 shell 的搜索路径。先显示现有快速探测结果；后台以账户登记的 shell、固定参数和受控工作目录取回由随机标记包裹的 PATH。zsh / bash / fish 分别验证；遇到只在交互配置中加载的版本管理器，再做有时间预算的交互登录探测。总超时、字节上限、失败回退和缓存由该 actor 管理。按目录顺序检查普通可执行文件，同时保留该 PATH 供 shebang 查找 node。CLI 可直接使用其有效终端环境。对自定义别名和函数仅报告诊断，不把它们当作任意 shell 命令执行。启动来源、选中程序和版本可用于诊断，应将启动环境来源作为明确的内部字段。尤其是从另一个 Agent 的终端启动 Loom 时，不能把该宿主的临时 token、网关或嵌套运行标志默认当成用户登录环境。对 Claude 应先验证受支持的用户配置加载方式，以及认证变量和端点是否成套，再决定哪些继承值可传递。对 Research 保留经反例验证的只读工具策略。环境、端点凭据与原始 stderr 均不作为诊断内容落盘。
 
-**第三步，统一会话而保留协议差异。** SwiftUI 只消费开始、正文增量、工具活动、待授权、结束等事件。Codex 用 app-server，Claude Code 用双向 stream-json。OpenCode 当前验证的是独立 run 进程及其 JSON 事件；若需要可交互审批或特性较完整的流，建议对比 Orca 的 ACP、Paseo 的 HTTP 服务两条实现，先做小型 ACP 原型。在新建、续聊、模型切换、停止及只读写入反例通过后，再更换现有适配器。通用 ACP 只有通过当次能力与权限验证后才能用于只读 Research；仅支持 TUI 的工具可以在终端中运行。Research 的报告和引用校验仍由 LoomCore 管理。
+**第三步，统一会话而保留协议差异。** SwiftUI 只消费开始、正文增量、工具活动、待授权、结束等事件。Codex 用 app-server，Claude Code 用双向 stream-json。OpenCode 当前验证的是独立 run 进程及其 JSON 事件；若需要可交互审批或特性较完整的流，建议对比 Orca 的 ACP、Paseo 的 HTTP 服务两条实现，先做小型 ACP 原型。在新建、续聊、模型切换、停止及只读写入反例通过后，再更换现有适配器。（后续已实现 OpenCode ACP 后端与通用 ACP，见[运行时 · Agent 适配器](../architecture/runtime.md#agent-适配器)。）通用 ACP 只有通过当次能力与权限验证后才能用于只读 Research；仅支持 TUI 的工具可以在终端中运行。Research 的报告和引用校验仍由 LoomCore 管理。
 
-**第四步，按后台运行需求引入 loomd。** 如果要求关掉 App 后正在执行的回合继续运行，并且 CLI 能从中途接入，建议由本机 Swift helper 持有进程，App 和 CLI 经用户私有 Unix socket 连接。事件带 run ID 和递增序号，SQLite 保存提交位置；重新连入时先补读，再订阅新增事件。原生 provider session ID 用于下一轮对话，不能证明上一个进程仍然活着。daemon 重启应把无法确认的运行标为中断，避免重复执行。PTY 由后续独立功能承接交互式登录和无结构化协议的程序，不从终端屏幕反推可靠的报告或审计记录。
+**第四步，按后台运行需求引入 loomd。** 如果要求关掉 App 后正在执行的回合继续运行，并且 CLI 能从中途接入，建议由本机 Swift helper 持有进程，App 和 CLI 经用户私有 Unix socket 连接。事件带 run ID 和递增序号，SQLite 保存提交位置；重新连入时先补读，再订阅新增事件。原生 provider session ID 用于下一轮对话，不能证明上一个进程仍然活着。daemon 重启应把无法确认的运行标为中断，避免重复执行。PTY 由后续独立功能承接交互式登录和无结构化协议的程序，不从终端屏幕反推可靠的报告或审计记录。（后续已实现 loomd 与终端页，见[运行时](../architecture/runtime.md)。）
 
 | 验收 | 预期结果 |
 |---|---|
@@ -38,7 +38,7 @@ Loom 要分别回答三个问题：机器上有没有这个程序、Loom 能否�
 
 ## 本轮验证边界
 
-免填路径的原生窗口用例已通过：从 PATH 自动找到 Claude Code 协议测试程序，仅点击开关，重启 App 后从 Research 成功发送。6 个核心单测及最终离线桌面套件通过；真实 OpenCode 2.4.3 以本机已配置模型完成三轮 Chat、中止后续发、只读 Research、引用读取及追问。调试过程中有两次 OpenCode 权限预检未获确认，均在模型调用前中止；最终 Release 的完整回归通过。此处为该次调研时的验收基线。登录 shell 补查与跨宿主认证隔离已在后续 P0 完成，见[运行时计划第 9 节](../plans/2026-12-02/18:39-swift-agent-runtime.md)。daemon、PTY 和通用 ACP 仍为后续阶段。
+免填路径的原生窗口用例已通过：从 PATH 自动找到 Claude Code 协议测试程序，仅点击开关，重启 App 后从 Research 成功发送。6 个核心单测及最终离线桌面套件通过；真实 OpenCode 2.4.3 以本机已配置模型完成三轮 Chat、中止后续发、只读 Research、引用读取及追问。调试过程中有两次 OpenCode 权限预检未获确认，均在模型调用前中止；最终 Release 的完整回归通过。此处为该次调研时的验收基线。登录 shell 补查与跨宿主认证隔离已在后续 P0 完成，见[运行时计划第 9 节](../plans/2026-12-02/18:39-swift-agent-runtime.md)。写作时 daemon、PTY 和通用 ACP 尚属后续阶段，现已实现 loomd、终端页 PTY 和通用 ACP，见[运行时](../architecture/runtime.md)。
 
 ---
 

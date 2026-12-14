@@ -1,6 +1,6 @@
 # Loom 产品调研导读
 
-2026-12-12 更新。准备做某个功能时，先从下面的场景找到产品，打开笔记看操作过程和实现，再用每篇的 **Loom 验收建议** 设计测试。原来的产品排名、功能编号与横向矩阵仍可单独查阅。
+2026-12-12 更新，2026-12-13 按代码校正 Loom 现状。准备做某个功能时，先从下面的场景找到产品，打开笔记看操作过程和实现，再用每篇的 **Loom 验收建议** 设计测试。原来的产品排名、功能编号与横向矩阵仍可单独查阅。
 
 | 想查什么 | 产品范围 | 功能矩阵 |
 |---|---|---|
@@ -18,7 +18,7 @@
 | 用户看到的变化 | 需要记录的事实 | Loom 中可先查看的位置 | 可比较的实现 |
 |---|---|---|---|
 | 选择 Agent，点击发送 | 可执行程序、启动位置、实际权限、所用模型、原生会话标识 | [Shell 环境](../../src/Core/LoomCore/ShellEnvironment.swift)、[权限能力](../../src/Core/LoomCore/AccessMode.swift)、[适配器](../../src/Core/LoomCore/Adapters.swift) | Orca 的主机探测与 OpenHands 的执行环境认证 |
-| 执行中补充要求 | 消息被宿主接收、运行时接收、真正生效是三个时间点 | [运行服务](../../src/Core/LoomCore/Service.swift)、[ACP](../../src/Core/LoomCore/ACP.swift) | T3 Code 的多条排序、Vibe Kanban 的单条替换、OpenClaw 的工具边界 |
+| 执行中补充要求 | 消息被宿主接收、运行时接收、真正生效是三个时间点 | [下一轮队列](../../src/Core/LoomCore/TurnQueue.swift)、[运行服务](../../src/Core/LoomCore/Service.swift)、[ACP](../../src/Core/LoomCore/ACP.swift) | T3 Code 的多条排序、Vibe Kanban 的单条替换、OpenClaw 的工具边界 |
 | 等待人工决定 | 发起回合与尝试、请求 ID、由谁答复、是否已过期、工具是否执行 | [审批请求与答复](../../src/Core/LoomCore/Permissions.swift)、[工具事件](../../src/Core/LoomCore/ToolEvent.swift) | HumanLayer 的剩余待决计数和 Nod 的执行结果 |
 | 重新打开窗口 | 已保存的消息、最后事件序号、原生进程是否存活、模型上下文能否续接 | [回合快照](../../src/Core/LoomCore/TurnSnapshot.swift)、[事件分页](../../src/Core/LoomCore/RunJournal.swift)、[客户端](../../src/Core/LoomCore/TimelineClient.swift) | Warp 的会话恢复与 Paseo 的终端画面回放 |
 | 查看改动、撤销或分叉 | 对话边界、文件基准、工作树、外部操作结果，以及回退后仍保留什么 | [会话存储](../../src/Core/LoomCore/Store.swift)、[回合记录](../../src/Core/LoomCore/TurnAttempt.swift) | Codex 的对话前缀、OpenCode 的暂存撤销、Morph Code 的独立对象库 |
@@ -36,6 +36,8 @@
 | [Codex](harness/004-codex.md) | 当前回合有引导入口，原生队列另需实验能力 | 只实现了基础握手的客户端不能假定有原生队列 |
 
 **建议先实现可撤回的下一轮消息。** 由 loomd 保存待发内容与唯一 ID，只有确认运行时接收后才移出待发区。原生队列和本地队列选一个负责投递。回执丢失时先查询或显示“待核实”，盲目重试可能重复执行。支持引导时增加单独入口，并说明已启动的操作仍可能完成。
+
+**Loom 现状（2026-12-13）**　已实现 loomd 本地的下一轮队列，见[运行时 · 下一轮排队](../architecture/runtime.md#下一轮排队)。待发项带唯一 ID 和请求编号，与回合记录在同一受理事务中移出队列。之后运行时失败按普通失败回合处理，可重试。只有上一回合正常完成才自动投递。停止、失败、配置失效或 loomd 重启时暂停队列，等待用户确认。“全部授权”不入库，自动降级为“问我”。尚未接入 Codex 原生队列与回合中引导（steer）。
 
 ### 决策二　用户要回到上一个版本
 
@@ -172,4 +174,6 @@
 |---|---|---|
 | [Codex 回退](harness/004-codex.md) | [协议说明](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/README.md#L842) 移除了旧回退请求。[参数定义](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/schema/typescript/v2/ThreadRevertParams.ts#L5) 限定为分页对话历史 | 已从接入建议删除旧方法，文件恢复另列 |
 | [Codex 队列](harness-products.md) | [方法表](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/src/protocol/common.rs#L695) 标注实验能力。[现有握手](../../src/Core/LoomCore/Adapters.swift#L91) 只发客户端信息 | 更正为协商 `capabilities.experimentalApi` 并准备降级 |
+| [Loom 现状列](ade-feature-report.md#5-附加功能哪些产品具备) | 12-10 已有[系统通知与菜单栏](../architecture/macos-app.md#通知角标与菜单栏)、每回合用量与失败分类；12-13 新增[下一轮排队](../architecture/runtime.md#下一轮排队) | ADE、Harness 矩阵及相关产品笔记改为已有或部分，选题时不再把这些列为缺口 |
+| [本机发现](local-agent-discovery.md) | 12-02 写作时 loomd、终端页 PTY、通用 ACP 与 OpenCode ACP 均未实现，现已上线 | 正文保留原建议，补注实现位置 |
 | [Happy 权限](ade/006-happy.md) | [上游说明](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/permission-resolution.md#L9) 漏列 auto。[类型](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/types.ts#L41) 与[转换函数](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/utils/permissionMode.ts#L23) 已包含 | 统一枚举修订为八种，Claude 端保留五种。界面应说明有效值 |
