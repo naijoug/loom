@@ -84,6 +84,8 @@ extension Store {
       let modelChanged = current.model != original.model
       let executable = try settings.executable()
       let cwd = try directory(current)
+      // A bot's turn sees its latest SOUL / USER / MEMORY files.
+      refreshBotContext(conversation: id)
       var loomSetup = current.agent == .loom
         ? try loomAgentSetup(model: current.model, agentDefault: settings.model,
           environment: settings.environment, project: cwd) : nil

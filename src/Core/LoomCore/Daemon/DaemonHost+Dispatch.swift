@@ -8,6 +8,8 @@ import LoomSystem
 
 extension DaemonHost {
   func dispatch(_ method: String, _ p: Fields, env: LaunchEnvironment?) throws -> Any {
+    if let env, env.source != "fallback" { latestEnvironment = env }
+    if let result = try dispatchBotRead(method, p) { return result }
     if method.hasPrefix("terminal.") {
       if method == "terminal.new" && isClosing { throw Restarting() }
       return try terminals.dispatch(method, p, environment: env)
@@ -146,6 +148,8 @@ extension DaemonHost {
     let output: Any = try commands.withLock {
       if restart.closing { throw Restarting() }
       if method == "run.start" { return try start(p, env: env) }
+      // Like run.start: the turn writes to the database itself, so no surrounding transaction.
+      if method == "bot.task.run" { return try runBotTaskRequest(p) }
       return try db.transaction {
         if let result = try receipt(method, p) { return result }
         let result: Any
@@ -166,6 +170,9 @@ extension DaemonHost {
             db.researchForRequest(
               p.field("request"), question: p.field("question"), project: p["project"],
               agent: agent(), model: p["model"]))
+        case _ where method.hasPrefix("bot."):
+          guard let value = try dispatchBotWrite(method, p) else { throw LoomError("Unknown method") }
+          result = value
         case "provider.save":
           let provider = try JSONDecoder().decode(
             ModelProvider.self, from: Data(p.field("provider").utf8))

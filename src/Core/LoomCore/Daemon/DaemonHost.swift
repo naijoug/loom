@@ -7,7 +7,7 @@ import LoomSystem
 // turns (directly or from the next-turn queue), tracks running turns and wakes followers.
 // Method dispatch is in DaemonHost+Dispatch; the socket server is in DaemonServer.
 
-private final class StartReceipt {
+final class StartReceipt {
   private let condition = NSCondition()
   private var result: Result<String, Error>?
   func finish(_ next: Result<String, Error>) {
@@ -38,6 +38,14 @@ final class DaemonHost {
   var lastEnvironment = [String: LaunchEnvironment]()
   var lastInteractive = [String: Bool]()
   var restart = RestartState()
+  /// The newest login-shell environment any client sent; scheduled bot turns use it.
+  var latestEnvironment: LaunchEnvironment? {
+    get { environmentLock.withLock { latest } }
+    set { environmentLock.withLock { latest = newValue } }
+  }
+  private var latest: LaunchEnvironment?
+  private let environmentLock = NSLock()
+  var botTimer: DispatchSourceTimer?
   let socketPath: String
   private let onCommit: (RunEvent) -> Void
   let instanceID = UUID().uuidString
@@ -47,6 +55,7 @@ final class DaemonHost {
     self.onCommit = onCommit
     self.socketPath = socketPath
     try db.reconcileQueueOnStartup()
+    startBotScheduler()
   }
   private func notify() {
     changes.lock()
@@ -78,7 +87,7 @@ final class DaemonHost {
       [method, p["request"], try signature(p), String(decoding: bytes, as: UTF8.self)])
   }
 
-  private func launchTurn(
+  func launchTurn(
     conversation: String, question: String, request: String, access: AccessMode,
     timeout: Int, retryOf: String?, modelChange: ChatModelChange?,
     interactive: Bool, env: LaunchEnvironment?, queuedID: String?,
