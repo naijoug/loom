@@ -41,6 +41,7 @@ src/macOS/App/
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
 │   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、通知分区
 │   └── Attention/           通知中心、Dock 角标、菜单栏面板、状态点
+├── Resources/AppIcon.icon   应用图标（Icon Composer 文档）
 └── Components/              多个功能共用的视图
     ├── Theme/               Palette/Typo、按钮样式、通用控件（芯片、横幅、搜索框、卡片、状态胶囊）、FlowLayout
     ├── Markdown/            回答排版：分块、代码块、语法高亮
@@ -65,6 +66,7 @@ src/macOS/App/
 | [Features/Settings/](../../src/macOS/App/Features/Settings/) | Agent 设置、测试连接、添加 ACP Agent、通知分区 |
 | [Features/Attention/](../../src/macOS/App/Features/Attention/) | `AttentionCenter`：比较两次状态，发系统通知（审批带允许和拒绝按钮）、更新 Dock 角标、处理通知点击；状态点 `AttentionIndicator`；菜单栏面板 |
 | [Components/](../../src/macOS/App/Components/) | 设计系统、各 Agent 的图标与配色、运行动画、共用小控件 |
+| [Resources/AppIcon.icon](../../src/macOS/App/Resources/AppIcon.icon) | 应用图标：深色底（`#1C1D2A`）上斜向编织的 3×3 平纹，经线 `#7B7BFF`、纬线 `#5A5AE0` 上下交错，寓意 Loom（织布机）把多个 Agent 织到一起。图层是 SVG，Xcode 编译为 `Assets.car`，并为 macOS 26 之前的系统生成 `AppIcon.icns`。`project.yml` 用 `fileTypes.icon` 把 `.icon` 当作单个资源，`ASSETCATALOG_COMPILER_APPICON_NAME` 设为 `AppIcon`。生成脚本与预览在 `.designs/app-icon-2026-12-14/` |
 
 放置规则：只被一个功能用的视图放在该功能目录（或其 `Components/`）；被两个以上功能用的放到 `App/Components/`；Chat 与 Research 共用的会话视图放在 `Conversations/Shared/`。
 
