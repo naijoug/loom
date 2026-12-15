@@ -18,6 +18,9 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: "-"
+    # Set with scripts/set-version.sh; must match VERSION and LoomVersion.current.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   LoomDesktop:
     productName: Loom
@@ -34,12 +37,21 @@ targets:
       - package: SwiftTerm
       - target: LoomDaemon
         embed: false
+      - target: LoomCommand
+        embed: false
       - package: NativeCore
         product: LoomCore
     postBuildScripts:
       - name: Embed loomd
         inputFiles: ["$(BUILT_PRODUCTS_DIR)/loomd"]
         outputFiles: ["$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchServices/loomd"]
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          /usr/bin/ditto "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+      # The loom CLI ships inside the app; Settings links it into ~/.local/bin.
+      - name: Embed loom CLI
+        inputFiles: ["$(BUILT_PRODUCTS_DIR)/loom"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/loom"]
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           /usr/bin/ditto "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"

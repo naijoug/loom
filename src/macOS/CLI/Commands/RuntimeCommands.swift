@@ -21,7 +21,19 @@ extension CLI {
       return 0
     }
     if w == ["runtime", "info"] {
-      writeLine(try json(db.info()))
+      var info = try db.info()
+      info["client"] = LoomVersion.current.description
+      writeLine(try json(info))
+      return 0
+    }
+    if w == ["runtime", "restart"] {
+      let waiting = try db.restartWhenIdle(closeTerminals: a.flags.contains("--close-terminals"))
+      if machine {
+        writeLine(try json(waiting))
+      } else {
+        let counts = ["turns", "queued", "approvals", "terminals"].map { "\($0) \(waiting[$0] ?? 0)" }
+        writeLine("loomd will exit when idle (" + counts.joined(separator: ", ") + ")")
+      }
       return 0
     }
     if w == ["permit", "list"] {

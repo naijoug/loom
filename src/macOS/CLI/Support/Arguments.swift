@@ -20,6 +20,8 @@ let help = """
     loom chat changes ID [--turn TURN [--path FILE]]   files each writable turn changed
     loom status   conversations waiting for approval, failed, running or unread
     loom run watch ID [--after-seq N] | run stop ID | runtime info
+    loom runtime restart [--close-terminals]   loomd exits when idle; the bundled one takes over
+    loom --version
     loom terminal list | new [--agent NAME] [--project ID] [--login] | stop ID
     loom hook status | install claude | uninstall claude
     loom permit list | permit allow ID [--for-chat] | permit deny ID
@@ -42,7 +44,7 @@ struct Args {
       i += 1
       if [
         "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
-        "--wait-for-approval", "--login", "--for-chat",
+        "--wait-for-approval", "--login", "--for-chat", "--close-terminals",
       ].contains(key) {
         flags.insert(key)
       } else if [

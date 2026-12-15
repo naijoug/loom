@@ -5,6 +5,17 @@ import Foundation
 
 extension DaemonClient {
   public func info() throws -> [String: String] { try rpc("runtime.info") }
+  /// loomd's version; nil for a loomd older than version reporting.
+  public func runtimeVersion() throws -> LoomVersion? { LoomVersion(fields: try info()) }
+  /// Asks loomd to exit once no turn, queued turn, approval or (unless `closeTerminals`)
+  /// live terminal depends on it, so the bundled newer loomd takes over. Returns what it
+  /// is still waiting for: `turns`, `queued`, `approvals`, `terminals`.
+  public func restartWhenIdle(closeTerminals: Bool = false) throws -> [String: Int] {
+    let reply: [String: String] = try rpc(
+      "runtime.restartWhenIdle", closeTerminals ? ["terminals": "close"] : [:],
+      requiring: ["restartWhenIdle"])
+    return reply.compactMapValues(Int.init)
+  }
   public func revision() throws -> String { try rpc("revision") }
   public func projects() throws -> [Project] { try rpc("project.list") }
   public func register(_ path: String, request: String = UUID().uuidString) throws -> Project {

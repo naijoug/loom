@@ -47,6 +47,7 @@ extension Workspace {
       guard generation == token else { return }
       db?.useEnvironment(snapshot)
       environmentWarning = snapshot.warning
+      shellPath = snapshot.path
       refreshAgents()
     }
   }

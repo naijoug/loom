@@ -13,6 +13,7 @@ import SwiftUI
 //   Workspace+Attention  approvals, attention statuses, notifications and read marks
 //   Workspace+Agents     local agents, login-shell environment and model choice
 //   Workspace+Projects   projects, research sources and the @-reference file index
+//   Workspace+Runtime    loomd version, switching to the bundled loomd after an update
 //
 // Swift has no "type-private across files", so state the extensions touch is internal.
 // Views must not write those bookkeeping properties; only Workspace and its extensions do.
@@ -176,6 +177,15 @@ struct SourcePreview {
   @Published private(set) var approveSessionSupported = false
   @Published private(set) var checkpointSupported = false
   @Published private(set) var chatQueueSupported = false
+  /// loomd's version: nil until read, or for a loomd too old to report one.
+  @Published var runtimeVersion: LoomVersion?
+  @Published var runtimeInfoLoaded = false
+  /// What an older loomd is still waiting for before it exits for the bundled one.
+  @Published var runtimeUpgrade: [String: Int]?
+  var runtimePID: Int32?
+  var runtimeInstance = ""
+  /// PATH from the login shell, for the command-line tool hint in Settings.
+  @Published var shellPath: String?
 
   // MARK: Lifecycle and polling
 
@@ -214,6 +224,13 @@ struct SourcePreview {
         let capabilitiesChanged = !connected || attention != attentionSupported
           || retry != chatRetrySupported || chatModel != chatModelSupported
           || timeline != timelineSupported || queue != chatQueueSupported
+        // The revision starts with loomd's instance ID. A new instance (first connection, or
+        // the bundled loomd started after an update) may have another version.
+        let instance = String(server.revision.prefix(36))
+        if instance != runtimeInstance {
+          runtimeInstance = instance
+          checkRuntime(restartable: server.capabilities.contains("restartWhenIdle"))
+        }
         if capabilitiesChanged {
           attentionSupported = attention
           chatRetrySupported = retry
