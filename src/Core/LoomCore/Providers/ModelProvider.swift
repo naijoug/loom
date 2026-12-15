@@ -271,13 +271,32 @@ extension Store {
       // The default model leads its provider's group.
       var names = [p.defaultModel].compactMap { $0 } + p.models.filter { $0 != p.defaultModel }
       if names.isEmpty || fetch {
-        let remote = (try? ModelClient(provider: p, key: credential(for: p, environment: environment))
-          .listModels()) ?? []
-        names += remote.filter { !names.contains($0) }
+        let remote = modelInfo(p, refresh: true)
+        names += remote.map(\.id).filter { !names.contains($0) }
       }
       result += names.map { ProviderModel(provider: p.id, model: $0).value }
     }
     return result
+  }
+
+  /// Models a provider reports with their windows, cached per loomd process. A failed or slow
+  /// listing is cached as empty so turns never wait on it twice.
+  func modelInfo(_ p: ModelProvider, refresh: Bool = false, timeout: TimeInterval = 10)
+    -> [(id: String, window: Int?)]
+  {
+    let key = p.id + "\u{0}" + p.baseURL
+    if !refresh, let cached = modelWindows.get(key) { return cached }
+    let info = (try? ModelClient(provider: p, key: credential(for: p, environment: environment))
+      .listModelInfo(timeout: timeout)) ?? []
+    modelWindows.set(key, info)
+    return info
+  }
+
+  /// The window compaction works against: the provider setting, else what the endpoint reports
+  /// for this model, else 128k.
+  func contextWindow(_ p: ModelProvider, model: String) -> Int {
+    if let window = p.contextWindow { return window }
+    return modelInfo(p, timeout: 3).first { $0.id == model }?.window ?? ModelProvider.defaultContextWindow
   }
 
   func loomAgentSetup(
@@ -287,6 +306,7 @@ extension Store {
     return LoomAgentSetup(
       provider: p, model: name, key: credential(for: p, environment: environment),
       sessions: root.appendingPathComponent("loom-agent"),
+      contextWindow: contextWindow(p, model: name),
       skills: LoomResources.discover(.skill, profile: root, project: project),
       prompts: LoomResources.discover(.prompt, profile: root, project: project))
   }
@@ -312,4 +332,12 @@ extension Store {
     }
     throw LoomError("请为服务商 \(all[0].name) 设置默认模型，或在输入框下方选择模型。")
   }
+}
+
+/// Per-process cache of provider model listings.
+final class ModelWindowCache: @unchecked Sendable {
+  private let lock = NSLock()
+  private var entries = [String: [(id: String, window: Int?)]]()
+  func get(_ key: String) -> [(id: String, window: Int?)]? { lock.withLock { entries[key] } }
+  func set(_ key: String, _ value: [(id: String, window: Int?)]) { lock.withLock { entries[key] = value } }
 }

@@ -20,6 +20,7 @@ final class Lease {
 
 public final class Store {
   let runtime = AgentRuntime()
+  let modelWindows = ModelWindowCache()
   private var launchEnvironment = LaunchEnvironment.fast
   public func useEnvironment(_ environment: LaunchEnvironment) {
     mutex.withLock { launchEnvironment = environment }

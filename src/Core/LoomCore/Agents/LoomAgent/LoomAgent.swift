@@ -7,6 +7,7 @@ struct LoomAgentSetup {
   let key: String?
   /// `<profile>/loom-agent`: one `LoomSession` JSON file per native session.
   let sessions: URL
+  var contextWindow = ModelProvider.defaultContextWindow
   var skills: [AgentResource] = []
   var prompts: [AgentResource] = []
   /// `/compact [focus]` typed by the user; handled by the harness instead of the model.
@@ -31,7 +32,7 @@ extension AgentCall {
     let tools = LoomTools(
       root: directory, access: access, environment: env, cancellation: cancellation,
       deadline: deadline, readRoots: setup.readRoots)
-    let compactor = LoomCompactor(window: setup.provider.contextWindow ?? ModelProvider.defaultContextWindow)
+    let compactor = LoomCompactor(window: setup.contextWindow)
     // Native session: reload the saved history; otherwise start one from Loom's replay prompt.
     var sessionID = resume ?? UUID().uuidString
     var session = LoomSession()

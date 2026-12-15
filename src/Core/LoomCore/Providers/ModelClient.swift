@@ -42,6 +42,13 @@ struct ModelClient {
   // MARK: Model list
 
   func listModels(timeout: TimeInterval = 10) throws -> [String] {
+    try listModelInfo(timeout: timeout).map(\.id)
+  }
+
+  /// Model IDs with the context window the endpoint reports, when it does (OpenAI-compatible
+  /// relays and OpenRouter: `context_length`; Anthropic: `max_input_tokens`; Gemini:
+  /// `inputTokenLimit`).
+  func listModelInfo(timeout: TimeInterval = 10) throws -> [(id: String, window: Int?)] {
     let stream = ModelStream(try request("/models", body: nil))
     defer { stream.cancel() }
     let deadline = ProcessInfo.processInfo.systemUptime + timeout
@@ -52,9 +59,16 @@ struct ModelClient {
     guard let obj = try? JSONSerialization.jsonObject(with: data) as? JSON,
       let list = (obj["data"] ?? obj["models"]) as? [JSON]
     else { throw LoomError("服务商没有返回可识别的模型列表") }
-    return list.compactMap { ($0["id"] ?? $0["name"]) as? String }
-      .map { $0.hasPrefix("models/") ? String($0.dropFirst(7)) : $0 }
-      .filter { $0.utf8.count <= 128 && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil }
+    return list.compactMap { item -> (id: String, window: Int?)? in
+      guard var id = (item["id"] ?? item["name"]) as? String else { return nil }
+      if id.hasPrefix("models/") { id = String(id.dropFirst(7)) }
+      guard id.utf8.count <= 128, id.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+        return nil
+      }
+      let keys = ["context_length", "context_window", "max_input_tokens", "inputTokenLimit", "max_context_length"]
+      let window = keys.lazy.compactMap { (item[$0] as? NSNumber)?.intValue }.first { $0 >= 1024 }
+      return (id, window)
+    }
   }
 
   /// Short, fixed explanation for an HTTP failure. The upstream message is kept only when it is

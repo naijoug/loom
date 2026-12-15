@@ -36,6 +36,32 @@ extension Workspace {
     }
   }
 
+  /// The provider the Loom Agent uses here: the conversation's, the one picked for a new
+  /// chat, the Loom Agent default, then the first provider with a model.
+  var loomProvider: ModelProvider? {
+    let value = item.map { $0.agent == .loom ? $0.model : nil }
+      ?? (model.isEmpty ? localAgents.first { $0.agent == .loom }?.model : model)
+    if let id = value.flatMap(ProviderModel.init)?.provider,
+      let p = providers.first(where: { $0.id == id })
+    {
+      return p
+    }
+    return providers.first { firstModel(of: $0) != nil }
+  }
+
+  /// A provider's default model, else its first listed one, else one loomd reported for it.
+  func firstModel(of p: ModelProvider) -> String? {
+    p.defaultModel ?? p.models.first
+      ?? modelLists[.loom]?.lazy.compactMap(ProviderModel.init).first { $0.provider == p.id }?.model
+  }
+
+  /// `provider/model` reads as "Provider name · model" for the Loom Agent.
+  func displayModel(_ value: String, agent: Agent) -> String {
+    guard agent == .loom, let ref = ProviderModel(value) else { return value }
+    let name = providers.first { $0.id == ref.provider }?.name ?? ref.provider
+    return name + " · " + ref.model
+  }
+
   var loomNeedsProvider: Bool {
     agent == .loom && item == nil
       && localAgents.first(where: { $0.agent == .loom }).map { $0.enabled && !$0.available } == true
@@ -91,6 +117,8 @@ extension Workspace {
     do {
       let settings = try db.localAgents()
       if settings != localAgents { localAgents = settings }
+      let found = (try? db.providers()) ?? []
+      if found != providers { providers = found }
       if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
         agent = first.agent
         model = ""
