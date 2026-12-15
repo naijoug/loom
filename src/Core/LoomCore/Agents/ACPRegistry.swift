@@ -5,7 +5,8 @@ import Foundation
 
 extension Store {
   func registeredAgents() throws -> [Agent] {
-    try Agent.builtIns
+    // The Loom Agent leads: it is the default when a provider is configured.
+    try [.loom] + Agent.builtIns
       + rows("SELECT id FROM acp_agents ORDER BY id").compactMap {
         $0[0].flatMap(Agent.init(rawValue:))
       }

@@ -32,6 +32,21 @@ struct EmptyState: View {
         .multilineTextAlignment(.center)
         .lineSpacing(3)
       }
+      if workspace.loomNeedsProvider {
+        HStack(spacing: 10) {
+          Image(systemName: "key.horizontal").foregroundStyle(Palette.accent)
+          Text("Loom Agent 直接调用模型 API。先添加一个服务商：DeepSeek、OpenAI、Gemini 的 API Key，或本机中转地址。")
+            .font(Typo.ui)
+            .foregroundStyle(Palette.text)
+            .fixedSize(horizontal: false, vertical: true)
+          Button("添加服务商") { workspace.page = .settings }
+            .buttonStyle(.loom(.primary, small: true))
+            .accessibilityIdentifier("loom-add-provider")
+        }
+        .padding(12)
+        .frame(maxWidth: 520)
+        .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Theme.corner))
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(24)

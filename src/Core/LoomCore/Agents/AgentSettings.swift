@@ -20,6 +20,9 @@ public struct LocalAgentSettings: Identifiable, Equatable {
       throw LoomError("\(agent.name) is disabled. Enable it in Agent Settings.")
     }
     guard let resolvedPath else {
+      if agent == .loom {
+        throw LoomError("Loom Agent 需要先在 Agent 设置里添加一个模型服务商。")
+      }
       throw LoomError("Cannot find \(agent.name). Choose its executable in Agent Settings.")
     }
     return URL(fileURLWithPath: resolvedPath)
@@ -43,6 +46,7 @@ extension Agent {
     case .codex: return "Codex"
     case .claude: return "Claude Code"
     case .opencode: return "OpenCode"
+    case .loom: return "Loom Agent"
     case .acp(let key): return key + " (ACP)"
     }
   }
@@ -93,6 +97,13 @@ extension Store {
     ).first
     let path = row?[1]
     let snapshot = snapshot ?? environment
+    if agent == .loom {
+      // The Loom Agent runs inside loomd; it is usable once a model provider exists.
+      return LocalAgentSettings(
+        environment: snapshot, agent: agent, enabled: row?[0] != "0", path: nil, model: row?[2],
+        resolvedPath: try providers().isEmpty
+          ? nil : URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path)
+    }
     let launcher = try acpLauncher(agent)
     return LocalAgentSettings(
       acp: launcher, environment: snapshot, agent: agent, enabled: row?[0] != "0", path: path,

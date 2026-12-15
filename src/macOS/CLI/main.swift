@@ -25,14 +25,17 @@ func main() async throws -> Int32 {
   let cli = CLI(a: a, machine: machine, db: db, mutationID: mutationID)
   if let code = try await cli.terminalCommand() { return code }
   if let code = try await cli.agentSetupCommand() { return code }
+  if let code = try await cli.providerCommand() { return code }
+  if let code = try cli.resourceCommand() { return code }
   if let code = try await cli.runtimeCommand() { return code }
   // Commands that start agents need the login-shell environment first.
   if ["agent", "chat", "research"].contains(w[0])
-    && ["list", "new", "doctor", "send", "ask", "retry"].contains(w[1])
+    && ["list", "new", "doctor", "send", "ask", "retry", "run"].contains(w[1])
   {
     db.useEnvironment(
       await ShellEnvironment.shared.snapshot(terminal: a.flags.contains("--terminal-env")))
   }
+  if let code = try await cli.agentRunCommand() { return code }
   if let code = try await cli.agentCommand() { return code }
   if let code = try cli.projectCommand() { return code }
   return try await cli.conversationCommand()

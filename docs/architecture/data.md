@@ -11,6 +11,10 @@
     ├── runtime.sqlite          当前库，loomd 独占写入
     ├── locks/<conversation>    回合租约（OS 文件锁，跨宿主互斥）
     ├── checkpoints/<hash>.git  每个 Git 项目一个私有裸仓库，存回合前后快照
+    ├── provider-keys.json      模型服务商的 API Key（0600，只由 loomd 读写）
+    ├── loom-agent/<id>.json    Loom Agent 的原生会话：压缩摘要、文件清单与切点之后的消息（0600）
+    ├── skills/<name>/SKILL.md  Loom 管理的 skill（`loom skill new|add`）
+    ├── prompts/<name>.md       Loom 管理的提示模板（`loom prompt new|add`）
     └── workspaces/<conversation>  无项目 Research 的独立工作目录
 ```
 
@@ -37,6 +41,7 @@
 | `reads` | 每个会话已读到的回合；升级时把已有的已结束回合记为已读 |
 | `turn_metrics` | 每回合的开始/结束时间（Unix 秒）、输入/缓存读/缓存写/输出/推理 token、上下文占用与窗口、费用（百万分之一美元）、失败类别 `errorKind`；旧回合没有这一行（[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)） |
 | `queued_turns` | 按会话维护的下一轮待发队列（顺序、草稿、附件路径、模型变更、权限意图、请求编号、状态与说明）；权限列约束为 `read`/`ask`/`auto`，不持久化 `full`（[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)） |
+| `model_providers` | Loom Agent 的模型服务商设置（JSON 正文与排序），不含 Key（[ModelProvider.swift](../../src/Core/LoomCore/Providers/ModelProvider.swift)） |
 | `checkpoints` | 可写 Chat 回合的快照：私有仓库路径、前后树 ID、文件数、增删行数、`overlap`（[Checkpoints.swift](../../src/Core/LoomCore/Storage/Checkpoints.swift)） |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |

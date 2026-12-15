@@ -19,6 +19,7 @@
 - 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
 - 主按钮、运行中的点和状态标签取当前 Agent 的配色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
+- 新建页默认选 Loom Agent。没有服务商时它仍出现在 Agent 列表里，空白页提示添加服务商并跳到设置。
 - 启动后后台读取登录 shell 环境（`hydrateEnvironment`），完成前先显示已找到的 Agent。
 - 所有写操作都走 `DaemonClient`，App 本身不打开数据库。
 
@@ -39,7 +40,7 @@ src/macOS/App/
 │   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限
 │   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
-│   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、通知分区、版本与命令行
+│   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、模型服务商、通知分区、版本与命令行
 │   └── Attention/           通知中心、Dock 角标、菜单栏面板、状态点
 ├── Resources/AppIcon.icon   应用图标（Icon Composer 文档）
 └── Components/              多个功能共用的视图
@@ -63,7 +64,7 @@ src/macOS/App/
 | [Features/Conversations/Composer/](../../src/macOS/App/Features/Conversations/Composer/) | 输入框、排队条、@ 文件弹窗，`Pickers/` 为项目、Agent、模型、权限弹出面板 |
 | [Components/Markdown/](../../src/macOS/App/Components/Markdown/) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |
 | [Features/Terminals/](../../src/macOS/App/Features/Terminals/) | 终端启动页、会话标签、SwiftTerm 视图（`NativeTerminalView` 同时编入 UITests） |
-| [Features/Settings/](../../src/macOS/App/Features/Settings/) | Agent 设置、测试连接、添加 ACP Agent、通知分区；「版本与命令行」分区显示 App 与 `loomd` 版本、等待切换的原因（关闭终端可立即切换），并把包内 `Contents/Helpers/loom` 链接到 `~/.local/bin/loom`（只替换符号链接，不覆盖普通文件；PATH 里没有该目录时给出提示） |
+| [Features/Settings/](../../src/macOS/App/Features/Settings/) | Agent 设置、测试连接、添加 ACP Agent、模型服务商（`ProviderSettings`：预设、编辑、测试、删除，Key 只写不读）、通知分区；「版本与命令行」分区显示 App 与 `loomd` 版本、等待切换的原因（关闭终端可立即切换），并把包内 `Contents/Helpers/loom` 链接到 `~/.local/bin/loom`（只替换符号链接，不覆盖普通文件；PATH 里没有该目录时给出提示） |
 | [Features/Attention/](../../src/macOS/App/Features/Attention/) | `AttentionCenter`：比较两次状态，发系统通知（审批带允许和拒绝按钮）、更新 Dock 角标、处理通知点击；状态点 `AttentionIndicator`；菜单栏面板 |
 | [Components/](../../src/macOS/App/Components/) | 设计系统、各 Agent 的图标与配色、运行动画、共用小控件 |
 | [Resources/AppIcon.icon](../../src/macOS/App/Resources/AppIcon.icon) | 应用图标：深色底（`#1C1D2A`）上斜向编织的 3×3 平纹，经线 `#7B7BFF`、纬线 `#5A5AE0` 上下交错，寓意 Loom（织布机）把多个 Agent 织到一起。图层是 SVG，Xcode 编译为 `Assets.car`，并为 macOS 26 之前的系统生成 `AppIcon.icns`。`project.yml` 用 `fileTypes.icon` 把 `.icon` 当作单个资源，`ASSETCATALOG_COMPILER_APPICON_NAME` 设为 `AppIcon`。生成脚本与预览在 `.designs/app-icon-2026-12-14/` |

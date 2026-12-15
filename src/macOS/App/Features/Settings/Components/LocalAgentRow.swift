@@ -22,7 +22,7 @@ struct LocalAgentRow: View {
             StateTag(settings: settings)
           }
           Text(summary).font(Typo.caption).foregroundStyle(Palette.text2)
-          if let path = settings.resolvedPath {
+          if let path = settings.resolvedPath, settings.agent != .loom {
             Text(path)
               .font(Typo.monoSmall)
               .foregroundStyle(Palette.text3)
@@ -33,7 +33,9 @@ struct LocalAgentRow: View {
         }
         Spacer(minLength: 8)
         if checking { ProgressView().controlSize(.small) }
-        if settings.resolvedPath == nil {
+        if settings.resolvedPath == nil && settings.agent == .loom {
+          EmptyView()
+        } else if settings.resolvedPath == nil {
           Button("选择程序…") { chooseProgram() }.buttonStyle(.loom(small: true))
         } else {
           Menu {
@@ -60,8 +62,10 @@ struct LocalAgentRow: View {
               }
             }
             Button("默认模型…") { editingModel = true }
-            Divider()
-            Button("选择程序…") { chooseProgram() }
+            if settings.agent != .loom {
+              Divider()
+              Button("选择程序…") { chooseProgram() }
+            }
             if settings.path != nil {
               Button("恢复自动检测") { save(enabled: settings.enabled, path: nil, model: settings.model) }
             }
@@ -145,6 +149,10 @@ struct LocalAgentRow: View {
   }
 
   private var summary: String {
+    if settings.agent == .loom {
+      if settings.resolvedPath == nil { return "Loom 自带的 Agent，在下方添加模型服务商后可用。" }
+      return "Loom 自带 · " + (settings.model.map { "默认模型 " + $0 } ?? "使用第一个服务商的默认模型")
+    }
     if settings.resolvedPath == nil { return "未检测到可执行文件，可手动选择程序。" }
     if settings.agent.isCustomACP { return "ACP · 仅用于明确授权的 Chat" }
     return settings.model.map { "默认模型 · " + $0 } ?? "跟随 Agent 自身的默认模型"
@@ -214,7 +222,7 @@ struct StateTag: View {
   var body: some View {
     let (text, color): (String, Color) =
       settings.resolvedPath == nil
-      ? ("未找到", Palette.warning) : settings.enabled ? ("已启用", Palette.success) : ("已停用", Palette.text3)
+      ? (settings.agent == .loom ? "未配置服务商" : "未找到", Palette.warning) : settings.enabled ? ("已启用", Palette.success) : ("已停用", Palette.text3)
     StatusPill(text: text, tint: color)
   }
 }

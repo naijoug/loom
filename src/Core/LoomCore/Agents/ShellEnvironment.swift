@@ -89,7 +89,7 @@ public struct LaunchEnvironment: Codable, Equatable, Sendable {
   {
     let keys: Set<String>
     switch agent {
-    case .acp: keys = []  // Use the registered program’s own login and normal config directories.
+    case .acp, .loom: keys = []  // Use the registered program’s own login and normal config directories.
     case .codex: keys = Self.openAI
     case .claude: keys = Self.claudeKeys
     case .opencode:

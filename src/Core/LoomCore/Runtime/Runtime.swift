@@ -150,7 +150,7 @@ struct RuntimeConfiguration {
     switch conversation.agent {
     case .codex: paths = [(env["CODEX_HOME"] ?? home + "/.codex") + "/config.toml"]
     case .claude: paths = [(env["CLAUDE_CONFIG_DIR"] ?? home + "/.claude") + "/settings.json"]
-    case .acp: paths = []
+    case .acp, .loom: paths = []
     case .opencode:
       paths = [
         env["OPENCODE_CONFIG"] ?? xdg + "/opencode/opencode.json", xdg + "/opencode/opencode.jsonc",

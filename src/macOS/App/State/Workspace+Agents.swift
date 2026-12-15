@@ -28,11 +28,23 @@ extension Workspace {
 
   var availableAgents: [LocalAgentSettings] { localAgents.filter(\.available) }
 
+  /// Agents the composer offers. An enabled Loom Agent stays listed before a provider exists,
+  /// so the default choice can point the user at setup instead of disappearing.
   var composers: [LocalAgentSettings] {
-    availableAgents.filter { kind == .chat || !$0.agent.isCustomACP }
+    localAgents.filter {
+      ($0.available || ($0.agent == .loom && $0.enabled)) && (kind == .chat || !$0.agent.isCustomACP)
+    }
   }
 
-  var terminalAgents: [LocalAgentSettings] { availableAgents.filter { !$0.agent.isCustomACP } }
+  var loomNeedsProvider: Bool {
+    agent == .loom && item == nil
+      && localAgents.first(where: { $0.agent == .loom }).map { $0.enabled && !$0.available } == true
+  }
+
+  /// Terminals launch installed CLIs; the Loom Agent and ACP launchers have no TUI.
+  var terminalAgents: [LocalAgentSettings] {
+    availableAgents.filter { !$0.agent.isCustomACP && $0.agent != .loom }
+  }
 
   var selectedAgent: LocalAgentSettings? {
     if item == nil && kind == .research && agent.isCustomACP { return nil }

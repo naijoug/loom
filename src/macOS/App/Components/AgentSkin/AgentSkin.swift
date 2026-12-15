@@ -72,6 +72,7 @@ extension Agent {
     case .codex: .codex
     case .opencode: .opencode
     case .acp: .acp
+    case .loom: .loom
     }
   }
   var tint: Color { skin.primary }

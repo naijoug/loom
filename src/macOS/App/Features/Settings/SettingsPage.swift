@@ -62,6 +62,7 @@ struct SettingsPage: View {
           .font(Typo.caption)
           .foregroundStyle(Palette.text3)
           .padding(.leading, 4)
+          ProviderSettings(workspace: workspace)
           NotificationSettings()
           RuntimeSettings(workspace: workspace)
         }

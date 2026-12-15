@@ -52,14 +52,30 @@ extension DaemonHost {
         fields["resolved"] = s.resolvedPath
         return fields
       }
-    case "agent.doctor": return try db.agentSettings(agent(), snapshot: env).diagnostics()
-    case "agent.testModel": return try db.agentSettings(agent(), snapshot: env).testModel()
+    case "agent.doctor":
+      if try agent() == .loom { return try db.loomDiagnostics(environment: env ?? db.environment) }
+      return try db.agentSettings(agent(), snapshot: env).diagnostics()
+    case "agent.testModel":
+      if try agent() == .loom {
+        let s = try db.agentSettings(.loom, snapshot: env)
+        let setup = try db.loomAgentSetup(model: nil, agentDefault: s.model, environment: s.environment)
+        return try db.testProvider(setup.provider.id, model: setup.model, environment: s.environment)
+      }
+      return try db.agentSettings(agent(), snapshot: env).testModel()
+    case "provider.list": return try wireValue(db.providers())
+    case "resource.list":
+      guard let kind = AgentResource.Kind(rawValue: p["kind"] ?? "") else { throw LoomError("Unknown kind") }
+      return try wireValue(db.agentResources(kind, project: p["project"]))
+    case "provider.test":
+      return try db.testProvider(p.field("id"), model: p["model"], environment: env)
+    case "provider.models": return try db.remoteModels(p.field("id"), environment: env)
     case "acp.models":
       let settings = try db.agentSettings(agent(), snapshot: env)
       guard let acp = settings.acp else { throw LoomError("ACP backend required") }
       return try acp.models(
         agent: settings.agent, executable: settings.executable(), snapshot: settings.environment)
     case "agent.models":
+      if p["agent"] == "loom" { return try db.loomModels() }
       // Older clients send no agent and mean OpenCode.
       let settings = try db.agentSettings(p["agent"] == nil ? .opencode : agent(), snapshot: env)
       return try settings.agent == .codex ? settings.codexModels() : settings.openCodeModels()
@@ -150,6 +166,31 @@ extension DaemonHost {
             db.researchForRequest(
               p.field("request"), question: p.field("question"), project: p["project"],
               agent: agent(), model: p["model"]))
+        case "provider.save":
+          let provider = try JSONDecoder().decode(
+            ModelProvider.self, from: Data(p.field("provider").utf8))
+          try db.saveProvider(provider, key: p["key"])
+          result = true
+        case "resource.create", "resource.import", "resource.remove":
+          guard let kind = AgentResource.Kind(rawValue: p["kind"] ?? "") else {
+            throw LoomError("Unknown kind")
+          }
+          switch method {
+          case "resource.create":
+            result = try db.createAgentResource(kind, name: p.field("name"), description: p["description"])
+          case "resource.import":
+            result = try wireValue(db.importAgentResource(kind, from: p.field("path")))
+          default:
+            try db.removeAgentResource(kind, name: p.field("name"))
+            result = true
+          }
+        case "provider.delete":
+          let id = try p.field("id")
+          if let model = try db.agentSettings(.loom).model, ProviderModel(model)?.provider == id {
+            throw LoomError("Loom Agent 的默认模型还在使用这个服务商，请先改掉。")
+          }
+          try db.deleteProvider(id)
+          result = true
         case "agent.save":
           try db.saveAgent(
             agent(), enabled: p["enabled"] == "1", path: p["path"], model: p["model"])

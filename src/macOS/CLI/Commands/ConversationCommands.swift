@@ -6,8 +6,8 @@ import LoomCore
 // loomd and streams it to the terminal. Ctrl-C cancels; the exit code reflects the turn status.
 
 /// `--access ask|auto|full` picks who decides approvals; `--allow-write` is the older spelling of ask.
-private func accessMode(_ a: Args) throws -> AccessMode {
-  guard let raw = a.options["--access"] else { return a.flags.contains("--allow-write") ? .ask : .read }
+func accessMode(_ a: Args, default fallback: AccessMode = .read) throws -> AccessMode {
+  guard let raw = a.options["--access"] else { return a.flags.contains("--allow-write") ? .ask : fallback }
   guard let mode = AccessMode(rawValue: raw), AccessMode.chat.contains(mode) else {
     throw Usage("--access must be ask, auto or full")
   }
@@ -211,6 +211,16 @@ extension CLI {
         question = try a.question()
       }
     }
+    return try streamTurn(
+      c, question: question, request: request, seconds: seconds, access: accessMode(a), retryOf: retryOf)
+  }
+
+  /// Run one turn in the foreground: Ctrl-C stops it, approvals are asked in the terminal, the
+  /// answer streams to stdout and events go to stderr (or JSON lines with --json).
+  func streamTurn(
+    _ c: Conversation, question: String, request: String, seconds: Int, access: AccessMode,
+    retryOf: String?
+  ) throws -> Int32 {
     let stop = Cancellation()
     signal(SIGINT, SIG_IGN)
     let signalSource = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
@@ -218,7 +228,6 @@ extension CLI {
     signalSource.resume()
     defer { signalSource.cancel() }
     var reused = false
-    let access = try accessMode(a)
     let turn = try db.send(
       c.id, question: question, request: request,
       access: access, cancellation: stop, timeout: Double(seconds),
