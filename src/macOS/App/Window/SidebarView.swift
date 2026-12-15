@@ -42,6 +42,7 @@ struct SidebarView: View {
       .scrollIndicators(.never)
       Rectangle().fill(Palette.line).frame(height: 1)
       VStack(spacing: 2) {
+        if workspace.botSupported { botRow }
         pageRow("终端", symbol: "terminal", id: "open-terminals", page: .terminals)
         pageRow(
           "Agent 设置", symbol: "slider.horizontal.3", id: "agent-settings", page: .settings,
@@ -90,8 +91,12 @@ struct SidebarView: View {
   @ViewBuilder private var history: some View {
     // Conversations that need the user come first; within a state, latest activity first.
     let states = workspace.statuses
+    // Bot conversations (in bot workspaces) open from the Bot row, not the conversation list.
+    let botPaths = workspace.botProjectPaths
+    let botProjects = Set(workspace.projects.filter { botPaths.contains($0.path) }.map(\.id))
     let items = workspace.items.enumerated().filter {
-      query.isEmpty || $0.element.title.localizedCaseInsensitiveContains(query)
+      !botProjects.contains($0.element.project ?? "")
+        && (query.isEmpty || $0.element.title.localizedCaseInsensitiveContains(query))
     }
     .sorted {
       let a = states[$0.element.id], b = states[$1.element.id]
@@ -162,6 +167,26 @@ struct SidebarView: View {
         }
       }
     }
+  }
+
+  /// The resident bot: opens its conversation and shows whether it wants attention.
+  private var botRow: some View {
+    let bot = workspace.bots.first
+    let selected = workspace.page == .conversations && workspace.bot(for: workspace.selected) != nil
+    let state = bot?.conversation.flatMap { workspace.statuses[$0]?.attention } ?? .idle
+    return Button {
+      workspace.openBot(bot?.id ?? Bot.defaultID)
+    } label: {
+      HStack(spacing: 9) {
+        AgentBadge(agent: bot?.agent ?? .loom, size: 16).frame(width: 16)
+        Text(bot.map { "Bot · " + $0.name } ?? "Bot")
+        Spacer(minLength: 0)
+        AttentionIndicator(attention: state, tint: Palette.accent)
+      }
+    }
+    .buttonStyle(RowButtonStyle(selected: selected))
+    .help("常驻助理：记得你的偏好，可定时做事")
+    .accessibilityIdentifier("open-bot")
   }
 
   private func pageRow(

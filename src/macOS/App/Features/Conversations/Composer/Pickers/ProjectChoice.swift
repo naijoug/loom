@@ -26,7 +26,8 @@ struct ProjectChoice: View {
           }
         }
         PickerList(count: workspace.projects.count, visible: 6) {
-            ForEach(workspace.projects) { project in
+            // Bot workspaces are not projects to pick.
+            ForEach(workspace.projects.filter { !workspace.botProjectPaths.contains($0.path) }) { project in
               PickerRow(
                 title: project.name,
                 detail: (project.path as NSString).abbreviatingWithTildeInPath,

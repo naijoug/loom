@@ -14,6 +14,7 @@ import SwiftUI
 //   Workspace+Agents     local agents, login-shell environment and model choice
 //   Workspace+Projects   projects, research sources and the @-reference file index
 //   Workspace+Runtime    loomd version, switching to the bundled loomd after an update
+//   Workspace+Bot        the resident Loom Bot: open, quick ask, save
 //
 // Swift has no "type-private across files", so state the extensions touch is internal.
 // Views must not write those bookkeeping properties; only Workspace and its extensions do.
@@ -89,6 +90,8 @@ struct SourcePreview {
   @Published var localAgents = [LocalAgentSettings]()
   /// Model providers for the Loom Agent (empty for a loomd without `providers`).
   @Published var providers = [ModelProvider]()
+  /// Resident bots (Loom Bot); empty for a loomd without `bot`.
+  @Published var bots = [Bot]()
   /// Loom Agent is the default; it needs a model provider before its first turn.
   @Published var agent = Agent.loom {
     didSet { if agent != oldValue { newAccess = .ask } }
@@ -182,6 +185,7 @@ struct SourcePreview {
   @Published private(set) var chatQueueSupported = false
   /// loomd accepts `run.steer` (Loom Agent turns only).
   @Published private(set) var steerSupported = false
+  @Published private(set) var botSupported = false
   /// loomd's version: nil until read, or for a loomd too old to report one.
   @Published var runtimeVersion: LoomVersion?
   @Published var runtimeInfoLoaded = false
@@ -228,6 +232,11 @@ struct SourcePreview {
         if checkpoint != checkpointSupported { checkpointSupported = checkpoint }
         let steer = server.capabilities.contains("steer")
         if steer != steerSupported { steerSupported = steer }
+        let bot = server.capabilities.contains("bot")
+        if bot != botSupported {
+          botSupported = bot
+          refreshBots()
+        }
         let capabilitiesChanged = !connected || attention != attentionSupported
           || retry != chatRetrySupported || chatModel != chatModelSupported
           || timeline != timelineSupported || queue != chatQueueSupported
