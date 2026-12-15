@@ -6,6 +6,24 @@
 
 自托管的 Web/移动端 Agent 工作台，也有桌面伴侣 App 和云托管版。支持 Claude Code、Codex、Cursor CLI、OpenCode，能自动发现本机已有的全部原生会话。
 
+## 功能全景与技术架构
+
+**浏览器或桌面 → 会话 REST 与实时 WebSocket → Provider 进程与原生历史**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 发现与登录 | 服务器扫描项目和各 Agent 的会话。用户在网页查找旧记录、固定常用会话，或从新草稿开始。网站账号和远端 CLI 的身份应分别配置。 | [项目说明](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/README.md) · [architecture](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/docs/architecture/README.md) |
+| 发送与插话 | 首次发送需要把临时对话接到原生会话。实时增量显示文本、调用和审批，部分适配器能把新消息插进运行边界，侧问可另取结论而保留主线。 | [realtime-stream](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/docs/architecture/02-realtime-stream.md) · [conversation-handoff](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/docs/architecture/03-conversation-handoff.md) |
+| 长历史 | 历史记录按需加载，实时区先显示尚未写回的增量，再和持久消息合并。上翻旧消息时需要保持当前位置，避免后台输出把用户拉到底部。 | [message-store-and-lazy-loading](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/docs/architecture/04-message-store-and-lazy-loading.md) · [scrolling](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/docs/architecture/05-scrolling.md) |
+| 工具和交付 | 工具视图区分不同调用和结果。文件、Git、工作树、内嵌 Shell 与浏览器任务支持直接复查，分叉 Claude 会话时另生成能续聊的原生标识。 | [tool-view](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/docs/architecture/06-tool-view.md) · [项目说明](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/README.md) |
+| 持续工作 | 后台任务与计划消息可在聊天之外查看。主机集中管理技能、MCP 和插件，移动端作为网页客户端使用同一服务。 | [项目说明](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/README.md) |
+
+### 运行路径与状态归属
+
+REST 建立会话并读取持久历史，WebSocket 网关把消息分配给运行注册表。适配器归一化各 Provider 的事件，注册表补序号和 ID 映射。客户端把历史数组与实时数组合成一条时间线，服务侧同步器维护会话索引。
+
+**源码入口**　[Claude运行](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/providers/list/claude/claude-runtime.provider.ts) · [Codex事件](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/providers/list/codex/codex-runtime.provider.ts) · [会话索引](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/database/repositories/sessions.db.ts) · [历史同步](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/providers/services/session-synchronizer.service.ts) · [工作树界面](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/src/modules/git-panel/hooks/useWorktreesController.ts) · [浏览器任务](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/server/modules/browser-use/browser-use-runtime.ts) · [计划消息](https://github.com/siteboon/claudecodeui/blob/92add9091948d9b1b91f7d6b781f83673ef20714/src/modules/chat/composer/useScheduledMessages.ts)
+
 ## 从指定消息分叉 Claude 会话
 
 选中一条消息作为分叉点时，新对话包含该条消息。用户可以尝试另一条解法，继续保留原对话。此处确认的是 Claude 记录的分叉，不涉及工作目录副本。
@@ -59,14 +77,14 @@
 |---|---|---|---|---|
 | A01 | **Worktree**（A01 Worktree 隔离） | 列出、创建、删除 worktree | A01：001、005、008、010、011、013、014、016、017、018 | 可借鉴 |
 | A03、A02 | **Git 面板**（A03 提交、推送与 PR；A02 Diff 审阅与行评论回送） | status、diff、暂存、提交、AI 生成提交信息、分支、fetch/pull/push、撤销 | A03：001、005、008、011、013、016、017、018；A02：005、008、009、010、014、016、018 | 可借鉴：Loom 无 git 视图 |
-| A06 | **回合中插话**（A06 回合中排队 / 引导） | 把用户消息投递进正在运行的回合，模型在下一个工具调用边界读取 | A06：001、005、018 | 可借鉴：Loom 已有下一轮排队，尚无回合中插话 |
-| A07 | **会话分叉**（A07 分叉、编辑早先消息） | 把对话截到某条消息，生成新的原生 provider 会话 | A07：001、005、006、007、011、018 | 可借鉴 |
+| A06 | **回合中插话**（A06 回合中排队 / 引导） | 把用户消息投递进正在运行的回合，模型在下一个工具调用边界读取 | A06：001、005、008、018 | 可借鉴：Loom 已有下一轮排队，尚无回合中插话 |
+| A07 | **会话分叉**（A07 分叉、编辑早先消息） | 把对话截到某条消息，生成新的原生 provider 会话 | A07：001、005、006、007、008、011、018 | 可借鉴 |
 | A09 | **侧问（side question）**（A09 侧问） | 回合进行中另开一个分叉问一个问题，不打断主回合 | A09：018 | 可借鉴 |
 | A13 | **运行通知**（A13 通知与注意力分级） | 桌面通知与 Webhook（回合结束、等待审批） | A13：004、005、006、008、011、013、019 | 已有：Loom 有系统通知；Webhook 无 |
 | A15 | **认证状态**（A15 错误归类与运行诊断） | 每个 provider 报告登录状态 | A15：002、010、019 | 已有（`agent doctor`） |
 | A16 | **后台任务列表**（A16 全局状态总览） | 列出回合结束后仍在运行的后台任务，可单独停止 | A16：002、004、011、013、018、019 | 可借鉴 |
 | A17 | **原生会话自动发现**（A17 导入 / 发现原生 CLI 会话） | 同步 Claude、Codex、Cursor、OpenCode 本机已有会话，在 UI 中续聊 | A17：007、018、019 | 可借鉴：Loom 只显示在 Loom 中创建的会话 |
-| A24 | **定时消息**（A24 定时任务与事件自动化） | 预约在某时刻向会话发送消息 | A24：001、003、008、010、013、014、015、018 | 可借鉴（低优先级） |
+| A24 | **定时消息**（A24 定时任务与事件自动化） | 预约在某时刻向会话发送消息 | A24：001、002、003、004、008、009、010、011、013、014、015、018 | 可借鉴（低优先级） |
 | A29 | **MCP / Skills 管理**（A29 MCP 与技能管理） | 读写各 CLI 的配置 | A29：002、003、007、010、013 | 不适用于当前范围 |
 | A29 | **工具开关**（A29 MCP 与技能管理） | Claude 工具默认全部禁用，用户逐项开启 | A29：002、003、007、010、013 | 已有类似（权限档位） |
 | A32 | **插件系统**（A32 插件 / 扩展） | 插件可加标签页和后端服务 | A32：003、008、015、017 | 不适用 |

@@ -6,6 +6,24 @@
 
 面向团队的「任务 + 工作流」型 ADE：一个任务包含多个会话（调研、设计、实现、评审），共享任务产物（研究文档、设计文档、实施计划），可以评论、跨机器继续。会话由桌面 App 启动的本机 daemon 或远程 daemon 执行，状态经云端 API 同步到桌面、网页和手机。2026-11 起核心开源，托管云服务因并入 Factory 停止接收新组织。[release-notes.md#L5-L12](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/release-notes.md#L5-L12)
 
+## 功能全景与技术架构
+
+**团队任务 → 阶段技能 → 工作站上的多个会话 → 产物、评论和审批**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 组织目标 | 一个任务容纳多轮会话、共享文件、审阅位置和历史。可以从 GitHub、Linear、Jira 的事项开始，研究、设计和实现不必放在一个无限增长的聊天中。 | [tasks](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/explanation/tasks.md) · [skills-workflows](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/guide/skills-workflows.md) |
+| 选择流程 | 小修改走 Oneshot，需要调查和设计讨论时选 RPI。技能驱动阶段执行，用户在阶段间审阅成果，下一轮从任务文件接手。 | [skills-workflows](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/guide/skills-workflows.md) |
+| 准备环境 | 工作空间定义所需仓库和准备方式，daemon 负责实际会话。仅使用远程工作站时可以关闭本机 daemon，桌面仍负责选择目标和协作。 | [local-daemon](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/guide/local-daemon.md) · [workspaces](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/guide/workspaces.md) |
+| 团队反馈 | 成员在任务中查看消息、文件和差异，针对结果提出意见。待决审批有独立权限校验，处理一条后还要确认其他成员是否仍有请求待处理。 | [tasks](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/explanation/tasks.md) · [first-session](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/tutorials/first-session.md) |
+| 自动会话 | 自动化可以创建新的运行上下文，任务历史串起机器上执行的过程和团队可以查看的产物。执行机的工作目录与共享任务文件应分开理解。 | [automation-sessions](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/docs/guide/automation-sessions.md) |
+
+### 运行路径与状态归属
+
+Riptide UI、API 与工作站 daemon 分开部署。API 记录任务会话及工作区准备状态，daemon 的事件工作流负责持久发布，客户端通过同步集合读取产物。审批决定由 API 事务处理，不能由本地面板直接伪造执行完成。
+
+**源码入口**　[准备状态](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-api/src/db/upsert-workspace-setup-row-for-task-session.ts) · [工作区说明](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-ui/src/lib/workspace-setup.ts) · [持久事件](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-daemon/src/effects/services/claude-sessions/workflows/process-events.ts) · [用量解析](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-daemon/src/agents/claudecode/token-usage.ts) · [审批事务](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-api/src/orpc/api/approvals/resolve.effect.ts) · [产物同步](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/apps/riptide-daemon/src/collections/electric/artifacts.ts) · [差异评审](https://github.com/humanlayer/humanlayer/blob/08f6748f390ce95281da36eb2e568ae04f55b09f/packages/ui/src/components/diff-review/code-view-stack.tsx)
+
 ## 最后一个审批完成后才恢复运行
 
 团队里可能有多人处理同一会话的多个请求。某位成员批准一项操作之后，其他成员仍需要知道还有什么没处理，谁已经做过决定。
@@ -62,11 +80,11 @@ API 在事务中读取请求、核对授权及 pending 状态，写入决定和�
 | A11 | **审批白名单**（A11 审批规则） | 产物目录读写、特定命令前缀、评论 MCP 工具自动放行 | A11：001、003、018 | 可借鉴：配合「自动审核」 |
 | A14 | **用量统计**（A14 用量与额度） | 统计 token 使用 | A14：001、002、007、010、013、015、017、019 | 可借鉴 |
 | A19 | **任务产物同步**（A19 项目知识与规格） | 研究、设计、计划文档存为任务文件，可在线评论 | A19：007、013、017 | 可借鉴 |
-| A24 | **自动化会话**（A24 定时任务与事件自动化） | `humanlayer automation run` 在 CI 中运行一个会话 | A24：001、003、008、010、012、013、015、018 | 可借鉴：`loom run` 已有同类能力 |
-| A25 | **RPI 工作流**（A25 多 Agent 编排、团队、工作流） | 问题 → 调研 → 设计讨论 → 结构大纲 → 实现 → PR；另有 PRD/TDD、Oneshot、Freeform | A25：002、003、004、010、011、015 | 可借鉴：与 Loom 调研模式衔接 |
-| A25 | **工作流 skills**（A25 多 Agent 编排、团队、工作流） | `/rpi:create-research` 等成对的 create / iterate 命令 | A25：002、003、004、010、011、015 | 可借鉴（作为提示模板） |
+| A24 | **自动化会话**（A24 定时任务与事件自动化） | `humanlayer automation run` 在 CI 中运行一个会话 | A24：001、002、003、004、008、009、010、011、012、013、015、018 | 可借鉴：`loom run` 已有同类能力 |
+| A25 | **RPI 工作流**（A25 多 Agent 编排、团队、工作流） | 问题 → 调研 → 设计讨论 → 结构大纲 → 实现 → PR；另有 PRD/TDD、Oneshot、Freeform | A25：001、002、003、004、010、011、013、015 | 可借鉴：与 Loom 调研模式衔接 |
+| A25 | **工作流 skills**（A25 多 Agent 编排、团队、工作流） | `/rpi:create-research` 等成对的 create / iterate 命令 | A25：001、002、003、004、010、011、013、015 | 可借鉴（作为提示模板） |
 | A33 | **远程 daemon 与无头运行**（A33 远程、Web、手机访问） | Linux / Windows / 私网主机；只用远程主机 | A33：001、003、004、005、006、007、008、010、011、012、013、015、017 | 不适用（当前范围是本机） |
-| A35 | **多人同时输入**（A35 多人协作） | 多个成员在同一个会话中提示 | A35：006 | 不适用 |
+| A35 | **多人同时输入**（A35 多人协作） | 多个成员在同一个会话中提示 | A35：001、006 | 不适用 |
 | A37 | **setup 命令与文件复制**（A37 项目脚本） | 新 worktree 自动运行 `bun install`，复制 `.env` 等 | A37：004、005、008 | 可借鉴 |
 | A38 | **任务 > 会话两层模型**（A38 任务看板与任务模型） | 一个任务下多个阶段会话，共享产物与评论 | A38：005 | 可借鉴：Loom 项目下的对话可按任务分组 |
 

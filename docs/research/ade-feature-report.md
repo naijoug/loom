@@ -1,6 +1,6 @@
 # ADE 功能报告
 
-> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+> 2026-12-14 补查　[逐款功能、架构与资料范围](products.md) · [按主题查原文](sources.html) · [开发参考](README.md)。沿用初查的产品样本与星数，已核实的功能项按新证据更新。
 
 2026-12-10。基于 [ADE 产品调研](ade-products.md) 中 19 个项目的源码笔记整理。笔记按 GitHub 星数从高到低编号为 001–019，放在 [ade/](ade/) 下。
 
@@ -81,11 +81,11 @@
 | 001 | [T3 Code](ade/001-t3code.md) | Electron、Web、Expo 手机端 | Node（Effect）本机服务，可装为用户后台服务 | Claude：官方 Agent SDK；Codex：app-server；Cursor、OpenCode、Kiro、Pi 各有 provider；其他走 ACP | 协议事件；审批经服务转给各客户端 | 本机服务的网络 API，默认只绑定 localhost | 服务端 SQLite，运行投影与待发输入索引 |
 | 002 | [Warp](ade/002-warp.md) | Rust 自研 GPU UI | 终端进程本身 | 自带 Agent；第三方 CLI 在终端里以原生界面运行；云端编排时读取 CLI 的会话记录 | 给各 CLI 安装插件，插件经 OSC 777 发出带版本的 JSON 事件 | 进程内 | 本机 SQLite，另有沙箱会话记录 |
 | 003 | [AionUi](ade/003-aionui.md) | Electron + React | Electron 主进程启动 AionCore（Rust）后端 | 外部 CLI 主要经 ACP；也有内置 Agent | ACP 权限请求 | Electron IPC | SQLite |
-| 004 | [cmux](ade/004-cmux.md) | Swift + AppKit，libghostty 渲染 | App 自身 | CLI 在终端里以原生界面运行 | Claude hooks 经 `--settings` 注入，另有 20 种 Agent 的 hook 配置；环境变量绑定终端；审批在终端里完成 | App 的 CLI 与 socket API | JSON 文件（hook 会话记录） |
+| 004 | [cmux](ade/004-cmux.md) | Swift + AppKit，libghostty 渲染 | App 自身 | CLI 在终端里以原生界面运行 | Claude hooks 经 `--settings` 注入，另有 20 种 Agent 的 hook 配置；环境变量绑定终端；支持的来源可在 Feed 或终端处理 | App 的 CLI 与 socket API | JSON 文件（hook 会话记录） |
 | 005 | [Vibe Kanban](ade/005-vibe-kanban.md) | React Web，Tauri 外壳 | Rust（Axum）本机服务 | Claude：双向 stream-json；Codex：app-server；Copilot 等：ACP；其余各有执行器 | 协议事件；Claude 审批走 `--permission-prompt-tool=stdio` + PreToolUse hooks | 本机 HTTP / WebSocket | SQLite（SQLx） |
 | 006 | [Happy](ade/006-happy.md) | 原生 iOS、Android；终端 CLI | `happy` CLI 包装进程 + 云端加密中继 | Claude：在终端时是原生界面，手机接管时改用 SDK 驱动；Codex：app-server | 协议事件；审批推送到手机 | 端到端加密中继 | 中继只存密文 |
 | 007 | [opcode](ade/007-opcode.md) | Tauri 2 + React | 无独立后台，Tauri Rust 端直接拉起子进程 | 每次发送启动 `claude -p … --output-format stream-json` | 只读流事件；固定跳过权限，没有审批 | Tauri IPC；可选 REST + WebSocket | SQLite + 直接读 `~/.claude/projects/` |
-| 008 | [Paradev](ade/008-paradev.md) | Electron + React | host-service + pty-daemon | CLI 在 PTY 终端里以原生界面运行 | 本机 HTTP hook 服务接收生命周期事件；审批在终端里完成 | Electron IPC | host-service 使用 SQLite 与 Drizzle |
+| 008 | [Paradev](ade/008-paradev.md) | Electron + React | host-service + pty-daemon | 终端用 PTY，受支持的 Chat 用 ACP | 终端用本机 HTTP hook 报告状态，Chat 可接收 ACP 审批 | Electron IPC | host-service 使用 SQLite 与 Drizzle |
 | 009 | [Plannotator](ade/009-plannotator.md) | 浏览器页面、VS Code 扩展 | Bun 本机服务（按需启动） | 不托管 Agent，通过各 Agent 的插件、hooks 介入 | `PermissionRequest` hook 拦截 `ExitPlanMode`，阻塞等待评审结果 | 本机 HTTP | 计划、批注及版本用 Markdown，版本旁保存 Agent 元数据 JSON |
 | 010 | [cc-haha](ade/010-cc-haha.md) | Electron + React；Ink TUI；手机端 | Bun 本机服务 | 自身就是一个终端 Agent；Antigravity 经 ACP | 自身事件 | HTTP + WebSocket | 按项目目录和会话 ID 保存 JSONL |
 | 011 | [Agent Orchestrator](ade/011-agent-orchestrator.md) | Electron + React；Flutter 手机端 | Go daemon；每个 Chat 会话一个独立的 provider host | TUI 模式：PTY 中运行原生 CLI；Chat 模式：Codex app-server、ACP（Claude 也经 ACP） | TUI 用 hooks，Chat 用协议事件 | 本机 HTTP；provider host 用回环 TCP + 能力令牌 | SQLite |
@@ -109,7 +109,7 @@
 | Claude CLI stream-json（`-p --output-format stream-json`） | 005、006、007、018 | 已用 |
 | Claude 双向 stream-json + `--permission-prompt-tool stdio` | 005、018 | [可写模式已启用](../../src/Core/LoomCore/Agents/AgentLaunch.swift#L35)，只读模式关闭提示 |
 | Claude 官方 Agent SDK | 001、012、014 | — |
-| ACP（Agent Client Protocol） | 001、003、005、010、011、015、018 | 已用（OpenCode、通用 ACP） |
+| ACP（Agent Client Protocol） | 001、003、005、008、010、011、015、018 | 已用（OpenCode、通用 ACP） |
 | 进程内 SDK | 017（pi） | — |
 | 单一 Agent 的服务 API | 013（OpenCode） | — |
 | 在终端中运行原生界面 | 002、004、006、008、011、016、019（外部终端） | 已有（终端页） |
@@ -163,11 +163,11 @@ TypeScript + Electron 占多数；原生 macOS 只有 cmux、Morph Code、Open I
 | 001 | T3 Code | ✓ | ✓ | ✓ | ✓ 四档 | ✓ | ✓ | ✓ | ✓ |
 | 002 | Warp | ✓ 自带 + CLI | ✓ | 部分（blocks） | 部分（自带 Agent） | ✓ | ✓ | ✓ | ✓ |
 | 003 | AionUi | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ？ |
-| 004 | cmux | ✓ 任意 CLI | 部分（恢复） | ✗ 原生界面 | 部分（终端内） | ✓ | ✓ | — | ✓ |
+| 004 | cmux | ✓ 任意 CLI | 部分（恢复） | ✗ 原生界面 | 部分（Feed 与终端） | ✓ | ✓ | — | ✓ |
 | 005 | Vibe Kanban | ✓ | ✓ | ✓ | ✓ 可选 | ✓ | ✓ | ？ | ✓ |
 | 006 | Happy | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 部分（包装） |
 | 007 | opcode | ✗ 仅 Claude | ✓ | ✓ | ✗ 跳过权限 | ✓ | ✓ | ✓ | ✗ |
-| 008 | Paradev | ✓ 任意 CLI | ✓ | 部分 | 部分（终端内） | ✓ | ✓ | ？ | ✓ |
+| 008 | Paradev | ✓ 任意 CLI | ✓ | 部分 | 部分（Chat 与终端） | ✓ | ✓ | ？ | ✓ |
 | 009 | Plannotator | — 评审层 | — | — | 部分（计划） | — | — | — | — |
 | 010 | cc-haha | 部分 | ✓ | ✓ | ✓ 五档 | ✓ | ✓ | ✓ | ✓ |
 | 011 | Agent Orchestrator | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -194,8 +194,8 @@ Loom 的基础功能已经完整，差距都在附加功能。
 | A03 | 提交、推送与 PR | 001、005、008、011、012、013、016、017、018 | 9 | 无 |
 | A04 | CI 与评审意见回送 Agent | 011、013 | 2 | 无 |
 | A05 | AI 辅助评审 | 002（生成评审内容）、009（引导式评审）、011（评审 Agent）、013（Walkthrough）、017（评审他人 PR） | 5 | 无 |
-| A06 | 回合中排队 / 引导 | 001、005、012、018 | 4 | 部分（loomd 下一轮排队，无引导） |
-| A07 | 分叉、编辑早先消息 | 001、005、006、007、011、012、018 | 7 | 无 |
+| A06 | 回合中排队 / 引导 | 001、005、008、012、018 | 5 | 部分（loomd 下一轮排队，无引导） |
+| A07 | 分叉、编辑早先消息 | 001、005、006、007、008、011、012、018 | 8 | 无 |
 | A08 | 检查点与回退 | 001、007、010、018 | 4 | 无 |
 | A09 | 侧问 | 012、018 | 2 | 无 |
 | A10 | 计划评审 | 005（计划模式）、009 | 2 | 无 |
@@ -210,10 +210,10 @@ Loom 的基础功能已经完整，差距都在附加功能。
 | A19 | 项目知识与规格 | 007（CLAUDE.md 编辑）、013（笔记、待办、计划）、014（任务产物）、017（SPEC 图、产物目录） | 4 | 部分（Research 报告） |
 | A20 | 后台升级或重启不中断 | 008（PTY fd 交接）、011（独立 provider host）、018（重启后自动续跑） | 3 | 部分（标为中断，下一回合续接） |
 | A21 | Agent 休眠与恢复 | 004、011 | 2 | 部分（空闲 5 分钟回收进程） |
-| A22 | 终端界面与结构化聊天切换 | 006、011 | 2 | 无（终端页与 Chat 分开） |
+| A22 | 终端界面与结构化聊天切换 | 006、008、011 | 3 | 无（终端页与 Chat 分开） |
 | A23 | 会话目标与自动继续 | 013；006 只显示 goal 状态 | 2 | 无 |
-| A24 | 定时任务与事件自动化 | 001、003、008、010、012、013、014、015、018 | 9 | 无 |
-| A25 | 多 Agent 编排、团队、工作流 | 002、003、004、010、011、014、015 | 7 | 无 |
+| A24 | 定时任务与事件自动化 | 001、002、003、004、008、009、010、011、012、013、014、015、018 | 13 | 无 |
+| A25 | 多 Agent 编排、团队、工作流 | 001、002、003、004、010、011、013、014、015 | 9 | 无 |
 | A26 | Agent 间消息 | 003（信箱）、004、015（群聊） | 3 | 无 |
 | A27 | 多模型并跑 | 013（Multi-run + Fusion） | 1 | 无 |
 | A28 | 把 App 能力开放给外部 Agent | 001（MCP）、004（CLI / socket）、005（MCP）、008（CLI / SDK / MCP）、009（MCP）、011（MCP） | 6 | 部分（`loom` CLI） |
@@ -223,7 +223,7 @@ Loom 的基础功能已经完整，差距都在附加功能。
 | A32 | 插件 / 扩展 | 003、008、012、015、017 | 5 | 无 |
 | A33 | 远程、Web、手机访问 | 001、003、004、005、006、007、008、010、011、012、013、014、015、017 | 14 | 无 |
 | A34 | IM 渠道 | 003、010、015 | 3 | 无 |
-| A35 | 多人协作 | 006、014 | 2 | 无 |
+| A35 | 多人协作 | 001（Labs 访客）、006、014 | 3 | 无 |
 | A36 | 内置浏览器与预览 | 003、004、005、008、010、011、012、013、015、018 | 10 | 无 |
 | A37 | 项目脚本 | 004（`cmux.json`）、005、008、014 | 4 | 无 |
 | A38 | 任务看板与任务模型 | 005（issue 看板）、014（任务 > 会话） | 2 | 无（对话按项目组织） |
@@ -244,10 +244,10 @@ Loom 的基础功能已经完整，差距都在附加功能。
   - A07 / A08：编辑早先的提示，只回退对话或连同文件回退到检查点；换 provider 或 fork 时按 16000 token 预算转移历史。
   - A11：推送前若会执行 git hook，每次都要确认；管理策略可限制最高档位。
   - A12：Auto 档交给 provider 的自动审核。
-  - A14、A24：用量、定时任务。
+  - A14、A24、A25：用量、定时任务、Labs 多阶段工作流。
   - A28：Claude Code、Codex 等外部 Agent 经 MCP 读线程、发消息。
   - A31：同一 Agent 用不同 `CLAUDE_CONFIG_DIR` 建多个实例。
-  - A33：局域网、Tailscale、手机端，离线排队。
+  - A33、A35：局域网、Tailscale、手机端，离线排队；Labs 单线程访客协作。
 
 ### 002 Warp
 
@@ -258,7 +258,7 @@ Loom 的基础功能已经完整，差距都在附加功能。
   - A14：`warp_harness_usage` 解析 Claude、Codex 用量。
   - A15：额度、限额、密钥、登录错误单独提示。
   - A16：集中查看本机与云端 Agent 会话。
-  - A25：云端编排与 Warp Factories。
+  - A24、A25：定时运行、云端编排与 Warp Factories。
   - A29：MCP、skills、规则统一管理。
 
 ### 003 AionUi
@@ -276,11 +276,12 @@ Loom 的基础功能已经完整，差距都在附加功能。
 ### 004 cmux
 
 - **底层**：Swift + libghostty 原生终端；环境变量绑定 surface，Claude hooks 经 `--settings` 注入。
-- **基础功能**：B1、B5、B6、B8；B2、B4 部分（会话恢复、终端内审批）；B3 不适用（原生界面）。
+- **基础功能**：B1、B5、B6、B8；B2、B4 部分（会话恢复、Feed 与终端审批）；B3 不适用（原生界面）。
 - **附加功能**：
   - A13：通知环与通知面板；按需要输入、权限、等待、完成、错误分类，识别否定句。
   - A16：竖向标签显示分支、PR、目录、端口、最新通知。
   - A21：空闲 Agent 超过上限时结束进程，回到标签时恢复。
+  - A24：事件规则可触发通知、RPC、命令和 webhook。
   - A25 / A26：`cmux claude-teams`；`cmux agent message` 跨工作区发消息，标注来源，32 KiB 上限。
   - A28：CLI 与 socket API。
   - A33：SSH 工作区、云端工作区、iOS。
@@ -329,10 +330,11 @@ Loom 的基础功能已经完整，差距都在附加功能。
 
 ### 008 Paradev
 
-- **底层**：Electron + host-service + pty-daemon；CLI 在 PTY 中运行，本机 HTTP hook 服务收事件。
+- **底层**：Electron + host-service + pty-daemon；终端用 PTY 和 HTTP hook，支持的 CLI 还可以切到 ACP Chat。
 - **基础功能**：B1、B2、B5、B6、B8；B3、B4 部分。
 - **附加功能**：
   - A01 / A02 / A03：每任务一个 worktree；diff 查看、评论、编辑，选中行发给 Agent；PR 检查与合并。
+  - A06 / A07 / A22：受支持的 CLI 可切换到 Chat，运行时引导或排队，分叉原生会话或交给另一 Agent 接续。
   - A13：侧栏状态、完成提示音、Dock 角标。
   - A20：升级时把 PTY master fd 交给新 daemon，终端不中断。
   - A24：定时或事件触发的自动化。
@@ -347,6 +349,7 @@ Loom 的基础功能已经完整，差距都在附加功能。
   - A02：本地改动或远程 PR 的行评论、建议代码，回送 Agent；支持 Git、jj、GitButler、Perforce、GitHub、GitLab。
   - A05：引导式评审，按「核心、影响、胶水」分章节。
   - A10：计划批注后批准或退回。
+  - A24：Inbox Routines 在指定机器定时运行，历史聚合到同一线程。
   - A28：Inbox 经 MCP 接入其他 Agent。
 
 ### 010 cc-haha
@@ -373,7 +376,7 @@ Loom 的基础功能已经完整，差距都在附加功能。
   - A20：provider host 独立于 daemon，重启和升级不中断回合。
   - A21：满足条件时停止空闲 Chat 的 provider host，打开时唤醒。
   - A22：同一会话在 TUI 与 Chat 间持久化交接。
-  - A25：主 Agent 规划并启动 worker。
+  - A24、A25：定时与事件触发，主 Agent 规划并启动 worker。
   - A28、A33、A36：MCP 服务；手机推送与审批；每个 worker 一个浏览器。
 
 ### 012 CloudCLI
@@ -403,7 +406,7 @@ Loom 的基础功能已经完整，差距都在附加功能。
   - A14 / A16：各 provider 用量与额度；跨项目状态总览。
   - A19：项目笔记、待办、计划，钉住的笔记加入上下文。
   - A23：Session Goals，每回合后由小模型判断继续、完成或卡住，有预算与次数上限。
-  - A24、A27：定时任务；同一提示发给最多 5 个模型，再合并结果。
+  - A24、A25、A27：定时任务、脚本工作流；同一提示发给最多 5 个模型，再合并结果。
   - A33、A36：多端继续；预览与元素拾取。
 
 ### 014 HumanLayer

@@ -8,6 +8,24 @@
 
 「Rust 写的安全、持久的个人 Agent 服务器」：一个二进制，所有命令在沙箱容器里执行，密钥不离开本机。README 给出了与 OpenClaw、Hermes Agent 的对比表：OpenClaw 约 110 万行应用代码，Hermes 约 15.2 万行，Moltis 约 27 万行 Rust，分 59 个 crate；Agent runner 与模型接口约 7500 行。[README.md](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/README.md)
 
+## 功能全景与技术架构
+
+**多端与渠道 → Rust 网关 → 会话和子 Agent → 工具、检查点与记忆**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 客户端与身份 | Web 和其他客户端连接常驻服务。配对请求、设备授权、撤销和重新登录分别管理，接入一台设备不会自动为第三方渠道建立账号连接。 | [authentication](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/authentication.md) |
+| 消息入口 | Telegram 可轮询，Discord 和 Slack 使用长连接，Teams 使用 webhook。部署前要看是否需要公网地址，以及各渠道是否支持语音、线程和交互消息。 | [channels](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/channels.md) |
+| 运行与工具 | 预设为子 Agent 指定模型和角色配置，浏览器通过 CDP 操作。Moltis 可拉起外部 ACP 程序，也可以用 `moltis acp` 接受宿主驱动，每进程服务一个客户端。 | [agent-presets](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/agent-presets.md) · [browser-automation](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/browser-automation.md) · [acp-server](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/acp-server.md) |
+| 历史和压缩 | 对话达到模型窗口边界时选择压缩策略，在成本和保真度之间取舍。模型可见摘要、记忆库和实际文件历史是三个不同的数据对象。 | [compaction](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/compaction.md) |
+| 恢复 | 写入或编辑前的 Hook 记录目标文件，按用户回合聚合。回退也考虑部分技能与记忆操作。不能从已覆盖的写入工具推断任意外部副作用都能逆转。 | [checkpoints](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/docs/src/checkpoints.md) |
+
+### 运行路径与状态归属
+
+网关初始化工具和访问策略，设备配对、模型调用、记忆管理、心跳与各平台沙箱分模块实现。ACP Server 把真实 Moltis 回合投射成宿主通知，外部 Agent 模式则反转调用方向。
+
+**源码入口**　[配对设备](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/gateway/src/pairing.rs) · [模型适配](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/agents/src/model/mod.rs) · [网关初始化](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/gateway/src/server/prepare_core.rs) · [记忆服务](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/memory/src/manager.rs) · [心跳调度](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/cron/src/heartbeat.rs) · [工具映射](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/tools/src/map.rs) · [macOS隔离](https://github.com/moltis-org/moltis/blob/31930aaa183e14f82326461b4d7d8b384a2c72f4/crates/tools/src/sandbox/apple.rs)
+
 ## 配对请求过期和撤销一台已配对设备
 
 新设备提出配对请求，已授权设备和等待批准的请求是两类记录。请求超时只影响这一次加入，撤销则影响一台已经加入的设备。

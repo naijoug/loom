@@ -8,6 +8,24 @@
 
 不托管 Agent，而是做「人与 Agent 之间的评审层」：Agent 提交计划、文档、HTML、代码改动或消息时，在浏览器打开本地页面，人做批注、评论、建议代码，然后把反馈发回 Agent。支持 Claude Code、Codex、Copilot CLI、Gemini CLI、OpenCode、Pi、Droid、Amp 等。
 
+## 功能全景与技术架构
+
+**Agent 集成入口 → 评审服务与浏览器 → 批注和决定 → 原会话或 Inbox**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 计划审阅 | 在计划工具即将退出或经显式命令打开评审。用户圈选内容、提修改、同意或关闭。Agent 端需要把决定和意见一起读取，单纯关窗不能推导为同意。 | [项目说明](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/README.md) · [inbox-plan-card](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/docs/agent-guides/inbox-plan-card.md) |
+| 内容批注 | 可选 Markdown、HTML、网址或文件夹。正文选择用于文字反馈，网页元素用于定位视觉问题。导出时维持原位置、回复链与文件身份，供原 Agent 继续。 | [annotate](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/docs/agent-guides/annotate.md) |
+| 代码与引导评审 | 在本机改动或 PR 中逐段批注，结合说明和测试路径检查关键变更。自定义 review 可以用技能定义评审方式，意见仍通过评审输出交还。 | [项目说明](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/README.md) · [custom-reviews](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/docs/custom-reviews.md) |
+| 收件箱 | 常驻服务汇集来自不同 Agent 的消息、问题、计划卡和文件。问题可单独答复，计划卡保留评审操作，跨机器查看仍需知道原始工作发生在哪台机器。 | [inbox-foundation](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/docs/agent-guides/inbox-foundation.md) · [inbox-plan-card](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/docs/agent-guides/inbox-plan-card.md) |
+| 例行任务 | 保存提示、目录、Agent 和周期后在创建它的机器运行，每次结果进入同一收件箱线程。连接的其他机器可以管理计划和查看执行历史。 | [inbox-routines](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/docs/agent-guides/inbox-routines.md) |
+
+### 运行路径与状态归属
+
+Hook 命令负责从宿主输入解析计划和生成结果。共享核心解析批注的父子关系，文件存储保留计划、批注及版本。临时评审入口与机器级 Inbox 服务生命周期不同，后者另管定时规则、线程和通知。
+
+**源码入口**　[计划解析](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/apps/hook/server/claude-plan.ts) · [内容批注](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/apps/hook/server/annotate-command.ts) · [评审输出](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/apps/hook/server/review-output.ts) · [回复关系](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/packages/core/annotation-threads.ts) · [文件存储](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/packages/shared/storage.ts) · [收件箱协调](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/packages/server/inbox-coordinator-watch.ts) · [例行任务](https://github.com/backnotprop/plannotator/blob/c444a5527f2174fde3799b8e118544a9c5d6da78/packages/server/inbox-scheduled.ts)
+
 ## 一次评审最终交还什么
 
 用户可以在代码行、PR 描述或已有评论上提意见。即使没有任何行内标注，纯文字也可能要求修改。评审结果区分通过、留下意见和关闭，关闭窗口不能默认算通过。
@@ -58,6 +76,7 @@
 
 | 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
 |---|---|---|---|---|
+| A24 | **事件与计划任务** | Inbox Routines 按计划启动 Agent 并把结果送入原线程 | A24：001、002、003、004、008、010、011、012、013、014、015、018 | 参考 |
 | A02 | **代码评审**（A02 Diff 审阅与行评论回送） | 本地改动或远程 PR；行评论和建议代码发回 Agent；支持 Git、GitButler、jj、Perforce、GitHub、GitLab | A02：005、008、010、012、014、016、018 | 可借鉴 |
 | A05 | **引导式评审**（A05 AI 辅助评审） | Agent 把大 diff 按重要性分章节，每章概述配原始 diff | A05：002、011、013、017 | 可借鉴 |
 | A10 | **计划评审**（A10 计划评审） | 拦截 `ExitPlanMode`，人批注后批准或退回 | A10：005 | 可借鉴：Loom 审批卡片可以专门渲染计划 |

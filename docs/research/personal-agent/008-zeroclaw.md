@@ -8,6 +8,24 @@
 
 「你拥有 Agent、数据和运行它的机器」。一个单一 Rust 二进制的 Agent runtime：约 20 家模型 provider，30 多个渠道（Discord、Telegram、Matrix、邮件、语音、webhook、CLI），工具、沙箱和硬件外设。官网有与 Hermes Agent、OpenClaw 的对比页。[README.md](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/README.md)
 
+## 功能全景与技术架构
+
+**渠道 → Agent 别名与配置档 → 工具及记忆 → SOP 或普通对话**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 配置组合 | 模型提供方、风险配置、运行配置和技能包可用别名复用。运行配置管理迭代限制等行为，风险配置单独规定自主程度和隔离策略。 | [introduction](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/introduction.md) · [concept-runtime-profile](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/_snippets/concept-runtime-profile.md) · [concept-risk-profile](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/_snippets/concept-risk-profile.md) |
+| 多角色 | 每个 Agent 关联自己的工作区、记忆和配置引用。临时子任务继承父身份和安全策略，独立 Agent 间通信需通过共同的 peer group。 | [concept-multi-agent](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/_snippets/concept-multi-agent.md) |
+| 技能与渠道 | 一个技能包可以挂到多个 Agent 或渠道。把共享能力与个人记忆分开，避免复用技能时把用户的历史数据也带到另一身份。 | [concept-skill-bundle](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/_snippets/concept-skill-bundle.md) · [concept-multi-agent](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/_snippets/concept-multi-agent.md) |
+| 明确流程 | SOP 用触发、步骤、人工关口和执行记录描述可以审计的过程。Webhook、MQTT、文件系统、AMQP 与定时事件有实际入口；外设和日历触发在指南中仍标为未接实时源。 | [sop](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/sop/index.md) |
+| 异常与运维 | 等待授权超时可以升级或取消。配置的自动通过路径需单独核查。升级记录和运行状态需要可靠落地，不能仅由一次提醒发送成功推导任务已经推进。 | [sop](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/sop/index.md) |
+
+### 运行路径与状态归属
+
+Rust 模块区分渠道、模型运行循环、记忆后端和定时调度。SopEngine 独立维护确定性的流程状态，网关提供查询和批准入口。普通模型对话可以调用工具，固定 SOP 则有明确的前后步骤和审核历史。
+
+**源码入口**　[运行循环](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/agent/loop_.rs) · [SOP执行](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/sop/engine.rs) · [SOP接口](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-gateway/src/api_sop.rs) · [渠道注册](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/src/channels/mod.rs) · [SQLite记忆](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-memory/src/sqlite.rs) · [定时任务](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/cron/scheduler.rs)
+
 ## 无人答复时流程怎样继续
 
 SOP 跑到人工关口后可能长时间无人答复。默认升级策略让它继续等待，刷新等待时间，再按配置向另一条路线提示。也可配置超时取消，代码另有自动批准分支。
@@ -34,13 +52,13 @@ SOP 跑到人工关口后可能长时间无人答复。默认升级策略让它�
 
 ## 基础功能
 
-B1–B4、B6–B8 具备；B5 技能未在 README 中看到。默认自治级别为 `supervised`：中风险操作要审批，高风险操作直接阻止；开发机可开 YOLO 模式。
+B1–B8 均有对应能力。B5 可把技能包绑定到 Agent 或渠道，见[技能接口](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-gateway/src/api_skills.rs)。默认自治级别为 `supervised`：中风险操作要审批，高风险操作直接阻止；开发机可开 YOLO 模式。
 
 ## 附加功能
 
 | 编码 | 功能 | 说明 | 对 Loom |
 |---|---|---|---|
-| A11 | SOP 引擎 | 由 MQTT、webhook、cron、外设事件触发的标准作业流程，带审批门，可续跑 | 参考 |
+| A11 | SOP 引擎 | MQTT、webhook、文件系统、AMQP 和 cron 可触发。[外设和日历事件](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/sop/types.rs#L168) 已定义，尚无实时驱动 | 参考 |
 | A18 | OS 沙箱 | macOS 用 Seatbelt | 参考 |
 | A21 | Tool receipts | 给工具执行生成加密回执 | 参考（审计） |
 | A27 | 硬件外设 | 通过 `Peripheral` trait 支持树莓派、STM32、Arduino、ESP32 的 GPIO / I2C / SPI / USB | 不适用 |

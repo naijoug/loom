@@ -1,15 +1,17 @@
 # Loom 产品调研导读
 
-2026-12-12 更新，2026-12-13 按代码校正 Loom 现状。准备做某个功能时，先从下面的场景找到产品，打开笔记看操作过程和实现，再用每篇的 **Loom 验收建议** 设计测试。原来的产品排名、功能编号与横向矩阵仍可单独查阅。
+2026-12-14 更新。**[按产品阅读功能与架构](products.md)** · [按主题检索官方资料](sources.html) · [按场景找源码](#按场景找源码)
+
+每篇笔记先按功能说明用户入口、操作结果、限制和模块分工，再保留具体案例与 Loom 验收建议。调研覆盖 61 个产品，统计口径和未取得正文的项目见[资料缺口](products.md#资料缺口)。
 
 | 想查什么 | 产品范围 | 功能矩阵 |
 |---|---|---|
 | 工作台怎样管理多个 Agent、终端与代码变更 | [19 个 ADE](ade-products.md) | [工作区、通信、评审与并行任务](ade-feature-report.md) |
 | 运行时怎样执行工具、控制回合与保存上下文 | [19 个 Harness](harness-products.md) | [协议、权限、模型和扩展](harness-feature-report.md) |
 | 长期运行、主动任务、记忆和多端使用 | [22 个个人 Agent](personal-agent-products.md) | [渠道、记忆、任务和配对](personal-agent-feature-report.md) |
-| 桌面端如何接入已经安装的 CLI | [Orca、Herdr、Paseo](local-agent-discovery.md) | 另看文末三个专题案例 |
+| 桌面端如何接入已经安装的 CLI | [Orca、Herdr、Paseo](local-agent-discovery.md) | [Orca](ade/orca.md)、[Herdr Core](ade/herdr-core.md)、[Paseo](ade/paseo.md) |
 
-[打开可搜索的官方资料目录](sources.html)。在本地浏览器打开此 HTML 即可检索，无需运行服务。搜索匹配文件路径与网址，支持多个关键词，如 `agent approval`。正文与代码在原站打开。GitHub 文件预览会显示 HTML 源文件，可下载后用浏览器打开。
+[打开可搜索的官方资料目录](sources.html)。在本地浏览器打开此 HTML 即可检索，无需运行服务。可以按正文主题、产品、资料来源和引用范围过滤，也可以输入多个路径关键词。主题由程序匹配，具体行为请回笔记核对。正文与代码在原站打开。GitHub 文件预览会显示 HTML 源文件，可下载后用浏览器打开。
 
 ## 从一次改代码的任务看架构
 
@@ -156,22 +158,30 @@
 
 | 产品 | 重点问题 | 实现入口 |
 |---|---|---|
-| [Herdr Core](local-agent-discovery.md) | Herdr 的终端接续与程序丢失 | [holder.rs L1](https://github.com/herdrdev/herdr-core/blob/81a2cb67c8bd6d3bb6cf777ce5eeab457aee8543/crates/herdr-core/src/holder.rs#L1) |
-| [Orca](local-agent-discovery.md) | Orca 如何在目标主机确认 Agent 可用 | [installed-agent-detection.ts L103](https://github.com/stablyai/orca/blob/03ecbd9590d97e01766e6cc96fb346c812644f6e/src/main/preflight/installed-agent-detection.ts#L103) |
-| [Paseo](local-agent-discovery.md) | Paseo 如何把同一个终端搬到另一块屏幕 | [terminal-replay.ts L12](https://github.com/getpaseo/paseo/blob/d59e2bd17c400c0cd46ef7ceab3126631ead37cb/packages/server/src/terminal/terminal-replay.ts#L12) |
+| [Herdr Core](ade/herdr-core.md) | Herdr 的终端接续与程序丢失 | [holder.rs L1](https://github.com/herdrdev/herdr-core/blob/81a2cb67c8bd6d3bb6cf777ce5eeab457aee8543/crates/herdr-core/src/holder.rs#L1) |
+| [Orca](ade/orca.md) | Orca 如何在目标主机确认 Agent 可用 | [installed-agent-detection.ts L103](https://github.com/stablyai/orca/blob/03ecbd9590d97e01766e6cc96fb346c812644f6e/src/main/preflight/installed-agent-detection.ts#L103) |
+| [Paseo](ade/paseo.md) | Paseo 如何把同一个终端搬到另一块屏幕 | [terminal-replay.ts L12](https://github.com/getpaseo/paseo/blob/d59e2bd17c400c0cd46ef7ceab3126631ead37cb/packages/server/src/terminal/terminal-replay.ts#L12) |
 
 ## 证据范围与版本
 
 - **收录范围**　原调研有 60 篇产品笔记。OpenClaw 和 Hermes 在两类中出现，分别从运行时和个人助手角度分析，合计 58 个产品。另补三款本机发现产品，共 61 个产品、63 个案例。榜单中仅用于筛选、明确未进入详细调研的候选和周边生态不在这次逐项核读范围。
 - **版本**　主仓库沿用各篇顶部的固定提交。Herdr 只核公开的 herdr-core。OpenHands 另核 [Software Agent SDK](https://github.com/OpenHands/software-agent-sdk/tree/09115bcf248786797ef8182d69d863caacf8dc04)。两篇 OpenClaw 沿用各自的提交，统一目录按 Harness 版本收录一次。功能矩阵补充已确认的条目，历史星数和主观排名保留原日期。
 - **资料目录**　[sources.html](sources.html) 记录 62 个公开仓库的 26,214 条文档路径，以及从 31 个官方站点索引取得的 5,359 个链接。仓库侧收录 Markdown、MDX、RST 和 AsciiDoc，过滤常见第三方依赖、测试数据和生成的 OpenWiki。站点侧从公开的 llms.txt 或 sitemap 提取对应网址前缀下的链接。目录包含翻译、开发指南、设计稿和更新日志，官网与仓库可能收录同一主题。目录不包含文档全文。
-- **核读深度**　逐篇核读所列说明和实现，未逐页阅读目录内所有资料，也未对每款产品做安装或账号实测。没有独立文档站的项目从仓库 README 与随附资料入手。未取得站点索引的产品可能还有站外手册。沿用的“目录”“？”和“部分”表示结论仍有限。设计稿说明产品意图，具体版本行为以可定位的实现为准。
+- **核读深度**　已对清单中的非空仓库文件和可取得的网页正文进行自动主题分析，按产品和功能核读重点资料及实现。未逐页精读所有资料，也未对每款产品做安装或账号实测。详见[逐产品覆盖表](products.md)。没有独立文档站的项目从仓库 README 与随附资料入手。未取得站点索引的产品可能还有站外手册。沿用的“目录”“？”和“部分”表示结论仍有限。设计稿说明产品意图，具体版本行为以可定位的实现为准。
 - **复查方法**　升级参考版本时先核对笔记中的提交，再沿链接检查当前文档、入口、持久化和异常处理。若行为改变，同步修改产品笔记和对应分类报告。不要仅凭网页列出的能力推断本机 CLI 已支持。
 
 ## 影响开发的勘误
 
 | 位置 | 本次核实 | 对设计的影响 |
 |---|---|---|
+| [cmux](ade/004-cmux.md) | 原表只列终端审批。[Feed 指南](https://github.com/manaflow-ai/cmux/blob/046874b34187e9a1b50eb6f49de60ea2d9b85bc6/docs/feed.md)和[socket 路由](https://github.com/manaflow-ai/cmux/blob/046874b34187e9a1b50eb6f49de60ea2d9b85bc6/Sources/TerminalController.swift#L1853)还支持侧栏处理 | 按来源补充权限、计划、提问与通知的差异 |
+| [Paradev](ade/008-paradev.md) | 原表只列 PTY 与终端审批。[Chat 文档](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/apps/docs/content/docs/chat.mdx)和[ACP 适配器](https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L346)还提供结构化事件和审批 | 补录 Chat、排队、引导及原生分叉，并重算矩阵 |
+| [OmO](harness/009-oh-my-openagent.md) | [早期设计](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/docs/reference/computer-run-sandbox-threat-model.md)只描述 QuickJS 方案。[运行时代码](https://github.com/code-yeongyu/oh-my-openagent/blob/5f045390e73e84a9e956654553e47655d8b31b70/packages/senpi-desktop-service/src/run/runtime.ts#L31)已有可选实现 | 区分默认 vm 与可选 QuickJS，并限定到模型脚本 |
+| [ZeroClaw](personal-agent/008-zeroclaw.md) | 旧笔记把外设事件算作 SOP 实时来源。[事件类型](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/sop/types.rs#L168)和[事件接入说明](https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/docs/book/src/sop/fan-in/overview.md#L22)均注明未接入 | 区分可解析的声明与已有监听器的触发方式 |
+| [Ekko Studio](ade/015-ekko-studio.md) | [旧工作流说明](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/workflow.md#L3) 称只保存定义。该提交的[路由](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/studio/routes/workflows.ts#L17)与[控制器](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/studio/controllers/workflows.ts#L665)已调用执行管理器 | 补列运行、停止、审批、定时和节点重跑，保留旧文的版本提示 |
+| [LobsterAI](personal-agent/019-lobsterai.md) | [旧架构说明](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/docs/architecture-openclaw-gui-cowork.md#L5) 列出 OpenClaw 和 yd_cowork。[当前路由](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/libs/agentEngine/coworkEngineRouter.ts#L57)绑定 DSH | 以当前代码与 [README](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md#L124) 描述运行时，旧文标为历史 |
+| [Qwen Code](harness/015-qwen-code.md) | 原表只计实验 HTTP 入口。[开发指南](https://github.com/QwenLM/qwen-code/blob/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf/docs/developers/architecture.md)和 [ACP 实现](https://github.com/QwenLM/qwen-code/blob/f6db90d2ba0e6dfc12c80a14f0a6fbd63241bcaf/packages/cli/src/acp-integration/acpAgent.ts#L3263)还有独立标准输入输出入口 | 单列 `qwen --acp`，与 `qwen serve` 分开 |
+| [Kilo Code](harness/017-kilocode.md) | 原表未确认保留 ACP。[命令表](https://github.com/Kilo-Org/kilocode/blob/ab82cc1e44dedcca6280cf30f57e539e9ffa266b/packages/kilo-docs/markdoc/partials/cli-commands-table.md#L5)和 [CLI 注册](https://github.com/Kilo-Org/kilocode/blob/ab82cc1e44dedcca6280cf30f57e539e9ffa266b/packages/opencode/src/cli/cmd/acp.ts#L9)均提供 `kilo acp` | 计入 ACP 服务端，可用性仍需按安装版本验证 |
 | [Codex 回退](harness/004-codex.md) | [协议说明](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/README.md#L842) 移除了旧回退请求。[参数定义](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/schema/typescript/v2/ThreadRevertParams.ts#L5) 限定为分页对话历史 | 已从接入建议删除旧方法，文件恢复另列 |
 | [Codex 队列](harness-products.md) | [方法表](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/src/protocol/common.rs#L695) 标注实验能力。[现有握手](../../src/Core/LoomCore/Agents/CodexAdapter.swift#L48) 只发客户端信息 | 更正为协商 `capabilities.experimentalApi` 并准备降级 |
 | [Loom 现状列](ade-feature-report.md#5-附加功能哪些产品具备) | 12-10 已有[系统通知与菜单栏](../architecture/macos-app.md#通知角标与菜单栏)、每回合用量与失败分类；12-13 新增[下一轮排队](../architecture/runtime.md#下一轮排队) | ADE、Harness 矩阵及相关产品笔记改为已有或部分，选题时不再把这些列为缺口 |

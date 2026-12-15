@@ -8,6 +8,24 @@
 
 「编码 Agent 的开源控制面」：一个本机服务驱动用户已登录的 Agent（Claude Code、Codex、OpenCode、Grok Build、Antigravity、Kiro、Pi、任意 ACP Agent），桌面、Web、手机共用同一组线程。重视性能，掉帧视为 bug。[README.md](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/README.md)
 
+## 功能全景与技术架构
+
+**客户端连接环境 → 服务端编排 → Provider 与工作目录 → 事件投影**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 项目和环境 | 一个客户端可以连多台服务器。浏览器与设备保存外观和确认偏好，服务器保存运行默认值。项目覆盖优先，其次是环境、仓库 `t3.json` 和内置默认。“全部环境”只批量改在线目标。 | [project-settings](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/project-settings.md) |
+| 开工与移交 | 在项目里选仓库、分支、工作树及 Provider 实例。输入区可以放文件、引用 PR、调用技能。切换 Provider 时按预算移交对话，旧版迁移会保留消息和线程属性，运行中的进程、审批和检查点不会一起迁入。 | [thread-migration](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/thread-migration.md) · [portable-handoffs](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/portable-handoffs.md) |
+| 执行与协作 | 主线程聚合子任务、提问和审批。Labs 访客链接只共享一个线程，需要在线的 T3 Connect 主机，限一个浏览器、24 小时。访客消息先成为请求，由主人决定是否按现有权限执行。 | [guest-links](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/guest-links.md) · [subagents](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/subagents.md) |
+| 检查与交付 | 内置浏览器与终端共用工作环境。活动日志用于观察调用，回合结束后还要生成检查点、差异和 PR 状态。模型停止计时后，后处理仍可继续。 | [architecture](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/internals/01_architecture.md) · [browser](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/browser.md) |
+| 周期任务 | 单次提示可交给定时任务或 webhook。Labs 工作流用 TypeScript 连接多个 Agent、代码步骤和人工问题。完成的步骤有检查点，停用功能时既有运行暂停，重新启用后继续。 | [workflows](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/docs/user/workflows.md) |
+
+### 运行路径与状态归属
+
+客户端运行库管理连接与订阅，RPC 按方法核权限。Orchestrator 串行决策，EventSink 把事件、投影、命令回执和待执行动作一起写入 SQLite。提交后 EffectWorker 调用外部进程，结果重新变成命令。有界事件窗口不足以重建全部历史，恢复依赖持久投影。
+
+**源码入口**　[命令决策](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/orchestration-v2/Orchestrator.ts) · [事务写入](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/orchestration-v2/EventSink.ts) · [提交后执行](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/orchestration-v2/EffectWorker.ts) · [工作流引擎](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/workflows/WorkflowEngine.ts) · [终端托管](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/terminal/Manager.ts) · [RPC授权](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/auth/RpcAuthorization.ts) · [Claude适配](https://github.com/pingdotgg/t3code/blob/6a21e503f1a9edd6758e1501f03cec0b69299cef/apps/server/src/provider/ClaudeProvider.ts)
+
 ## 排队时还能调整什么
 
 正在修测试时，用户可以把“先解释这个失败”送入当前回合，也能把“接着补文档”留给下一回合。前者依赖 Agent 的引导能力。编辑最近一条和立即发出最早一条使用不同快捷键，斜杠命令会等到回合结束。
@@ -57,13 +75,15 @@
 
 | 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
 |---|---|---|---|---|
+| A25 | **多阶段工作流** | Labs 脚本工作流，支持多阶段执行和检查点恢复 | A25：002、003、004、010、011、013、014、015 | 参考 |
 | A03、A01 | **Git 与 PR**（A03 提交、推送与 PR；A01 Worktree 隔离） | 每个线程可用 worktree；一键提交、推送、开 PR；`#` 引用 PR | A03：005、008、011、012、013、016、017、018；A01：005、008、010、011、012、013、014、016、017、018 | 可借鉴 |
-| A06 | **排队与引导**（A06 回合中排队 / 引导） | 工作中发送可选 Queue（服务端保存到下一回合）或 Steer（注入当前回合）；排队消息可立即发送、编辑、删除 | A06：005、012、018 | 可借鉴 |
-| A07、A08 | **编辑早先的提示**（A07 分叉、编辑早先消息；A08 检查点与回退） | 只回退对话，或连同文件回退到该消息前的检查点（仅限 worktree 且无共享目录时） | A07：005、006、007、011、012、018；A08：007、010、018 | 可借鉴 |
-| A07 | **跨 provider 交接**（A07 分叉、编辑早先消息） | 中途换 provider 或 fork 时按预算转移历史：保留原始请求和最近回合，不截断新提示，省略部分可由 Agent 用工具读取 | A07：005、006、007、011、012、018 | 可借鉴，规则清晰 |
+| A06 | **排队与引导**（A06 回合中排队 / 引导） | 工作中发送可选 Queue（服务端保存到下一回合）或 Steer（注入当前回合）；排队消息可立即发送、编辑、删除 | A06：005、008、012、018 | 可借鉴 |
+| A07、A08 | **编辑早先的提示**（A07 分叉、编辑早先消息；A08 检查点与回退） | 只回退对话，或连同文件回退到该消息前的检查点（仅限 worktree 且无共享目录时） | A07：005、006、007、008、011、012、018；A08：007、010、018 | 可借鉴 |
+| A07 | **跨 provider 交接**（A07 分叉、编辑早先消息） | 中途换 provider 或 fork 时按预算转移历史：保留原始请求和最近回合，不截断新提示，省略部分可由 Agent 用工具读取 | A07：005、006、007、008、011、012、018 | 可借鉴，规则清晰 |
 | A11 | **推送 hook 确认**（A11 审批规则） | 低于 Full access 时，内置 PR 工具推送若会执行本地 git hook，每次都要确认，不提供「总是允许」 | A11：003、014、018 | 可借鉴 |
 | A12 | **四档权限**（A12 模型自动审核档） | 见上方基础功能 B4 | A12：013 | 已有三档；「只自动接受编辑」一档和差异表可借鉴 |
-| A24、A14 | **定时任务、用量、语音、HTML 渲染**（A24 定时任务与事件自动化；A14 用量与额度） | 配套功能 | A24：003、008、010、012、013、014、015、018；A14：002、007、010、013、014、015、017、019 | 用量可借鉴 |
+| A35 | **访客协作** | Labs 限定单个线程，访客输入需主人同意 | A35：006、014 | 参考 |
+| A24、A14 | **定时任务、用量、语音、HTML 渲染**（A24 定时任务与事件自动化；A14 用量与额度） | 配套功能 | A24：002、003、004、008、009、010、011、012、013、014、015、018；A14：002、007、010、013、014、015、017、019 | 用量可借鉴 |
 | A28 | **外部 Agent 经 MCP 接入**（A28 把 App 能力开放给外部 Agent） | Claude Code / Codex / ChatGPT 通过 MCP 读线程、启动并发消息、看事件；首次连接需批准，有只读等权限级别 | A28：004、005、008、009、011 | 可借鉴：Loom 的 CLI 已覆盖一部分 |
 | A31 | **多账号实例**（A31 并发配置隔离与多账号） | 同一 Agent 用不同 `CLAUDE_CONFIG_DIR` 建多个实例 | A31：015 | 可借鉴 |
 | A33 | **远程与移动端**（A33 远程、Web、手机访问） | 局域网、Tailscale、T3 Connect；iOS / Android；离线排队 | A33：003、004、005、006、007、008、010、011、012、013、014、015、017 | 不适用（当前） |

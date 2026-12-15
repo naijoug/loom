@@ -8,6 +8,24 @@
 
 SWE-bench 团队（Princeton、Stanford）的「极简 harness」：Agent 类约 100 行 Python，只给模型一个 bash，SWE-bench Verified 得分超过 74%。被多家公司和高校用作评测基线。[README.md](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/README.md)
 
+## 功能全景与技术架构
+
+**任务与 YAML 配置 → 模型查询 → 环境执行 → 观察与轨迹**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 构造任务 | 在 CLI 或 Python 中选择模型、环境和 Agent 配置。YAML 模板定义系统说明、任务文本、观察格式和限制，适合固定条件后重跑同一任务。 | [control_flow](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/advanced/control_flow.md) · [yaml_configuration](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/advanced/yaml_configuration.md) |
+| 循环 | 每一步将当前消息交给模型，抽取动作，交给环境执行并把观察写回消息。格式不合要求、超预算和正常提交通过不同状态结束或恢复。 | [control_flow](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/advanced/control_flow.md) |
+| 运行环境 | 本机环境直接访问工作目录，容器环境可以指定镜像并隔离任务。命令的执行目录与进程状态由所选环境决定，不能假定连续动作共用交互式 shell。 | [environments](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/advanced/environments.md) |
+| 评测 | SWE-bench 入口按实例选择环境和任务，记录提交内容与退出结果。比较模型时应同时保留镜像、模型参数、步数与预算，避免归因到错误变量。 | [swebench](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/usage/swebench.md) · [yaml_configuration](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/advanced/yaml_configuration.md) |
+| 复盘 | 输出文件保存交互、结果及元数据，Inspector 可回看模型决策和命令反馈。轨迹重放用于观察，不等于恢复仍在运行的旧容器。 | [inspector](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/usage/inspector.md) · [output_files](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/docs/usage/output_files.md) |
+
+### 运行路径与状态归属
+
+DefaultAgent 编排 query 和 execute_actions，模型包装负责调用与观察格式，Environment 负责操作系统边界。任务入口与评测入口复用循环并分别管理输出，是研究最小可替换执行链的参照。
+
+**源码入口**　[执行循环](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/agents/default.py) · [模型适配](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/models/litellm_model.py) · [Docker环境](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/environments/docker.py) · [本机环境](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/environments/local.py) · [命令行](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/run/mini.py) · [评测入口](https://github.com/SWE-agent/mini-swe-agent/blob/04d809ceab9df28f9adaed044884180159172930/src/minisweagent/run/benchmarks/swebench.py)
+
 ## 最小循环在哪里停下来
 
 每一步先把历史交给模型，再把返回动作依次交给环境，最后将观察结果重新格式化为消息。模型、执行环境和历史序列化因而可以分别替换。

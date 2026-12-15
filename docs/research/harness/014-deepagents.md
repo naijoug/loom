@@ -8,6 +8,24 @@
 
 LangChain 的「开箱即用的 agent harness」：一个有主见、可替换任意部件的 Agent。底层是 LangGraph（流式、持久化、检查点），配 LangSmith 追踪与评估。另有现成的终端编码 Agent **Deep Agents Code（`dcode`）**。[README.md](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/README.md)
 
+## 功能全景与技术架构
+
+**应用或 dcode → LangGraph 执行图 → 中间件 → 可替换后端和子任务**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 组装 Agent | 开发者选择模型、工具、系统说明和持久化方式，工厂构建可流式执行的图。CLI 封装常见开发配置，库用户可以替换中间件。 | [项目说明](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/README.md) · [deepagents](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/README.md) |
+| 文件工作 | 将临时状态、真实目录、持久存储或远端沙箱挂到不同路径。组合后端按最长前缀路由，搜索结果要返回完整逻辑路径，否则下一步可能读取错误位置。 | [backends](https://docs.langchain.com/oss/python/deepagents/backends) · [sandboxes](https://docs.langchain.com/oss/python/deepagents/sandboxes) |
+| 知识管理 | 常驻记忆提供连续指令，技能以元数据先行、需要时加载正文。两者都可以来自文件后端，生命周期由后端和应用配置决定。 | [memory](https://docs.langchain.com/oss/python/deepagents/memory) · [skills](https://docs.langchain.com/oss/python/deepagents/skills) |
+| 委派 | 主 Agent 把独立调查交给具备所需工具的子 Agent，收到结论后继续。子任务的上下文与底层文件是否共享应分别配置，避免多个执行者误改同一路径。 | [subagents](https://docs.langchain.com/oss/python/deepagents/subagents) |
+| 交互与隔离 | 人类介入可以通过图中断和恢复承接。沙箱后端把代码运行放到隔离环境。ACP 入口服务于编辑器，部署时仍要另配模型、工具和凭据。 | [sandboxes](https://docs.langchain.com/oss/python/deepagents/sandboxes) · [acp](https://docs.langchain.com/oss/python/deepagents/acp) |
+
+### 运行路径与状态归属
+
+`graph.py` 负责装配，文件、技能、记忆与子 Agent 中间件分别扩展模型可见能力。Backend 决定数据实际位置，图检查点记录执行状态。保存检查点不能自动回滚外部服务已经完成的写入。
+
+**源码入口**　[执行图](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/graph.py) · [文件中间件](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/middleware/filesystem.py) · [子任务](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/middleware/subagents.py) · [后端路由](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/backends/composite.py) · [技能加载](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/middleware/skills.py) · [记忆注入](https://github.com/langchain-ai/deepagents/blob/985f0e0c9a267a5d7de584c08c2ec498aafedde4/libs/deepagents/deepagents/middleware/memory.py)
+
 ## 同一个文件工具如何访问多种存储
 
 Agent 使用相同的文件工具访问工作目录和持久记忆。开发者可以把特定路径交给单独的存储实现，其余请求交给默认后端。界面上相邻的目录可能具有不同生命周期。

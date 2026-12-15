@@ -8,6 +8,24 @@
 
 终端里的 AI 结对编程，最早一批开源编码 Agent。以「仓库地图 + 编辑格式 + 自动 git 提交」著称，模型排行榜（编辑格式成功率）曾被广泛引用。[README.md](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/README.md)
 
+## 功能全景与技术架构
+
+**Git 项目 → 选择文件和聊天模式 → Coder 生成补丁 → 测试、提交与撤销**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 准备上下文 | 在仓库里选择可编辑文件，也可提供只读参考。仓库地图补充范围外的符号，减少把整个项目当作编辑目标的需要。 | [usage](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/usage.md) · [repomap](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/repomap.md) |
+| 模式 | ask 用于询问而不直接改代码，code 直接编辑，architect 把解题和生成具体修改交给两个阶段，help 面向产品用法。 | [modes](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/usage/modes.md) |
+| 修改落地 | 根据模型与编辑格式选择 Coder。补丁要在本地解析和应用，无法定位的修改需要反馈给模型。大文件和含糊上下文会增加应用失败的机会。 | [usage](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/usage.md) · [repomap](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/repomap.md) |
+| 验证 | 可配置 lint 与测试命令，修改后查看失败输出并再次修正。自动检查是否开启、覆盖了什么和最后一轮是否通过，应在任务记录里分开显示。 | [lint-test](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/usage/lint-test.md) |
+| 交付与脚本 | Git 集成便于检查 diff、跟踪自动提交和撤销。脚本可从命令行或 Python 发起，调用者要明确仓库状态、输入文件和提交策略。 | [git](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/git.md) · [scripting](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/website/docs/scripting.md) |
+
+### 运行路径与状态归属
+
+BaseCoder 组织消息、生成和编辑，模型配置决定请求参数。RepoMap 对符号关系排序，ChatSummary 处理长历史，GitRepo 负责仓库修改与提交。撤销的对象取决于版本历史，和任意目录的文件快照能力不同。
+
+**源码入口**　[主循环](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py) · [Git操作](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/repo.py) · [仓库地图](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/repomap.py) · [交互命令](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/commands.py) · [模型配置](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/models.py) · [历史摘要](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/history.py)
+
 ## 仓库地图如何塞进有限上下文
 
 用户只把少数文件加入对话，模型仍需要知道其他模块在哪里定义、如何被调用。仓库地图给出相关符号和局部结构，减少把整库正文放入提示的需要。

@@ -6,6 +6,24 @@
 
 围绕 `pi` 编码 Agent 构建的「越用越懂项目」的 Agentic IDE：worktree 工作区、Monaco 编辑器、终端，加上与代码并存的 `SPEC.md` 规格图（spec graph），让项目意图跨会话保留。只运行 pi 一种 Agent，进程内调用。
 
+## 功能全景与技术架构
+
+**桌面或 Web → Bun 主机 → 进程内 pi 会话 → 工作树、产物和评审**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 工作区所有权 | 默认工作区就是项目目录，可附加用户自己创建的工作树，也可新建受管工作树。显示名和分支名相互独立。没有项目的聊天落到 Chats 容器，不假定有 Git。 | [workspaces](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/workspaces/SPEC.md) |
+| 运行 | 每个聊天标签有独立的 pi 会话，持有创建时的模型和认证运行环境。新设置可用于后续聊天。扩展发起的对话框经 WebSocket 转给前端，答复再注入对应会话。 | [agent](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/agent/SPEC.md) |
+| 上下文与委派 | 按工作区加载资源、技能与扩展，支持委派和后台命令。会话磁盘缓存和重启修复用于重新打开历史，防止残缺的调用与结果破坏下一次请求。 | [agent](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/agent/SPEC.md) |
+| 规格与交付 | 规格图、待办和产物将任务过程留在聊天之外。工作树对应文件、终端、改动和分支评审。用户附加的目录不应在清理应用状态时被回收。 | [项目说明](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/README.md) · [workspaces](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/workspaces/SPEC.md) |
+| 扩展与持久化 | 可独立发布的 pi 扩展与应用内扩展宿主分开。主机保存项目与工作区 JSON，前端布局留在本端。选择不同受管目录只影响新建工作树。 | [pi-extensions](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/pi-extensions/SPEC.md) · [persistence](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/persistence/SPEC.md) |
+
+### 运行路径与状态归属
+
+桌面启动宿主，服务端 AgentSessionManager 跟踪工作区代次和待发消息。DiskSessionCache 管磁盘记录，工作树注册表读 Git 实况，主机持久化模块负责原子写入。文件、会话、UI 布局分别有自己的恢复来源。
+
+**源码入口**　[会话管理](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/agent/agentSessionManager.ts) · [磁盘缓存](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/agent/diskSessionCache.ts) · [桌面启动](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/apps/desktop/src/serverRuntime.ts) · [工作树登记](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/workspaces/worktreeRegistry.ts) · [JSON存储](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/persistence/persistence.ts) · [扩展宿主](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/apps/web/src/extensions/host.ts) · [产物校验](https://github.com/JetBrains/thinkrail/blob/048b200449cd5f6b686008084007c9b503a9dfe5/packages/server/src/agent/artifactsGuard.ts)
+
 ## 发现已有工作树并处理失效记录
 
 打开已有工作树时，候选列表加载失败与某个目录打开失败是两种状态。界面分别保存错误和正在打开的路径，可以在选择器内重试。

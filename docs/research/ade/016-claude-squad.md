@@ -6,6 +6,24 @@
 
 终端里的多 Agent 管理器。每个任务等于「一个 tmux 会话 + 一个 git worktree 分支」，在一个 TUI 中切换、预览、看 diff、提交推送。默认程序为 `claude`，可通过配置换成 `codex`、`gemini`、`aider` 等任意命令。
 
+## 功能全景与技术架构
+
+**TUI 列表 → 任务实例 → Git 工作树与 tmux → 预览或人工接管**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 新建 | 选择默认 Agent 或 profile，按 n 建任务，N 建带初始提示的任务。新分支和目录把不同实现分开，每个实例拥有终端。 | [项目说明](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/README.md) |
+| 观察 | 在列表切换实例，预览终端最近输出，用 Tab 切到 diff 查看实际改动。后台进程仍可继续，用户无需挨个进入终端询问状态。 | [项目说明](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/README.md) |
+| 接管 | 按 Enter 或 o 附着到对应 tmux 会话，直接使用原生 CLI，脱离后回到列表。自动接受模式改变人工确认方式，应与普通后台运行分开选择。 | [项目说明](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/README.md) |
+| 交付 | s 负责提交和推送，c 用于提交、暂停并检出。暂停后分支保留，r 恢复运行；主动删除实例与临时离开终端有不同后果。 | [项目说明](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/README.md) |
+| 恢复 | 启动时从保存的实例重建列表，核对 tmux 与工作树。分支占用、终端消失和正常暂停需要不同恢复动作，已有目录中的手工改动需要保留。 | [项目说明](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/README.md) |
+
+### 运行路径与状态归属
+
+Go 的界面事件循环管理选择和快捷操作。Instance 汇聚仓库、分支、基线和终端标识，Git 封装负责工作树，tmux 封装负责交互。存储层序列化实例元数据，无法凭记录还原已经死亡的进程内存。
+
+**源码入口**　[实例状态](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/session/instance.go) · [工作树操作](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/session/git/worktree.go) · [终端托管](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/session/tmux/tmux.go) · [实例保存](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/session/storage.go) · [界面事件](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/app/app.go) · [配置](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/config/config.go) · [后台任务](https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/daemon/daemon.go)
+
 ## 暂停工作树与终端意外消失
 
 正常暂停会移除工作树并保留分支。另一个进入暂停态的原因是原先的 tmux 会话意外消失，这时工作目录和未提交文件可能都还在。

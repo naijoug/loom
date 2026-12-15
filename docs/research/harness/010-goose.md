@@ -8,6 +8,24 @@
 
 两部分：**oi-kit** 是构建 Agent 的 Rust 组件（状态机、操作、工具、provider、上下文管理，可在原生应用、服务器、WebAssembly 中运行，可进程内加载本地模型）；**goose** 是用 oi-kit 做成的通用 Agent，有桌面应用和 CLI。[README.md](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/README.md)
 
+## 功能全景与技术架构
+
+**客户端 → 持久会话与状态机 → 扩展工具 → 结果、配方与调度**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 选择环境 | 终端和桌面可以配置模型、会话和扩展。内置能力以及外部服务都能以扩展方式加入，工具可用性依赖当前会话加载的扩展与授权。 | [using-extensions](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/getting-started/using-extensions.md) |
+| 权限 | 自主、人工和智能模式决定整体处理方式。具体工具还可设置单独权限。一次模型响应中，放行、拒绝和等待用户的工具需要分别形成结果。 | [tool-permissions](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/guides/managing-tools/tool-permissions.md) |
+| 可复用任务 | Recipe 把任务说明、输入和工具组合成可重复执行的流程。子配方允许复用阶段，文档仍将这一能力标成实验性，应记录版本。 | [subrecipes](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/guides/recipes/subrecipes.md) |
+| 并行委派 | 把范围清楚的工作交给子 Agent，各自收集上下文，再把结论送回主任务。独立上下文可降低主会话噪音，但工具许可仍需逐个核对。 | [subagents](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/tutorials/subagents.md) |
+| 异常与自动化 | 配方校验与调度分别处理定义是否可用以及何时执行。模型、扩展和工具出错有各自的反馈路径，恢复时应回到持久会话检查最后一步。 | [error-handling](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/goose-architecture/error-handling.md) · [subrecipes](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/guides/recipes/subrecipes.md) |
+
+### 运行路径与状态归属
+
+Rust 状态机在持久会话上按顺序应用运行步骤，SessionManager 维护历史，ExtensionManager 管装卸和工具，权限检查器产出决策。配方验证与调度复用同一运行能力，面向嵌入的 oi-kit 另有组件接口。
+
+**源码入口**　[状态机](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/agents/state_machine/mod.rs) · [扩展管理](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/agents/extension_manager/mod.rs) · [会话存储](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/session/session_manager.rs) · [工具审核](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/permission/permission_inspector.rs) · [配方校验](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/recipe/validate_recipe.rs) · [调度实现](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/scheduler/full.rs)
+
 ## 一次模型请求包含多项工具时怎样授权
 
 用户可选择自主、手动或智能审批。手动和智能模式还能调整具体工具。评估一轮调用时，某条需要确认不能代表整批都需要同样决定。
@@ -28,7 +46,7 @@
 | HU2 核心架构 | **桌面应用在后台运行 `goose serve`，二者之间就是 ACP**；也可把 `goose serve` 放在远程机器上，桌面按证书指纹连接。[remote-goose-server.md](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/documentation/docs/guides/remote-goose-server.md) |
 | HU3 模型层 | 85+ provider；进程内本地模型；**ACP provider**：把 Claude Code、Codex 当作模型提供方，goose 的扩展以 MCP 形式传给它们 |
 | HU4 工具执行与隔离 | 工具权限；提示注入检测、「adversary mode」 |
-| HU5 会话存储 | ？ |
+| HU5 会话存储 | SessionManager 管理 SQLite 的 sessions.db，使用 WAL。[数据库名称](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/session/session_manager.rs#L40) · [连接模式](https://github.com/aaif-goose/goose/blob/1e8021b9d08d997240476e260dbf1ffa71e63626/crates/goose/src/session/session_manager.rs#L1104) |
 | HU6 前端形态 | 桌面（macOS、Linux、Windows）、CLI；Zed 经 ACP |
 | HU7 对外接入 | `goose serve`（ACP）；oi-kit 库 |
 

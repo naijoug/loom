@@ -8,6 +8,24 @@
 
 「开源个人 AI Agent，也是可扩展的 Agent Harness」。主动规划任务、调用工具和技能，靠长期记忆、知识库和自我进化逐渐了解用户。国内 IM 覆盖最全：微信、飞书、钉钉、企业微信、QQ、公众号、微信客服，以及 Telegram、Slack、Discord。另有桌面端、手机 App（iOS / Android / 鸿蒙，公测）和云托管版。[README.md](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/README.md)
 
+## 功能全景与技术架构
+
+**桌面或渠道入口 → Agent 路由 → 团队、知识和工具 → 当前聊天或访客页**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 安装和多端 | 桌面包带运行环境。手机可以扫码连接电脑或服务器，设备页分开列出本机能操作的实例和能进入本机的客户端，支持切换或移除。 | [desktop](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/guide/desktop.mdx) · [devices](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/guide/devices.mdx) |
+| 面向访客 | 可提供独立聊天页或嵌入网站。访客只获得开放给页面的工具、技能和资料，个人聊天、工作区和私有记忆需隔开。发布前还需满足控制台和网络条件。 | [guest-share](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/channels/guest-share.mdx) |
+| 知识与记忆 | 记忆管理操作可以查看索引状态和执行维护。聊天搜索先召回文本与向量候选再按需重排。资料库的查询与个人长期偏好更新属于两个动作。 | [memory-knowledge](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/cli/memory-knowledge.mdx) |
+| 协作入口 | 不同渠道把对话交给 Agent 路由，可按团队配置分工。邮件能力通过专用工具提供，外部程序也能通过兼容 Chat Completions 的端点发起请求。 | [agent-mail](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/extensions/agent-mail.mdx) · [chat-api](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/channels/chat-api.mdx) |
+| 迁移 | 备份功能生成可携带的本地归档，迁移后要复核设备绑定、消息目标和外部服务是否可用。设备改名和改变实际执行实例是两个操作。 | [backup](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/cli/backup.mdx) · [devices](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/docs/guide/devices.mdx) |
+
+### 运行路径与状态归属
+
+渠道层组织上下文和回信，路由器选执行 Agent，团队与技能服务提供协作和资源。MemoryManager 处理分块索引和混合排序，调度工具把定时工作接回运行环境。远端设备操作同一个实例时共享的是该实例的状态。
+
+**源码入口**　[路由](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/routing.py) · [团队配置](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/team.py) · [混合检索](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/memory/manager.py) · [渠道上下文](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/channel/chat_channel.py) · [技能管理](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/skills/service.py) · [调度工具](https://github.com/zhayujie/CowAgent/blob/bbcd9dd88dce1281f6bf4f7170cfcf7329c28ab0/agent/tools/scheduler/integration.py)
+
 ## 模型检索服务失败时还剩什么
 
 用户按原词寻找材料和按意思提问可以走同一个入口。记忆管理器把文本切片、检索候选和最后的相关性排序分开，便于替换嵌入模型或重排器。

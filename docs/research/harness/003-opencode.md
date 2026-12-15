@@ -8,6 +8,24 @@
 
 开源编码 Agent，TUI、桌面应用（Beta）、Web 都是同一个服务的客户端。内置 `build`（全权限）与 `plan`（只读）两个主 Agent 和一个 `general` 子 Agent。[README.md](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/README.md)
 
+## 功能全景与技术架构
+
+**TUI、桌面、Web 或 ACP → 服务端会话 → 模型和工具 → SQLite 与文件快照**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 初始化 | 先选目标目录、模型和 Agent。项目指令文件提供长期约束，可复用命令支持参数和位置替换。选择不同 Agent 时工具许可也可能变化。 | [commands](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/commands.mdx) · [instructions](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/instructions.mdx) |
+| 工具和权限 | 动作及资源一起匹配有序规则，最后匹配项生效。目录范围、外部文件、Agent 自己的规则和平台策略都影响结论。MCP 提供的是可调用工具，仍需经过权限判断。 | [permissions](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/permissions.mdx) · [mcp-servers](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/mcp-servers.mdx) |
+| 连续对话 | 服务端维护会话与消息，客户端可从不同入口进入。接近窗口上限时生成摘要，并在旁边保留近期原文，默认约 15000 token，避免仅凭摘要继续编辑。 | [compaction](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/compaction.mdx) |
+| 撤销与恢复 | 步骤开始和结束时尝试捕获文件状态。暂存撤销时就可能写回文件，提交新提示才确定历史变化。快照不全时要单独提示可能无法恢复的路径。 | [snapshots](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/snapshots.mdx) |
+| 外部集成 | 命令行、服务 API、SDK 与 ACP 面向不同宿主。ACP 接收编辑器会话和权限交互，插件与 MCP 则给 OpenCode 增加能力，二者调用方向不同。 | [acp](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/cli/acp.mdx) · [mcp-servers](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/mcp-servers.mdx) |
+
+### 运行路径与状态归属
+
+HTTP 处理器与 ACP 适配器面向外部，核心会话模块处理提示、压缩与权限。SQLite 存对话和投影，Snapshot 服务负责文件树比较与写回，不能由一条数据库回滚替代两者。
+
+**源码入口**　[会话路由](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/server/src/handlers/session.ts) · [提示处理](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/core/src/session/prompt.ts) · [历史压缩](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/core/src/session/compaction.ts) · [权限决策](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/core/src/permission.ts) · [ACP入口](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/cli/src/acp/agent.ts) · [快照服务](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/core/src/snapshot.ts) · [数据库](https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/packages/core/src/database/database.ts)
+
 ## 撤销、反悔、正式改写的三个时刻
 
 用户撤销一轮后，可以先查看文件变化、修改提示或反悔。服务端把待确认的撤销和最终提交分开。选择只改对话时，文件恢复集合的计算也会变化。

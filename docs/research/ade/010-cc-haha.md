@@ -12,6 +12,24 @@
 
 中文社区的「桌面端 Claude Code 工作台」：多会话、Worktree、Diff 审阅、图形化审批、多模型供应商、Agent Teams、Workflow 编排、手机端与 IM 远程控制。
 
+## 功能全景与技术架构
+
+**Electron 工作台 → 本机服务与模型循环 → 工具及工作区 → 手机与消息渠道**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 开始工作 | 首次选择模型与工作目录，普通会话和分支工作树适合不同隔离需求。在一个窗口切换任务，历史搜索用于找回旧请求，右侧工作区呈现实际文件结果。 | [sessions](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/desktop/sessions.md) · [workspace](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/desktop/workspace.md) |
+| 执行与追踪 | 消息中检查读写、命令及子任务，工作区对照逐文件变化并支持回合撤销。模型请求追踪用于区分模型本身失败、工具失败和 UI 没显示完整结果。 | [sessions](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/desktop/sessions.md) · [agent-framework](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/internals/agent-framework.md) |
+| 扩展与记忆 | 通过技能组织重复做法，MCP 管理外部服务。AutoDream 文档描述后台回看近期会话并整合旧记忆。记忆更新与当前模型上下文长度是两项独立设置。 | [agent-framework](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/internals/agent-framework.md) · [autodream](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/internals/autodream.md) |
+| 定时运行 | 从对话提出时间要求或直接在侧栏管理。可续原会话或每次新开，聊天卡片与任务列表对应同一计划。查看结果时要追溯到具体执行。 | [schedule](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/desktop/schedule.md) |
+| 跨设备 | 手机 App 和浏览器扫码后可查看状态、追加消息。消息平台由各自适配器连接。电脑端负责实际执行，远程会话仍依赖桌面服务。 | [remote](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/docs/desktop/remote.md) |
+
+### 运行路径与状态归属
+
+桌面主进程管理服务生命周期。查询循环处理模型与工具，项目目录下的 JSONL 记录消息链。调度器构造运行选项并提取结果，桌面面板管理 MCP 连接和浏览器实例，IM 渠道与聊天核心分离。
+
+**源码入口**　[桌面服务](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/desktop/electron/services/serverRuntime.ts) · [查询循环](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/query.ts) · [会话日志](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/utils/sessionStorage.ts) · [计划调度](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/server/services/cronScheduler.ts) · [MCP面板](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/src/services/mcp/MCPConnectionManager.tsx) · [IPC通道](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/desktop/electron/ipc/channels.ts) · [浏览器实例](https://github.com/NanmiCoder/cc-haha/blob/da8fac8f36d1174343f177bdd45a9189cbd45ca4/desktop/src/lib/workspace/browserGuests.ts)
+
 ## 离开隔离目录时保留什么
 
 Agent 可以在工具调用中进入工作树。离开时 keep 保留目录和分支，remove 请求同时删除两者。仅凭“任务结束”无法判断用户是否已经接收成果。
@@ -67,8 +85,8 @@ Agent 可以在工具调用中进入工作树。离开时 keep 保留目录和�
 | A02、A08 | **逐文件 Diff，整轮撤销**（A02 Diff 审阅与行评论回送；A08 检查点与回退） | 右栏列出本轮改动，可整轮回滚 | A02：005、008、009、012、014、016、018；A08：001、007、018 | 可借鉴（需要检查点） |
 | A15 | **模型请求追踪**（A15 错误归类与运行诊断） | 本地记录每轮请求的状态与耗时，定位卡死或失败的调用 | A15：002、012、019 | 可借鉴：运行诊断 |
 | A18 | **全局搜索**（A18 全局搜索） | Cmd+K 全文搜索所有会话并跳到命中位置 | A18：015、017 | 可借鉴 |
-| A24、A14 | **定时任务与用量统计**（A24 定时任务与事件自动化；A14 用量与额度） | 独立会话执行计划任务；本机 Token 趋势 | A24：001、003、008、012、013、014、015、018；A14：001、002、007、013、014、015、017、019 | 可借鉴（用量） |
-| A25、A30 | **SubAgent、Agent Teams、Workflow**（A25 多 Agent 编排、团队、工作流；A30 自定义 Agent、预设） | 可视化创建子 Agent、团队泳道、模型编写的编排脚本 | A25：002、003、004、011、014、015；A30：007、016 | 不适用（当前） |
+| A24、A14 | **定时任务与用量统计**（A24 定时任务与事件自动化；A14 用量与额度） | 独立会话执行计划任务；本机 Token 趋势 | A24：001、002、003、004、008、009、011、012、013、014、015、018；A14：001、002、007、013、014、015、017、019 | 可借鉴（用量） |
+| A25、A30 | **SubAgent、Agent Teams、Workflow**（A25 多 Agent 编排、团队、工作流；A30 自定义 Agent、预设） | 可视化创建子 Agent、团队泳道、模型编写的编排脚本 | A25：001、002、003、004、011、013、014、015；A30：007、016 | 不适用（当前） |
 | A29 | **MCP 图形化管理、技能市场**（A29 MCP 与技能管理） | 三种传输、三种作用域；第三方技能 | A29：002、003、007、012、013 | 不适用 |
 | A33、A34 | **手机 App、H5、IM**（A33 远程、Web、手机访问；A34 IM 渠道） | 扫码连接，审批、回答、派任务、停止 | A33：001、003、004、005、006、007、008、011、012、013、014、015、017；A34：003、015 | 不适用（当前） |
 | A36 | **内置浏览器、图片生成、Computer Use、桌面宠物**（A36 内置浏览器与预览） |  | A36：003、004、005、008、011、012、013、015、018 | 不适用 |

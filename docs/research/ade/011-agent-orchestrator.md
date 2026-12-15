@@ -8,6 +8,24 @@
 
 管理一组并行 Agent 的本机桌面工作台：项目主 Agent 规划工作，为每一块启动一个 worker（独立 worktree），只在需要人时回来；CI 失败、评审意见、合并冲突自动回送给负责该分支的 worker，直到 PR 获批。可选评审 Agent 先读每个 PR。
 
+## 功能全景与技术架构
+
+**项目 → 编排会话与 worker → 运行主机 → PR 生命周期**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 配置项目 | 设置仓库、Agent、工作区和终端运行方式。编排会话负责拆分分配，worker 各自实现，面板集中呈现工作中、待输入、待评审等状态。 | [agent-setup](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/agent-setup.mdx) · [lifecycle-automation](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/configuration/lifecycle-automation.mdx) |
+| 接续现有工作 | 能导入已有 Claude Code 或 Codex 会话。结构化 Chat 便于观察事件，TUI 保留原命令行。是否可以切换、分叉和接续取决于适配器及可用历史。 | [import-sessions](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/guides/import-sessions.mdx) |
+| 交付控制 | 通过认领建立 PR 与 worker 的关系。自动处理检查失败和自动回复评审分开设置，单纯替别人做 review 时可关闭接管，避免把反馈发回错误的任务。 | [reactions](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/guides/reactions.mdx) |
+| 人工接管 | 生命周期规则将新失败、未处理意见和冲突回送原会话。把已交付的反馈记下来，轮询遇到相同事件避免重复发起。定时触发另属 Automations。 | [lifecycle-automation](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/configuration/lifecycle-automation.mdx) · [reactions](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/guides/reactions.mdx) |
+| 本机与云端 | Connect Mobile 连接自己的主机，Cloud 在远端工作区运行。Cloud 要有相应构建、账号权限、仓库授权和单独的 Agent 连接。本机登录不能证明云端可用。 | [cloud](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/frontend/src/docs/content/guides/cloud.mdx) |
+
+### 运行路径与状态归属
+
+Go daemon 管项目和生命周期，独立 Chat host 承载结构化会话，tmux 适配终端，MCP 目录对外提供操作。PR 归属与去重状态在执行器之外维护，所以界面重开后仍可判断反馈归谁处理。
+
+**源码入口**　[运行生命周期](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/lifecycle/manager.go) · [常驻进程](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/daemon/daemon.go) · [聊天宿主](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/cmd/ao-chat-host/main.go) · [PR认领](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/service/session/claim_pr.go) · [终端适配](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/adapters/runtime/tmux/tmux.go) · [MCP目录](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/mcpserver/catalog.go) · [反馈路由](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/lifecycle/reactions.go)
+
 ## 让 PR 反馈回到原任务
 
 会话认领 PR 后，失败检查、待处理评审和符合条件的冲突可回到负责的工作会话。自动修 CI 和自动处理评审有独立开关。以审阅者身份认领时可关闭自动修复，重新开启不会补发停用期间的评论。
@@ -62,14 +80,15 @@
 
 | 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
 |---|---|---|---|---|
+| A24 | **事件与计划任务** | 由 [daemon 调度](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/service/automation/scheduler.go)重复或外部触发的会话 | A24：001、002、003、004、008、009、010、012、013、014、015、018 | 参考 |
 | A04、A03 | **CI / 评审回送**（A04 CI 与评审意见回送 Agent；A03 提交、推送与 PR） | 失败检查、评审意见、冲突回送给对应 worker | A04：013；A03：001、005、008、012、013、016、017、018 | 可借鉴（低优先级） |
 | A05 | **评审 Agent**（A05 AI 辅助评审） | PR 在人工之前先由 Agent 评审 | A05：002、009、013、017 | 可借鉴（低优先级） |
-| A07 | **Claude 会话分叉**（A07 分叉、编辑早先消息） | Chat 模式的 Claude ACP 驱动支持分叉，[fork_session.go](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/adapters/chatdriver/claudeacp/fork_session.go) | A07：001、005、006、007、012、018 | 可借鉴 |
+| A07 | **Claude 会话分叉**（A07 分叉、编辑早先消息） | Chat 模式的 Claude ACP 驱动支持分叉，[fork_session.go](https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/adapters/chatdriver/claudeacp/fork_session.go) | A07：001、005、006、007、008、012、018 | 可借鉴 |
 | A16 | **会话看板**（A16 全局状态总览） | 按 Agent 状态、PR、CI、评审自动分道，需要人的排在最前 | A16：002、004、012、013、018、019 | 可借鉴 |
 | A20 | **重启不中断回合**（A20 后台升级或重启不中断） | provider host 独立于 daemon，见「底层与通信」 | A20：008、018 | 可借鉴：loomd 重启会中断回合 |
 | A21 | **Chat 休眠**（A21 Agent 休眠与恢复） | 满足条件时停止空闲会话的 provider host，打开、发送时唤醒 | A21：004 | 部分已有（空闲 5 分钟回收进程） |
-| A22 | **TUI ↔ Chat 切换**（A22 终端界面与结构化聊天切换） | 同一会话在终端 UI 和结构化聊天之间交接 | A22：006 | 可借鉴：Loom 终端页与 Chat 的关系 |
-| A25、A01 | **编排 Agent**（A25 多 Agent 编排、团队、工作流；A01 Worktree 隔离） | 主 Agent 拆分任务、启动 worker、汇总 | A25：002、003、004、010、014、015；A01：001、005、008、010、012、013、014、016、017、018 | 不适用（当前） |
+| A22 | **TUI ↔ Chat 切换**（A22 终端界面与结构化聊天切换） | 同一会话在终端 UI 和结构化聊天之间交接 | A22：006、008 | 可借鉴：Loom 终端页与 Chat 的关系 |
+| A25、A01 | **编排 Agent**（A25 多 Agent 编排、团队、工作流；A01 Worktree 隔离） | 主 Agent 拆分任务、启动 worker、汇总 | A25：001、002、003、004、010、013、014、015；A01：001、005、008、010、012、013、014、016、017、018 | 不适用（当前） |
 | A28 | **MCP 服务**（A28 把 App 能力开放给外部 Agent） | daemon 内置 `mcpserver`，供 Agent 调用 | A28：001、004、005、008、009 | 部分已有（`loom` CLI） |
 | A33、A13 | **移动端**（A33 远程、Web、手机访问；A13 通知与注意力分级） | 推送提问与审批，回复、批准、打开终端、启动 worker | A33：001、003、004、005、006、007、008、010、012、013、014、015、017；A13：004、005、006、008、012、013、019 | 不适用（当前） |
 | A36 | **每个 worker 一个浏览器**（A36 内置浏览器与预览） | 预览与测试应用 | A36：003、004、005、008、010、012、013、015、018 | 不适用于当前范围 |

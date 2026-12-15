@@ -1,6 +1,6 @@
 # ADE 产品调研：GitHub 星数排名
 
-> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+> 2026-12-14 补查　[逐款功能、架构与资料范围](products.md) · [按主题查原文](sources.html) · [开发参考](README.md)。沿用初查的产品样本与星数，已核实的功能项按新证据更新。
 
 2026-12-10。状态：**排名与 19 个项目的详细调研已完成**。每个项目一篇笔记，按星数编号 001–019，放在 [ade/](ade/) 下；功能分层、通信方式和逐产品功能见 [ADE 功能报告](ade-feature-report.md)；本文末尾是[跨产品功能矩阵](#跨产品功能矩阵)和[对 Loom 的启示](#对-loom-的启示)。
 
@@ -21,14 +21,14 @@ ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Cod
 
 | # | 项目 | ★ | 语言 | 最近推送 | 形态 | 简介 | 备注 |
 |---|---|---:|---|---|---|---|---|
-| 1 | [stablyai/orca](https://github.com/stablyai/orca) | 171,984 | TypeScript | 12-10 | 桌面 + 移动 + 远程 | 用自己的订阅运行一组 Agent（Claude Code、Codex 等） | [本机专题](local-agent-discovery.md) |
+| 1 | [stablyai/orca](https://github.com/stablyai/orca) | 171,984 | TypeScript | 12-10 | 桌面 + 移动 + 远程 | 用自己的订阅运行一组 Agent（Claude Code、Codex 等） | [专题与三篇补充笔记](products.md#终端与跨设备工作台) |
 | 2 | [pingdotgg/t3code](https://github.com/pingdotgg/t3code) | 95,485 | TypeScript | 12-10 | 桌面 / Web / 移动 | 从任意电脑或手机控制 Claude Code、Codex | |
 | 3 | [warpdotdev/warp](https://github.com/warpdotdev/warp) | 66,277 | Rust | 12-10 | 终端 | 源自终端的 ADE | |
-| 4 | [herdrdev/herdr](https://github.com/herdrdev/herdr) | 55,093 | Rust | 12-05 | 终端运行时 | 编码 Agent 的运行时 | [本机专题](local-agent-discovery.md) |
+| 4 | [herdrdev/herdr](https://github.com/herdrdev/herdr) | 55,093 | Rust | 12-05 | 终端运行时 | 编码 Agent 的运行时 | [专题与三篇补充笔记](products.md#终端与跨设备工作台) |
 | 5 | [iOfficeAI/AionUi](https://github.com/iOfficeAI/AionUi) | 34,772 | TypeScript | 11-05 | 桌面 | 面向 Claude Code、Codex、OpenCode 等 20+ CLI Agent 的 Cowork App | |
 | 6 | [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) | 29,142 | Swift | 12-10 | 终端（macOS） | 基于 Ghostty 的终端，竖向标签和 Agent 通知 | Swift 原生 |
 | 7 | [BloopAI/vibe-kanban](https://github.com/BloopAI/vibe-kanban) | 28,960 | Rust | 12-05 | 看板 / Web | 用任务看板驱动 Claude Code、Codex 等 | |
-| 8 | [getpaseo/paseo](https://github.com/getpaseo/paseo) | 27,733 | TypeScript | 12-10 | 桌面 + 移动 | 从桌面和手机编排多个编码 Agent | [本机专题](local-agent-discovery.md) |
+| 8 | [getpaseo/paseo](https://github.com/getpaseo/paseo) | 27,733 | TypeScript | 12-10 | 桌面 + 移动 | 从桌面和手机编排多个编码 Agent | [专题与三篇补充笔记](products.md#终端与跨设备工作台) |
 | 9 | [slopus/happy](https://github.com/slopus/happy) | 25,026 | Swift | 12-10 | 移动 + 桌面 | 一个 App 编排 Claude、Codex、Grok | Swift 原生 |
 | 10 | [winfunc/opcode](https://github.com/winfunc/opcode) | 22,496 | TypeScript | 11-06 | 桌面 | Claude Code GUI：自定义 Agent、会话管理、后台 Agent | 原 Claudia；仅 Claude Code |
 | 11 | [ParadevAI/Paradev](https://github.com/ParadevAI/Paradev) | 17,341 | TypeScript | 12-10 | 桌面 | 开源 Codex App / Conductor 替代，并行编排 Agent | 原 superset-sh/superset |
@@ -159,10 +159,10 @@ ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Cod
 | 权限模式 | t3code（4 档）、openchamber（3 档）、cc-haha（5 档）、happy（8 种）、aionui（允许 / 本会话始终允许 / 拒绝） | 已有三档与审批卡片 | t3code 的 provider 差异表、aionui 的权限 PRD |
 | 审批白名单、超时 | humanlayer、aionui | 无 | humanlayer whitelist.ts |
 | 计划评审 | plannotator、vibe-kanban | 无 | plannotator（`ExitPlanMode` 权限请求） |
-| 回合中 steer / 排队 | morph-code、t3code、vibe-kanban、cmux | 部分（下一轮排队，无 steer） | morph-code、t3code |
-| Fork、编辑早先消息、回到某条消息 | morph-code、t3code、vibe-kanban | 无 | vibe-kanban（`--resume-session-at`）、morph-code（`--fork-session`） |
+| 回合中 steer / 排队 | morph-code、t3code、vibe-kanban、paradev、cloudcli | 部分（下一轮排队，无 steer） | morph-code、t3code |
+| Fork、编辑早先消息、回到某条消息 | morph-code、t3code、vibe-kanban、happy、opcode、paradev、agent-orchestrator、cloudcli | 无 | vibe-kanban（`--resume-session-at`）、morph-code（`--fork-session`） |
 | 按回合检查点 / 撤销 | morph-code、opcode、t3code、cc-haha | 无 | morph-code（独立对象库） |
-| 侧问（不进入主会话） | morph-code | 无 | morph-code Side Chat |
+| 侧问（不进入主会话） | morph-code、cloudcli | 无 | morph-code Side Chat |
 | 导入原生 CLI 会话 | opcode、cloudcli、cmux、morph-code | 无 | opcode |
 | 终端托管 + Agent 状态上报 | cmux、warp、paradev、open-vibe-island、claude-squad、agent-orchestrator | 已有（OSC 7501） | warp（协议版本）、cmux（hook 分类） |
 | Hook 注入方式 | cmux（`--settings`）；warp、plannotator、open-vibe-island（插件或全局配置） | 已用启动参数注入 | cmux |
@@ -174,8 +174,8 @@ ADE（Agentic Development Environment）在此指：以编码 Agent（Claude Cod
 | 会话目标与自动继续 | openchamber、happy（goal 状态） | 无 | openchamber Session Goals |
 | 并发会话配置隔离 | t3code（多个 `CLAUDE_CONFIG_DIR`）、ekko-studio（scoped homes） | 无 | ekko-studio |
 | 全局会话搜索 | thinkrail、cc-haha、ekko-studio | 无 | thinkrail ⌘K |
-| 终端 UI ↔ 结构化聊天切换 | agent-orchestrator、happy | 终端页与 Chat 分开 | happy loop.ts |
-| 多 Agent 编排、团队 | agent-orchestrator、aionui、ekko-studio、cc-haha、humanlayer | 不在当前范围 | — |
+| 终端 UI ↔ 结构化聊天切换 | agent-orchestrator、happy、paradev | 终端页与 Chat 分开 | happy loop.ts |
+| 多 Agent 编排、团队 | t3code、warp、aionui、cmux、cc-haha、agent-orchestrator、openchamber、humanlayer、ekko-studio | 不在当前范围 | — |
 | 远程 / 手机访问 | happy、cloudcli、agent-orchestrator、aionui、cc-haha、ekko-studio、t3code、humanlayer | 不在当前范围 | happy（端到端加密） |
 
 ## 对 Loom 的启示

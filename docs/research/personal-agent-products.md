@@ -1,6 +1,6 @@
 # 个人 Agent 产品调研：GitHub 星数排名
 
-> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+> 2026-12-14 补查　[逐款功能、架构与资料范围](products.md) · [按主题查原文](sources.html) · [开发参考](README.md)。沿用初查的产品样本与星数，已核实的功能项按新证据更新。
 
 2026-12-10。状态：**排名与 22 个项目的详细调研已完成**。每个项目一篇笔记，放在 [personal-agent/](personal-agent/) 下；功能分层、横向与纵向对比、综合排名和对 Loom 的启示见 [个人 Agent 功能报告](personal-agent-feature-report.md)。
 

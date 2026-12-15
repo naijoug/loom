@@ -8,6 +8,24 @@
 
 阿里 AgentScope 团队的「个人 AI 助手」：本地或云端部署，用技能和插件扩展，接入各类渠道。特点是自带端侧模型 QwenPaw-Flash（2B–35B-A3B，专为 Agent 任务训练）和本地 runtime，不需要 API key 也能跑。安全功能在同类中最全。[README.md](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/README.md)
 
+## 功能全景与技术架构
+
+**渠道与控制台 → AgentScope 执行 → 上下文、审批和工具服务 → 历史与记忆**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 入口和角色 | 为不同 Agent 分配渠道、工作区、模型和技能。渠道接收、停止及投递由统一管理器协调，切换消息平台时仍要确定最终处理的身份。 | [architecture](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/architecture.en.md) · [channels](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/channels.en.md) |
+| 历史展开 | 默认 scroll 策略把旧回合移出当前窗口，在 SQLite 保留原文，并留可展开的索引。工作记忆是当前输入，情景记忆来自原文记录，ReMe 另外把长期事实整理为可检索摘要。 | [context](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/context.en.md) |
+| 网页与委派 | 浏览器工具访问页面。作为 ACP 客户端，可把任务委派给已经配置并启用的 runner；作为 ACP 服务端，外部应用可以反过来驱动 QwenPaw。 | [browser](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/browser.en.md) · [acp-integration](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/acp-integration.en.md) |
+| 审批与自动化 | 定时任务可按时执行并回到渠道。直接由用户触发的操作和子任务委派可以使用不同身份政策，控制台应能展示请求归属和已处理结果。 | [cron](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/cron.en.md) · [channels](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/channels.en.md) |
+| 实例管理 | 备份与恢复可以创建、导出、导入实例快照。恢复后还要确认渠道、模型凭据和外部运行程序是否存在，不能只看对话文件恢复成功。 | [backup](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/website/public/docs/backup.en.md) |
+
+### 运行路径与状态归属
+
+Agent 主循环负责推理和工具请求，ChannelManager 管投递，ApprovalService 绑定身份。ScrollContextManager 管原文和当前窗口，ReMe 管长期事实。ACP 服务端与外部委派入口位于交互边界，彼此的能力需要分别协商。
+
+**源码入口**　[审批服务](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/app/approvals/service.py) · [渠道管理](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/app/channels/manager.py) · [Agent执行](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/agents/react_agent.py) · [ReMe记忆](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/agents/memory/reme_light_memory_manager.py) · [定时钩子](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/hooks/cron/cron_hook.py) · [原文窗口](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/agents/context/scroll/manager.py) · [ACP服务](https://github.com/agentscope-ai/QwenPaw/blob/8095e16973e1a7bc49fceb90a09beda35488d585/src/qwenpaw/agents/acp/server.py)
+
 ## 同一 Agent 下谁能代为确认
 
 多入口共享一个 Agent 时，可能既有子任务委派，也有用户直接触发的操作。审批服务为两者设置不同的身份约束，避免把能看见会话直接当作能代表请求者。

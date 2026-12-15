@@ -8,6 +8,24 @@
 
 多 Agent「工作室」：单聊、群聊（多个 Agent 同处一个房间）、可视化工作流（节点之间有条件路由、循环和审批关口）、BOT 助手、IM 渠道、计划任务。可在桌面或 Web 打开，也可自托管（npm / Docker），手机端跟进同一工作。
 
+## 功能全景与技术架构
+
+**Studio 客户端 → Koa 路由与执行管理器 → Agent 适配器 → 运行记录**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 单聊与群聊 | 选择内置助手或注册的 Coding Agent，群聊可向多个成员提供消息和附件。各 Agent 的可用平台、认证方式和模型目录不同，创建前要做环境检查。 | [项目说明](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/README.md) · [native-coding-agents](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/native-coding-agents.md) |
+| 编码工具 | Qwen Code、Kimi、CodeBuddy 等作为运行目标注册，ACP 适配路径负责回合启动、权限选项和停止。文件预览与工具结果、用量统计是独立视图。 | [native-coding-agents](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/native-coding-agents.md) |
+| 流程画布 | 用节点和有向边描述工作。可导入预览、确认或取消，保存定义后还可导出。执行前检查 Agent 和技能依赖、条件分支、汇合和循环上限。 | [workflow](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/workflow.md) |
+| 运行控制 | 服务端提供立即运行、按周期调度、查看历史、停止、节点审批及从指定节点重跑。旧版画布说明仍称执行未接入，此处按下方路由、控制器和执行管理器修正。 | [workflow](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/workflow.md) |
+| 扩展与渠道 | 插件中心负责安装与管理，BOT、消息渠道和定时任务提供对话外入口。群聊设计稿里尚待实施的增强不计入当前功能。 | [项目说明](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/README.md) · [jev-group-chat-workflow](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/docs/planning/jev-group-chat-workflow.md) |
+
+### 运行路径与状态归属
+
+Vue 页面提交定义，Koa 接口把流程定义、定时设置与运行实例分开。控制器验证参数并预检，管理器编译执行图、调度节点并等待结果，必要时暂停给人决定。协议适配器处理具体 Agent 进程，不负责流程图调度。
+
+**源码入口**　[运行时注册](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/coding-agents/services/registry/native-agents.ts) · [ACP驱动](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/coding-agents/services/runtime/acp-chat-turn.ts) · [图执行](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/studio/services/workflow/manager.ts) · [群聊输入](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/client/src/stores/hermes/group-chat.ts) · [计划历史](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/hermes/controllers/cron-history.ts) · [插件管理](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/studio/services/plugins/manager.ts) · [运行路由](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/studio/routes/workflows.ts) · [控制器预检](https://github.com/EKKOLearnAI/ekko-studio/blob/3fec2a68b69fbe84fe75dd74430c22a2acfab3a7/packages/server/src/modules/studio/controllers/workflows.ts)
+
 ## 把 ACP 选项转成能安全点击的按钮
 
 不同 Agent 返回的选项并不一致。实现按 kind 寻找一次允许、总是允许和拒绝，并把实际可用的选项传给审批界面。只有拒绝可用时可以直接返回对应 ID。
@@ -60,12 +78,12 @@
 |---|---|---|---|---|
 | A14 | **每回合用量**（A14 用量与额度） | Token、缓存命中、估算费用、生成速度；部分运行时显示上下文用量与压缩 | A14：001、002、007、010、013、014、017、019 | 可借鉴 |
 | A18 | **会话搜索**（A18 全局搜索） | Ctrl+K 搜索本地会话库 | A18：010、017 | 可借鉴 |
-| A25 | **可视化工作流**（A25 多 Agent 编排、团队、工作流） | 有向边、条件、成功 / 失败路由、循环、审批关口 | A25：002、003、004、010、011、014 | 不适用（当前） |
+| A25 | **可视化工作流**（A25 多 Agent 编排、团队、工作流） | 有向边、条件、成功 / 失败路由、循环、审批关口 | A25：001、002、003、004、010、011、013、014 | 不适用（当前） |
 | A26 | **群聊**（A26 Agent 间消息） | 多个 Agent 在同一房间对话 | A26：003、004 | 不适用 |
 | A31 | **按会话隔离配置目录**（A31 并发配置隔离与多账号） | scoped 模式为每个会话设置独立配置目录，见「底层与通信」 | A31：001 | 可借鉴 |
 | A32 | **插件中心**（A32 插件 / 扩展） | 增加 Agent、工具、页面 | A32：003、008、012、017 | 不适用 |
 | A33 | **Web、自托管与手机**（A33 远程、Web、手机访问） | 桌面或 Web 打开，npm / Docker 自托管，手机端跟进 | A33：001、003、004、005、006、007、008、010、011、012、013、014、017 | 不适用（当前） |
-| A34、A24 | **BOT 助手、IM 渠道、计划任务**（A34 IM 渠道；A24 定时任务与事件自动化） | 10 个平台 | A34：003、010；A24：001、003、008、010、012、013、014、018 | 不适用 |
+| A34、A24 | **BOT 助手、IM 渠道、计划任务**（A34 IM 渠道；A24 定时任务与事件自动化） | 10 个平台 | A34：003、010；A24：001、002、003、004、008、009、010、011、012、013、014、018 | 不适用 |
 | A36 | **生成文件预览**（A36 内置浏览器与预览） | HTML、PDF、Office、图片、Markdown | A36：003、004、005、008、010、011、012、013、018 | 可借鉴（低优先级） |
 
 ## 值得参考的实现

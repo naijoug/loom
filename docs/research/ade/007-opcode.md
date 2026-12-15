@@ -6,6 +6,24 @@
 
 只服务 Claude Code 的桌面 GUI。以 `~/.claude/projects/` 中的原生会话文件为数据源，增加自定义 Agent、用量统计、MCP 管理和会话检查点。
 
+## 功能全景与技术架构
+
+**项目目录与会话日志 → Tauri 命令 → Claude 进程 → 用量与检查点**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 浏览项目 | 扫描 Claude 原生项目目录，按首条消息、时间和项目检索历史。打开旧会话时复用原来的工作位置与会话标识，在界面继续发消息。 | [项目说明](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/README.md) |
+| 自定义 Agent | 把名称、系统提示和执行配置保存成可复用角色。为角色选择项目后启动后台进程，运行历史、日志和指标按次查看，适合重复执行同类任务。 | [项目说明](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/README.md) |
+| 管理上下文 | 在项目中扫描和编辑 `CLAUDE.md`，预览 Markdown。集中管理命令与 MCP 服务，可从 Claude Desktop 导入并单独测试连接。 | [项目说明](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/README.md) |
+| 版本与成本 | 检查点时间线支持查看差异、恢复和另起分支。用量面板按模型、时间和项目查看 token 与费用并支持导出。历史费用与单次运行进度分开展示。 | [项目说明](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/README.md) |
+| 入口与限制 | 桌面版通过本地命令启动 Claude，另有 Web Server 入口。固定版本的执行路径跳过常规交互审批，评估时不能把检查点恢复当成事前授权。 | [项目说明](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/README.md) |
+
+### 运行路径与状态归属
+
+React 调用 Tauri 的 Rust 命令。原生 Claude 日志承载对话，宿主数据库管理角色和运行数据，检查点模块独立记录文件和时间线。MCP 配置与费用解析也各有命令入口，Web 路径另行维护连接和执行状态。
+
+**源码入口**　[角色与运行](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/commands/agents.rs) · [Claude进程](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/commands/claude.rs) · [MCP管理](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/commands/mcp.rs) · [用量统计](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/commands/usage.rs) · [数据库浏览](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/commands/storage.rs) · [检查点](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/checkpoint/manager.rs) · [Web入口](https://github.com/winfunc/opcode/blob/c24004d3bbc910bd30b49d402daec254dac26ab2/src-tauri/src/web_server.rs)
+
 ## 从检查点恢复会删掉哪些文件
 
 会话时间线既可查看检查点，也可从某一节点另开分支。要把文件带回过去，需要知道当时哪些路径存在、哪些已删除，仅保存对话内容无法回答这个问题。
@@ -58,7 +76,7 @@
 
 | 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
 |---|---|---|---|---|
-| A08、A07 | **检查点与时间线**（A08 检查点与回退；A07 分叉、编辑早先消息） | 任意消息处建检查点，分支时间线、恢复、从检查点分叉、检查点间 diff | A08：001、010、018；A07：001、005、006、011、012、018 | 可借鉴（实现方式需改，见下） |
+| A08、A07 | **检查点与时间线**（A08 检查点与回退；A07 分叉、编辑早先消息） | 任意消息处建检查点，分支时间线、恢复、从检查点分叉、检查点间 diff | A08：001、010、018；A07：001、005、006、008、011、012、018 | 可借鉴（实现方式需改，见下） |
 | A14 | **用量与花费统计**（A14 用量与额度） | 解析 JSONL 中的 usage，按模型、项目、日期汇总并按价格表估算成本 | A14：001、002、010、013、014、015、017、019 | 可借鉴 |
 | A17 | **项目与会话浏览**（A17 导入 / 发现原生 CLI 会话） | 扫描 `~/.claude/projects/`，按项目列出历史会话、首条消息和时间，可续聊 | A17：012、018、019 | 可借鉴：导入 CLI 中已有的原生会话 |
 | A19 | **CLAUDE.md 编辑**（A19 项目知识与规格） | 扫描项目中的 CLAUDE.md，内置编辑和预览 | A19：013、014、017 | 可借鉴：项目说明文件入口 |
