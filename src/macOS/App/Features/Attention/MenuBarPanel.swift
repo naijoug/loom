@@ -6,6 +6,7 @@ import UserNotifications
 /// Menu bar panel: conversations that want the user, and the approvals waiting.
 struct MenuBarPanel: View {
   @ObservedObject var workspace: Workspace
+  @State private var question = ""
   var body: some View {
     let waiting = workspace.needingAttention
     VStack(alignment: .leading, spacing: 4) {
@@ -18,6 +19,19 @@ struct MenuBarPanel: View {
       }
       .padding(.horizontal, 8)
       .padding(.top, 4)
+      if workspace.botSupported {
+        HStack(spacing: 6) {
+          TextField("问 \(workspace.bots.first?.name ?? "Bot")…", text: $question)
+            .textFieldStyle(.loom)
+            .onSubmit(ask)
+            .accessibilityIdentifier("menubar-ask")
+          Button(action: ask) { Image(systemName: "arrow.up") }
+            .buttonStyle(.loom(.primary, small: true))
+            .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+      }
       if waiting.isEmpty {
         Text("没有需要处理的对话").font(Typo.caption).foregroundStyle(Palette.text3)
           .frame(maxWidth: .infinity)
@@ -57,6 +71,10 @@ struct MenuBarPanel: View {
         }
       }
       Divider().padding(.vertical, 2)
+      if workspace.botSupported {
+        Button("打开 \(workspace.bots.first?.name ?? "Bot")") { workspace.openBot() }
+          .buttonStyle(RowButtonStyle(selected: false))
+      }
       Button("打开 Loom") {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
@@ -66,5 +84,11 @@ struct MenuBarPanel: View {
     .font(Typo.ui)
     .padding(6)
     .frame(width: 300)
+  }
+
+  private func ask() {
+    let text = question
+    question = ""
+    workspace.askBot(text)
   }
 }

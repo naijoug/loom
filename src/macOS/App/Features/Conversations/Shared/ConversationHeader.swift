@@ -25,7 +25,9 @@ struct ConversationHeader: View {
         .foregroundStyle(Palette.text2)
       }
     } actions: {
-      EmptyView()
+      if let bot = workspace.bot(for: workspace.item?.id) {
+        BotHeaderActions(workspace: workspace, bot: bot)
+      }
     }
   }
 }

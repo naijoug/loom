@@ -119,6 +119,7 @@ extension Workspace {
       if settings != localAgents { localAgents = settings }
       let found = (try? db.providers()) ?? []
       if found != providers { providers = found }
+      refreshBots()
       if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
         agent = first.agent
         model = ""
