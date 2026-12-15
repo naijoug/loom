@@ -45,7 +45,8 @@ src/macOS/App/
 │   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
 │   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、模型服务商、通知分区、版本与命令行
-│   └── Attention/           通知中心、Dock 角标、菜单栏面板、状态点
+│   ├── Bot/                 Loom Bot 的记忆、定时任务与设置面板
+│   └── Attention/           通知中心、Dock 角标、菜单栏面板（含「问 Bot」）、状态点
 ├── Resources/AppIcon.icon   应用图标（Icon Composer 文档）
 └── Components/              多个功能共用的视图
     ├── Theme/               Palette/Typo、按钮样式、通用控件（芯片、横幅、搜索框、卡片、状态胶囊）、FlowLayout

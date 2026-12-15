@@ -1,6 +1,6 @@
 # Loom Bot：常驻个人助理（MVP）
 
-状态：进行中（2026-12-15）。按阶段提交，每阶段附测试。
+状态：MVP 已实现并分阶段提交（2026-12-15）：`a596fd3` 核心、`289dac3` CLI、`2737b5a` App。实施记录见第 7 节。
 
 ## 1. 目标
 
@@ -73,3 +73,17 @@ Bot 的一次对话就是一个普通的 Loom Chat 会话，项目目录是 bot 
 ## 6. 后续
 
 全局热键唤起（⌥Space）、系统通知直达 bot 回答、记忆的后台整理（调研中的 Dreaming）、IM 渠道、语音输入。
+
+## 7. 实施记录（2026-12-15）
+
+| 阶段 | 提交 | 验证 |
+| --- | --- | --- |
+| B1+B2 核心 | `a596fd3` | `BotTests` 6 项：默认 bot 与工作区、AGENTS.md / CLAUDE.md 合成、换引擎开新会话与换模型沿用、计划解析与下次时间（含工作日跳过周末）、到期只认领一次、Loom Agent 系统提示含记忆；并用真实 `loomd` 子进程跑通 `bot.task.run`（假 Claude 引擎） |
+| CLI | `289dac3` | Magpie 实测：`loom bot ask` 告知偏好后 bot 自己写入 `USER.md`；换引擎再换回得到全新会话，不用工具仍答对偏好（只能来自记忆文件）；`loom bot task add/run` 在 bot 会话里执行并引用记住的编辑器 |
+| App | `2737b5a` | Loom Dev 预览目视检查：侧栏 Bot 入口、bot 会话、记忆面板显示 bot 写下的 `USER.md`、任务面板新增并立即运行任务（回答出现在对话里）。截图在 `.designs/loom-bot-2026-12-15/`（不入库） |
+
+全部 `swift test` 107 项通过（1 项按条件跳过），`scripts/debug.sh build` 通过。
+
+**实施中修正**：`bot.task.run` 起初在写请求的 SQLite 事务里启动回合，回合自身的写入等待该事务，测试卡死；改为与 `run.start` 一样在事务外执行。bot 换引擎后旧会话仍出现在普通列表，改为按工作区项目整体隐藏。
+
+**未验证**：菜单栏「问 Bot」（菜单栏面板在预览中没有驱动）；Claude Code 与 Codex 作为 bot 引擎时是否读取生成的 `CLAUDE.md` / `AGENTS.md`（第 5 节风险，单测用假 Claude 只验证了回合能跑通）；XCUITest 未运行（会接管桌面输入）。

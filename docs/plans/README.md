@@ -4,6 +4,7 @@
 
 ## 2026-12-15
 
+- [08:30-loom-bot.md](2026-12-15/08:30-loom-bot.md) — MVP 已实现：参照 Grok Bot 与个人 Agent 调研的常驻助理。引擎可选 Loom Agent 或本机 Agent，SOUL / USER / MEMORY 合成为 AGENTS.md、CLAUDE.md，`loomd` 定时任务，CLI `loom bot …`，App 侧栏 Bot、记忆与任务面板、菜单栏「问 Bot」。
 - [15:05-loom-agent-providers.md](2026-12-15/15:05-loom-agent-providers.md) — 已在工作树实现，Loom Agent 为默认 Agent，`loom agent run` 一次性运行，支持 pi 格式的 skill 与提示模板（第 6 节含 pi 对照），以及 pi 式上下文压缩与 `/compact`（第 7 节）、回合中引导 `run.steer`（第 8 节）。首轮：自带的 Loom Agent（参照 pi 的最小循环，工具 Read/LS/Grep/Edit/Write/Bash）与模型服务商（OpenAI Chat Completions、Anthropic Messages 两种协议，预设 DeepSeek、OpenAI、Gemini、Anthropic、OpenRouter、本机中转、Ollama）。界面五套方案待选。
 
 ## 2026-12-14
