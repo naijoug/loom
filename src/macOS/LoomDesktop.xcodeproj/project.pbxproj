@@ -55,6 +55,7 @@
 		7DBD105FC15B8D065B8015A1 /* Workspace+Agents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 819F5AEFD141B093FA9118B1 /* Workspace+Agents.swift */; };
 		7EF5336160758B0FF57C97FE /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 48B56149CF52F85EF4D6F9E1 /* LoomCore */; };
 		841DC92C8646DFF821E99980 /* Thinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = B337FFEF66751D018D514A83 /* Thinking.swift */; };
+		849ACFC86EE7DC22B4025F55 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = B584C9FB076E8693087B426B /* AppIcon.icon */; };
 		896852DE9584A2C86F77B4B6 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD53DD7FF9921A87CD5C6C7 /* Composer.swift */; };
 		8C0CD3955D27925CD09BD192 /* ApprovalCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFEC8CC1410480136E5ED5A6 /* ApprovalCard.swift */; };
 		8CECF694E44BECB8CE97EB97 /* WorkspaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC51BBD84AF1070730D9F63 /* WorkspaceTests.swift */; };
@@ -185,6 +186,7 @@
 		B337FFEF66751D018D514A83 /* Thinking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Thinking.swift; sourceTree = "<group>"; };
 		B37C63C27335D9B7C5D896B5 /* AgentCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentCommands.swift; sourceTree = "<group>"; };
 		B3E8F56CC9FE8A29BB4FEEE1 /* NativeTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTerminalView.swift; sourceTree = "<group>"; };
+		B584C9FB076E8693087B426B /* AppIcon.icon */ = {isa = PBXFileReference; path = AppIcon.icon; sourceTree = "<group>"; };
 		BFEC8CC1410480136E5ED5A6 /* ApprovalCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalCard.swift; sourceTree = "<group>"; };
 		C153D531B4E23684A099F654 /* ApprovalLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalLink.swift; sourceTree = "<group>"; };
 		C3172E842AB3E1BB993469EB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -272,6 +274,7 @@
 				2B0FFB7488C642A3912E1573 /* main.swift */,
 				9C8240524A590F0B52AB09B7 /* Components */,
 				522479A872C5F37A3444149D /* Features */,
+				E16390CCDAE76715CE9399EA /* Resources */,
 				8676DA6EB763AA8A5C198BDE /* State */,
 				BA975546CF9221186E1DA7DF /* Window */,
 			);
@@ -571,6 +574,14 @@
 			path = Composer;
 			sourceTree = "<group>";
 		};
+		E16390CCDAE76715CE9399EA /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				B584C9FB076E8693087B426B /* AppIcon.icon */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		F01A1BFA46ABAB90737C3319 /* Packaging */ = {
 			isa = PBXGroup;
 			children = (
@@ -628,6 +639,7 @@
 			buildConfigurationList = EC6CA056E1AD2AC1649A167F /* Build configuration list for PBXNativeTarget "LoomDesktop" */;
 			buildPhases = (
 				0CBA9544E4E9E5A5040AFCDF /* Sources */,
+				DD2A9E977A86422B06759622 /* Resources */,
 				8A985A97F4E3C308727D3B2C /* CopyFiles */,
 				4304D43920F6B372548DA619 /* Frameworks */,
 				C54154359B2CC1EC914BBBF8 /* Embed loomd */,
@@ -723,6 +735,14 @@
 				ADAFF439E579C30C9F1E529A /* acp-peer in Resources */,
 				66C5ACA41811E87DC8A6BBF6 /* claude in Resources */,
 				701681FFC685ACE410732CAE /* terminal-agent in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DD2A9E977A86422B06759622 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				849ACFC86EE7DC22B4025F55 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

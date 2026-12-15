@@ -2,6 +2,11 @@ name: LoomDesktop
 options:
   deploymentTarget:
     macOS: "14.0"
+  fileTypes:
+    # Icon Composer documents are bundles; add each as one resource, like .xcassets.
+    icon:
+      file: true
+      buildPhase: resources
 packages:
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm.git
@@ -43,6 +48,8 @@ targets:
         PRODUCT_NAME: Loom
         PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native
         GENERATE_INFOPLIST_FILE: YES
+        # App/Resources/AppIcon.icon (Icon Composer); Xcode also derives the pre-macOS 26 icon.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         ENABLE_APP_SANDBOX: NO
   LoomDaemon:
