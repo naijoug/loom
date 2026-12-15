@@ -22,6 +22,30 @@ final class RuntimeSession {
   func interrupt(runID: String? = nil) {
     lock.withLock { if runID == nil || active?.1?.run == runID { active?.0.cancel() } }
   }
+  // Steering (pi): messages typed while a turn runs join it before its next model request.
+  private var steerOpen = false
+  private var steerInbox = [String]()
+  /// Accept steering for the turn that is about to run.
+  func openSteering() { lock.withLock { steerOpen = true; steerInbox = [] } }
+  func closeSteering() { lock.withLock { steerOpen = false; steerInbox = [] } }
+  /// False once the turn stopped taking messages (finished, or not a steerable agent).
+  func steer(_ text: String, runID: String) -> Bool {
+    lock.withLock {
+      guard steerOpen, active?.1?.run == runID, steerInbox.count < 32 else { return false }
+      steerInbox.append(text)
+      return true
+    }
+  }
+  /// Messages waiting for the turn. With `closing`, an empty inbox also ends steering, so a
+  /// message cannot slip in after the turn decided to finish.
+  func takeSteering(closing: Bool) -> [String] {
+    lock.withLock {
+      let taken = steerInbox
+      steerInbox = []
+      if closing && taken.isEmpty { steerOpen = false }
+      return taken
+    }
+  }
   func answerPermission(_ request: PermissionRequest, allow: Bool) -> PermissionAnswer {
     lock.withLock { active?.1?.answer(request, allow: allow) ?? .expired }
   }
@@ -174,6 +198,17 @@ struct RuntimeConfiguration {
 extension Store {
   public func interruptSession(_ id: String, runID: String? = nil) {
     runtime.session(id)?.interrupt(runID: runID)
+  }
+  /// Deliver a steering message to a running Loom Agent turn.
+  public func steer(run: String, text: String) throws -> Bool {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed.utf8.count <= 16_384, !trimmed.contains("\0") else {
+      throw LoomError("Invalid steering message")
+    }
+    guard let conversation = try rows("SELECT conversation FROM turns WHERE id=? AND status='running'", [run])
+      .first?[0]
+    else { return false }
+    return runtime.session(conversation)?.steer(trimmed, runID: run) ?? false
   }
   @discardableResult public func answerPermission(_ request: PermissionRequest, allow: Bool)
     -> PermissionAnswer

@@ -195,6 +195,11 @@ extension DaemonHost {
           try db.saveAgent(
             agent(), enabled: p["enabled"] == "1", path: p["path"], model: p["model"])
           result = true
+        case "run.steer":
+          guard try db.steer(run: p.field("id"), text: p.field("text")) else {
+            throw LoomError("这一轮已经结束，或当前 Agent 不支持回合中引导。")
+          }
+          result = true
         case "run.stop":
           let id = try p.field("id")
           guard let row = try db.rows("SELECT conversation FROM turns WHERE id=?", [id]).first,

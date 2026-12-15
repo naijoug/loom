@@ -31,6 +31,7 @@ let help = """
     loom chat changes ID [--turn TURN [--path FILE]]   files each writable turn changed
     loom status   conversations waiting for approval, failed, running or unread
     loom run watch ID [--after-seq N] | run stop ID | runtime info
+    loom run steer RUN TEXT…   Loom Agent: add a message to the running turn (after its current tool step)
     loom runtime restart [--close-terminals]   loomd exits when idle; the bundled one takes over
     loom --version
     loom terminal list | new [--agent NAME] [--project ID] [--login] | stop ID

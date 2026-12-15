@@ -25,6 +25,30 @@ extension Workspace {
     } catch { self.error = error.localizedDescription }
   }
 
+  /// The running Loom Agent turn can take this message before its next model request.
+  var canSteer: Bool {
+    steerSupported && item?.agent == .loom && item?.kind == .chat
+      && turns.last?.status == "running"
+  }
+
+  /// Send the draft into the running turn (pi's steering). If the turn already ended, the
+  /// draft goes to the next-turn queue instead, so nothing typed is lost.
+  func steer() {
+    guard canSteer, let db, let run = turns.last?.id else { return }
+    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return }
+    let saved = draft
+    draft = ""
+    Task {
+      do {
+        try await Task.detached(priority: .userInitiated) { try db.steer(run, text: text) }.value
+      } catch {
+        draft = saved
+        if chatQueueSupported { enqueue() } else { self.error = error.localizedDescription }
+      }
+    }
+  }
+
   func refreshQueue() {
     guard chatQueueSupported, let id = selected, let db else {
       if !queuedTurns.isEmpty { queuedTurns = [] }

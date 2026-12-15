@@ -4,7 +4,7 @@
 
 ## 2026-12-15
 
-- [15:05-loom-agent-providers.md](2026-12-15/15:05-loom-agent-providers.md) — 已在工作树实现，Loom Agent 为默认 Agent，`loom agent run` 一次性运行，支持 pi 格式的 skill 与提示模板（第 6 节含 pi 对照），以及 pi 式上下文压缩与 `/compact`（第 7 节）。首轮：自带的 Loom Agent（参照 pi 的最小循环，工具 Read/LS/Grep/Edit/Write/Bash）与模型服务商（OpenAI Chat Completions、Anthropic Messages 两种协议，预设 DeepSeek、OpenAI、Gemini、Anthropic、OpenRouter、本机中转、Ollama）。界面五套方案待选。
+- [15:05-loom-agent-providers.md](2026-12-15/15:05-loom-agent-providers.md) — 已在工作树实现，Loom Agent 为默认 Agent，`loom agent run` 一次性运行，支持 pi 格式的 skill 与提示模板（第 6 节含 pi 对照），以及 pi 式上下文压缩与 `/compact`（第 7 节）、回合中引导 `run.steer`（第 8 节）。首轮：自带的 Loom Agent（参照 pi 的最小循环，工具 Read/LS/Grep/Edit/Write/Bash）与模型服务商（OpenAI Chat Completions、Anthropic Messages 两种协议，预设 DeepSeek、OpenAI、Gemini、Anthropic、OpenRouter、本机中转、Ollama）。界面五套方案待选。
 
 ## 2026-12-14
 

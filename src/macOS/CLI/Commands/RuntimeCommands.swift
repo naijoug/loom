@@ -50,6 +50,13 @@ extension CLI {
       writeLine(machine ? try json(answer) : answer.rawValue)
       return [.accepted, .alreadyAnswered].contains(answer) ? 0 : 1
     }
+    if w.count >= 3, w[0] == "run", w[1] == "steer" {
+      // `loom run steer RUN TEXT…` or `--question`/`--stdin`: join the running turn.
+      let text = w.count > 3 ? w.dropFirst(3).joined(separator: " ") : try a.question()
+      try db.steer(w[2], text: text)
+      writeLine(machine ? try json(["steered": w[2]]) : "Sent to the running turn")
+      return 0
+    }
     if w.count == 3, w[0] == "run" {
       if w[1] == "stop" {
         try db.stop(w[2], request: mutationID)

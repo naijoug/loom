@@ -130,8 +130,15 @@ extension AgentCall {
           role: .assistant, text: reply.text, calls: reply.calls.isEmpty ? nil : reply.calls,
           reasoning: reply.calls.isEmpty || reply.reasoning.isEmpty ? nil : reply.reasoning))
       if reply.calls.isEmpty {
-        finished = true
-        break
+        // pi's catch-up poll: a message that arrived while the model answered gets a reply in
+        // this turn; otherwise steering closes and the turn ends.
+        let late = steering?(true) ?? []
+        if late.isEmpty {
+          finished = true
+          break
+        }
+        try deliver(late, to: &session)
+        continue
       }
       for call in reply.calls {
         let result = try runTool(call, tools: tools)
@@ -140,12 +147,21 @@ extension AgentCall {
             role: .tool, text: result.text, callID: call.id, toolName: call.name,
             isError: result.isError))
       }
+      // Steering joins after the tool batch, before the next model request.
+      try deliver(steering?(false) ?? [], to: &session)
     }
     if !finished {
       try publish(.text("\n\n（已达到单轮 \(Self.loomStepLimit) 次模型调用上限，停在这里。）"))
     }
     try Self.saveLoomSession(session, id: sessionID, in: setup.sessions)
     return sessionID
+  }
+
+  private func deliver(_ messages: [String], to session: inout LoomSession) throws {
+    for text in messages {
+      try publish(.steer(text))
+      session.messages.append(LoomMessage(role: .user, text: text))
+    }
   }
 
   /// Between stream lines and while waiting for approvals: deliver answers, honour stop and the

@@ -100,6 +100,7 @@ struct Composer: View {
           }
           Spacer(minLength: 8)
           if running {
+            if workspace.canSteer { steerButton }
             if workspace.chatQueueSupported && workspace.selected != nil {
               enqueueButton
             }
@@ -172,7 +173,9 @@ struct Composer: View {
   private var placeholder: String {
     let name = workspace.selectedAgent?.agent.name ?? "Agent"
     if running && workspace.chatQueueSupported && workspace.selected != nil {
-      return "运行中：输入下一条消息加入队列，⌘↩ 排队，输入 @ 引用项目文件"
+      return workspace.canSteer
+        ? "运行中：⇧⌘↩ 引导这一轮，⌘↩ 排到下一轮"
+        : "运行中：输入下一条消息加入队列，⌘↩ 排队，输入 @ 引用项目文件"
     }
     return workspace.kind == .chat
       ? "给 \(name) 发消息，⌘↩ 发送，输入 @ 引用项目文件"
@@ -205,6 +208,32 @@ struct Composer: View {
     .help("发送（⌘↩）")
     .accessibilityLabel("发送")
     .accessibilityIdentifier("send")
+  }
+
+  /// Loom Agent only: the message joins the running turn after its current tool step.
+  private var steerButton: some View {
+    Button {
+      workspace.steer()
+    } label: {
+      HStack(spacing: 4) {
+        Image(systemName: "arrow.turn.down.right")
+          .font(.system(size: 11, weight: .semibold))
+        Text("引导")
+          .font(Typo.caption.weight(.semibold))
+      }
+      .foregroundStyle(hasDraft ? skin.ink : .white)
+      .padding(.horizontal, 9)
+      .frame(height: 28)
+      .background(
+        RoundedRectangle(cornerRadius: 8).fill(
+          hasDraft ? AnyShapeStyle(skin.fill) : AnyShapeStyle(Palette.text3.opacity(0.45))))
+    }
+    .buttonStyle(.plain)
+    .keyboardShortcut(.return, modifiers: [.command, .shift])
+    .disabled(!hasDraft)
+    .help("发给正在运行的这一轮，在当前工具步骤后生效（⇧⌘↩）")
+    .accessibilityLabel("引导")
+    .accessibilityIdentifier("steer")
   }
 
   private var enqueueButton: some View {

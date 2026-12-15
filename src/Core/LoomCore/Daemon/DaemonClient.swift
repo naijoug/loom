@@ -124,6 +124,12 @@ extension DaemonClient {
     if remember { fields["remember"] = "1" }
     return try rpc("permit.answer", fields, requiring: remember ? ["approveSession"] : [])
   }
+  /// Add a message to a running Loom Agent turn; it joins before the next model request.
+  /// Throws when the turn already ended or the agent cannot be steered.
+  public func steer(_ run: String, text: String) throws {
+    let _: Bool = try rpc(
+      "run.steer", ["id": run, "text": text, "request": UUID().uuidString], requiring: ["steer"])
+  }
   public func changes(_ turn: String, path: String? = nil) throws -> TurnChanges {
     var fields = ["id": turn]
     if let path { fields["path"] = path }

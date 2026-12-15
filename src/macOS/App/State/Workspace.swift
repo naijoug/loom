@@ -178,6 +178,8 @@ struct SourcePreview {
   @Published private(set) var approveSessionSupported = false
   @Published private(set) var checkpointSupported = false
   @Published private(set) var chatQueueSupported = false
+  /// loomd accepts `run.steer` (Loom Agent turns only).
+  @Published private(set) var steerSupported = false
   /// loomd's version: nil until read, or for a loomd too old to report one.
   @Published var runtimeVersion: LoomVersion?
   @Published var runtimeInfoLoaded = false
@@ -222,6 +224,8 @@ struct SourcePreview {
         let checkpoint = server.capabilities.contains("checkpoint")
         if session != approveSessionSupported { approveSessionSupported = session }
         if checkpoint != checkpointSupported { checkpointSupported = checkpoint }
+        let steer = server.capabilities.contains("steer")
+        if steer != steerSupported { steerSupported = steer }
         let capabilitiesChanged = !connected || attention != attentionSupported
           || retry != chatRetrySupported || chatModel != chatModelSupported
           || timeline != timelineSupported || queue != chatQueueSupported
