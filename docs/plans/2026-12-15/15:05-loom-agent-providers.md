@@ -35,7 +35,7 @@
 
 ## 4. 待做
 
-1. 输入框 Agent 选择器按「本机 Agent / Loom Agent · 服务商」分组（见设计稿第 5 张）。现在 Loom Agent 作为一项出现，模型面板列出全部「服务商/模型」。
+1. ~~输入框 Agent 选择器按「本机 Agent / Loom Agent · 服务商」分组~~（`efbc8eb` 已实现，并从服务商 `/models` 读取上下文窗口）。
 2. 把服务商注入 Claude Code（`ANTHROPIC_BASE_URL`）与 Codex（`OPENAI_BASE_URL`），每次运行临时注入，不改全局配置。
 3. ~~上下文压缩改为 pi 式摘要~~（第 7 节已实现）。
 4. ~~中途引导（steer）~~（第 8 节已实现）；跟进（follow-up）即 Loom 已有的下一轮队列。
