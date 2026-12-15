@@ -37,6 +37,8 @@ public struct Turn: Codable, Identifiable {
   public var errorKind: ErrorKind? = nil
   /// Absent for history recorded before per-turn model tracking.
   public var attempt: TurnAttempt? = nil
+  /// Files the turn changed, from its checkpoint; nil when none was taken.
+  public var changes: ChangeSummary? = nil
 }
 
 public struct RunEvent: Codable {

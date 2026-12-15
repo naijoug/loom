@@ -3,6 +3,30 @@ import SwiftUI
 
 /// Live "thinking" indicator with elapsed time while an agent works on a turn.
 
+/// The question just sent, until loomd's history includes it.
+struct StartingTurn: View {
+  let question: String
+  let agent: Agent
+  var research = false
+  @Environment(\.agentSkin) private var skin
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      if research {
+        Text(question).font(Typo.heading).lineSpacing(3).textSelection(.enabled)
+      } else {
+        HStack {
+          Spacer(minLength: 96)
+          Text(question).font(Typo.body).lineSpacing(3).textSelection(.enabled)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(skin.bubble, in: RoundedRectangle(cornerRadius: 14))
+        }
+      }
+      Thinking(agent: agent, activity: nil)
+    }
+    .accessibilityIdentifier("starting-turn")
+  }
+}
+
 /// Live mark before the first words arrive: agent-coloured dots, a shimmering label,
 /// the latest tool call and the time spent so far.
 struct Thinking: View {

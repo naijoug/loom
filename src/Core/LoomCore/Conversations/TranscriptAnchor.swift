@@ -27,6 +27,9 @@ public struct TranscriptMetrics: Equatable, Sendable {
       abs(previous.viewportWidth - viewportWidth) < 0.5,
       abs(previous.viewportHeight - viewportHeight) < 0.5
     else { return following }
+    // Lazy rows re-estimate their heights when history reloads; shorter content clamps the
+    // offset upward without the reader scrolling, so it must not end following.
+    if contentHeight < previous.contentHeight - 0.5 { return following }
     return following && viewportMinY >= previous.viewportMinY
   }
 }

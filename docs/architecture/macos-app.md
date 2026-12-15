@@ -13,6 +13,11 @@
 - 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。
 - Chat 的 Ask、Auto 按资料目录与会话分别记忆。Full 仅保存在内存，同时把该会话的恢复值写成 Ask。切换新建页的项目或 Agent 时重置为 Ask。旧全局权限偏好不再读取。
 - 待审批列表按会话和运行 ID 过滤，当前对话只显示第一项可操作请求。其他会话和终端页提供跳转，菜单栏与通知按请求 ID 作答。
+- 审批卡（`Shared/ApprovalCard.swift`）按请求内容排版：命令完整换行显示并附原因、工作目录和联网提示；Claude `Edit`/`MultiEdit`/`Write`、Codex 文件改动与 ACP diff 以 `DiffView` 显示将写入的差异；无法识别的请求回退为格式化 JSON。按钮：拒绝 ⌘D、允许 ⌘Y；后台支持 `approveSession` 且请求带 `sessionScope` 时另有「本会话允许所有编辑 / 本会话始终允许此命令」⇧⌘Y。
+- 回合正文中连续的工具合并为一组（`ToolGroup`），标题按类型汇总（读取 N 个文件 · 运行 N 条命令 · 编辑 N 个文件），组内每行显示动词与真实命令或路径，有运行中的工具时自动展开。审批提示并入它所答复的工具行；被拒绝的工具显示「已拒绝」而非失败。旧回合仍用工具次数开关。
+- 有检查点的 Chat 回合在正文后显示「改动 N 个文件 +x −y」，点开 `TurnChangesPanel` 浏览文件列表和单文件 diff（只读）。
+- 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
+- 主按钮、运行中的点和状态标签取当前 Agent 的配色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
 - 启动后后台读取登录 shell 环境（`hydrateEnvironment`），完成前先显示已找到的 Agent。
 - 所有写操作都走 `DaemonClient`，App 本身不打开数据库。
@@ -32,7 +37,7 @@ src/macOS/App/
 │   │   ├── Chat/            Chat 页与单轮 ChatTurn
 │   │   ├── Research/        Research 页；Components/ 为报告、引用、源码面板
 │   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限
-│   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具卡、回合页脚、审批卡、滚动跟随、用量
+│   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
 │   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、通知分区
 │   └── Attention/           通知中心、Dock 角标、菜单栏面板、状态点
@@ -52,7 +57,7 @@ src/macOS/App/
 | [Window/](../../src/macOS/App/Window/) | `WorkspaceView` 页面切换与错误提示、`SidebarView`、`PageHeader` |
 | [Features/Conversations/Chat/](../../src/macOS/App/Features/Conversations/Chat/) | Chat 页：消息流、输入框停靠区、空白页 |
 | [Features/Conversations/Shared/TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
-| [ToolActivitySummary.swift](../../src/Core/LoomCore/Timeline/ToolActivitySummary.swift) | 新回合按结构化调用计数，旧回合按可辨认的短标签合并。缺少可靠 ID 时隐藏计数。Chat 在正文之间展示工具卡片，Research 在活动区集中展示 |
+| [ToolActivitySummary.swift](../../src/Core/LoomCore/Timeline/ToolActivitySummary.swift) | 新回合按结构化调用计数，旧回合按可辨认的短标签合并。缺少可靠 ID 时隐藏计数。Chat 在正文之间按连续段落展示工具分组，Research 在活动区集中为一组 |
 | [Features/Conversations/Research/](../../src/macOS/App/Features/Conversations/Research/) | Research 页：左侧报告，右侧校验后的源码面板 |
 | [Features/Conversations/Composer/](../../src/macOS/App/Features/Conversations/Composer/) | 输入框、排队条、@ 文件弹窗，`Pickers/` 为项目、Agent、模型、权限弹出面板 |
 | [Components/Markdown/](../../src/macOS/App/Components/Markdown/) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |

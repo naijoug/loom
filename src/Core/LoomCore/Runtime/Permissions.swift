@@ -9,6 +9,29 @@ public struct PermissionRequest: Identifiable, Codable, Equatable, Sendable {
   public let runID, attempt, conversation, providerRequestID, tool, detail: String
   public let agent: Agent
   let deadline: TimeInterval
+  /// What "allow for this conversation" would cover; nil when the request cannot be scoped.
+  /// Absent from daemons that predate session rules.
+  public var sessionScope: SessionScope? = nil
+}
+
+/// A conversation-wide allowance: every file edit, or one exact command.
+public enum SessionScope: Codable, Equatable, Sendable {
+  case edits
+  case command(String)
+
+  static let editTools: Set<String> = ["Edit", "Write", "MultiEdit", "NotebookEdit", "file change"]
+  static let commandTools: Set<String> = ["Bash", "command"]
+
+  /// Reads the reviewed preview. Requests without a readable target are never scoped.
+  static func of(tool: String, detail: String) -> SessionScope? {
+    if editTools.contains(tool) { return .edits }
+    guard commandTools.contains(tool),
+      let json = try? JSONSerialization.jsonObject(with: Data(detail.utf8)) as? [String: Any]
+    else { return nil }
+    let command = (json["command"] ?? (json["input"] as? [String: Any])?["command"]) as? String
+    guard let command, !command.isEmpty, command.utf8.count <= 4096 else { return nil }
+    return .command(command)
+  }
 }
 
 public enum PermissionAnswer: String, Codable, Equatable {
@@ -29,6 +52,8 @@ public final class PermissionBroker: @unchecked Sendable {
   private var entries = [UUID: Entry]()
   private var sequence: UInt64 = 0
   private var notify: ((PermissionRequest) -> Void)?
+  /// Allowances by conversation. Kept in memory only, so they end with loomd.
+  private var sessionRules = [String: [SessionScope]]()
   public init(onRequest: ((PermissionRequest) -> Void)? = nil) { notify = onRequest }
   public func onPresent(_ handler: @escaping (PermissionRequest) -> Void) {
     lock.withLock { notify = handler }
@@ -53,9 +78,32 @@ public final class PermissionBroker: @unchecked Sendable {
     }
     handler?(request)
   }
-  @discardableResult public func answer(_ request: PermissionRequest, allow: Bool)
-    -> PermissionAnswer
-  {
+  /// Whether an earlier "allow for this conversation" covers this request.
+  func allowsForSession(_ conversation: String, scope: SessionScope?) -> Bool {
+    guard let scope else { return false }
+    return lock.withLock { sessionRules[conversation]?.contains(scope) == true }
+  }
+  public func sessionRules(_ conversation: String) -> [SessionScope] {
+    lock.withLock { sessionRules[conversation] ?? [] }
+  }
+  public func clearSessionRules(_ conversation: String) {
+    _ = lock.withLock { sessionRules.removeValue(forKey: conversation) }
+  }
+  /// `remember` also allows later requests in the same scope for this conversation.
+  @discardableResult public func answer(
+    _ request: PermissionRequest, allow: Bool, remember: Bool = false
+  ) -> PermissionAnswer {
+    let result = answerOnce(request, allow: allow)
+    if result == .accepted, allow, remember, let scope = request.sessionScope {
+      lock.withLock {
+        var rules = sessionRules[request.conversation] ?? []
+        if !rules.contains(scope) { rules.append(scope) }
+        sessionRules[request.conversation] = Array(rules.suffix(64))
+      }
+    }
+    return result
+  }
+  private func answerOnce(_ request: PermissionRequest, allow: Bool) -> PermissionAnswer {
     lock.withLock {
       guard let entry = entries[request.id], entry.request == request else { return .expired }
       if let previous = entry.allow { return previous == allow ? .alreadyAnswered : .conflict }
@@ -131,12 +179,20 @@ final class TurnPermissions {
     }
     seen[key] = fingerprint
     guard seen.count <= 1024 else { throw LoomError("Approval request budget exceeded") }
-    let r = PermissionRequest(
+    var r = PermissionRequest(
       id: UUID(), runID: run, attempt: attempt, conversation: c.id, providerRequestID: key,
       tool: tool, detail: detail ?? "", agent: c.agent,
       deadline: min(deadline, ProcessInfo.processInfo.systemUptime + 600))
+    r.sessionScope = detail.flatMap { SessionScope.of(tool: tool, detail: $0) }
     try record(r, "requested", nil)
     let w = Waiting(request: r, reply: reply)
+    if let broker, broker.allowsForSession(c.id, scope: r.sessionScope),
+      !cancellation.isCancelled, ProcessInfo.processInfo.systemUptime < r.deadline
+    {
+      try record(r, "decided", true)
+      try deliver(w, allow: true)
+      return
+    }
     guard let broker, let detail, !detail.isEmpty, detail.utf8.count <= 16_384,
       !cancellation.isCancelled, ProcessInfo.processInfo.systemUptime < r.deadline
     else {

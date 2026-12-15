@@ -5,10 +5,12 @@ import SwiftUI
 /// Three dots that rise and brighten in turn: the app's "working" mark, used in
 /// place of the system spinner. Reduced motion shows the dots still.
 struct RunningDots: View {
-  var tint: Color = Palette.accent
+  /// Nil takes the active agent's colour.
+  var tint: Color? = nil
   var size: CGFloat = 5
   var spacing: CGFloat? = nil
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.agentSkin) private var skin
 
   var body: some View {
     TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
@@ -18,7 +20,7 @@ struct RunningDots: View {
           // A raised cosine pulse per dot, a third of a cycle apart.
           let phase = reduceMotion ? 0.5 : wave(t * 1.6 - Double(i) * 0.22)
           Circle()
-            .fill(tint)
+            .fill(tint ?? skin.primary)
             .frame(width: size, height: size)
             .scaleEffect(0.7 + 0.3 * phase)
             .opacity(0.35 + 0.65 * phase)

@@ -28,7 +28,7 @@ struct ChatTurn: View {
         HStack(spacing: 8) {
           AgentAvatar(agent: agent, size: 22)
           Text(agent.name).font(Typo.uiMedium).foregroundStyle(agent.tint)
-          if !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
+          if snapshot.legacy && !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
           Spacer(minLength: 0)
         }
         if let attempt = turn.attempt {
@@ -48,19 +48,23 @@ struct ChatTurn: View {
           .foregroundStyle(Palette.text3)
         }
         if snapshot.legacy && showTools { ToolList(tools: tools.entries) }
-        ForEach(snapshot.blocks) { block in
-          if let text = block.text, !text.isEmpty {
-            AnswerText(text: text)
-          } else if let tool = block.marker?.tool {
-            ToolCard(tool: tool, expandAll: showTools)
-          } else if let notice = block.marker?.notice {
+        ForEach(TurnSegment.build(snapshot.blocks)) { segment in
+          switch segment {
+          case .text(_, let text): AnswerText(text: text)
+          case .tools(_, let items): ToolGroup(items: items)
+          case .notice(_, let notice):
             Text(notice).font(Typo.caption).foregroundStyle(Palette.text2)
               .textSelection(.enabled).padding(.leading, 8)
               .overlay(alignment: .leading) { Rectangle().fill(Palette.lineStrong).frame(width: 2) }
           }
         }
+        if let changes = turn.changes, changes.files > 0 || turn.status != "running" {
+          TurnChangesRow(workspace: workspace, turn: turn, summary: changes)
+        }
         if turn.answer.isEmpty && turn.status == "running" {
-          Thinking(agent: agent, activity: snapshot.tools.last(where: { $0.state == .running })?.name,
+          Thinking(agent: agent, activity: snapshot.tools.last(where: { $0.state == .running }).map {
+            [$0.title, $0.target].compactMap { $0 }.joined(separator: " ")
+          },
             since: turn.metrics?.started)
         }
         TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)

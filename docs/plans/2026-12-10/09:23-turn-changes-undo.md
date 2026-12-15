@@ -157,3 +157,14 @@ CREATE TABLE checkpoints(turn TEXT PRIMARY KEY REFERENCES turns(id), project TEX
 
 - 保留的回合数（50）和大文件上限（5 MB）是否合适。
 - 评论放进输入框（需要用户再点发送）还是直接发送。本计划取前者。
+
+## 7. 实施记录（2026-12-14，只读部分）
+
+按 [2026-12-14 UI 评审](../../../.designs/review-2026-12-14/README.md) P1 实施了快照、`turn.changes`、CLI `loom chat changes` 和只读改动面板；撤销、diff 行评论、保留数量与 gc、设置页占用显示仍未做。与上文设计的差异：
+
+- 私有库命名为项目路径 SHA-256 前 12 字节，而不是项目 ID，使同一路径的重登记仍复用对象与 index。
+- 没有单独的 `kind` 列：只有回合快照，撤销实施时再加。
+- 快照 `git add` 超时 30 秒（上文风险写 10 秒），超时或出错只写 `runtime` 事件 `checkpoint skipped · …`，回合照常进行；大仓库耗时尚未测量（任务 8 未做）。
+- 大于 5 MiB 的未跟踪文件以 `:(exclude,literal)` 排除；已跟踪的大文件照常快照。
+- 只在 Chat 且为可写权限时快照；回合失败或停止也做结束快照，因为停止前可能已改动文件。
+- 真实 Agent 验收（临时 `LOOM_DATA_DIR`、临时 git 项目）：Codex 问我模式通过 shell 追加 `hello.txt`、新建 `notes.md`，记录为 `M hello.txt +1 −0`、`A notes.md +1 −0`；Claude Code 在已有未提交改动的 `calc.py` 上两次编辑，分别只记 `+3 −0` 和 `+1 −1`，未计入回合前的改动。

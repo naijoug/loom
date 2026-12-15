@@ -56,8 +56,14 @@ struct SourcePreview {
   /// Last project chosen in each kind, restored when switching between Chat and Research.
   private var chatProject: String?
   private var researchProject: String?
+  /// The conversation each tab showed last, restored when switching back.
+  private var chatSelection: String?
+  private var researchSelection: String?
   /// Conversations with a send in flight from this window.
   @Published var active = Set<String>()
+  /// Questions sent but not yet in the loaded history, so a new conversation shows its
+  /// question right away instead of the empty page.
+  @Published var starting = [String: String]()
   var item: Conversation? { items.first { $0.id == selected } }
 
   // MARK: Transcript (see Workspace+Timeline)
@@ -166,6 +172,9 @@ struct SourcePreview {
   var timelineSupported = false
   @Published private(set) var chatModelSupported = false
   @Published private(set) var chatRetrySupported = false
+  /// loomd can remember "allow for this conversation" and record per-turn file changes.
+  @Published private(set) var approveSessionSupported = false
+  @Published private(set) var checkpointSupported = false
   @Published private(set) var chatQueueSupported = false
 
   // MARK: Lifecycle and polling
@@ -198,6 +207,10 @@ struct SourcePreview {
         let chatModel = server.capabilities.contains("chatModel")
         let timeline = server.capabilities.contains("chatTimeline")
         let queue = server.capabilities.contains("chatQueue")
+        let session = server.capabilities.contains("approveSession")
+        let checkpoint = server.capabilities.contains("checkpoint")
+        if session != approveSessionSupported { approveSessionSupported = session }
+        if checkpoint != checkpointSupported { checkpointSupported = checkpoint }
         let capabilitiesChanged = !connected || attention != attentionSupported
           || retry != chatRetrySupported || chatModel != chatModelSupported
           || timeline != timelineSupported || queue != chatQueueSupported
@@ -287,10 +300,22 @@ struct SourcePreview {
     select(nil)
   }
   /// Switches between Chat and Research, keeping each kind's project.
+  /// Clicking the open tab again starts a new conversation; coming back from Terminal,
+  /// Settings or the other tab reopens the conversation that tab showed last.
   func change(_ newKind: Kind) {
+    let returning = page != .conversations
     page = .conversations
-    guard newKind != kind else { newConversation(); return }
-    if kind == .chat { chatProject = project } else { researchProject = project }
+    guard newKind != kind else {
+      if !returning { newConversation() }
+      return
+    }
+    if kind == .chat {
+      chatProject = project
+      chatSelection = selected
+    } else {
+      researchProject = project
+      researchSelection = selected
+    }
     kind = newKind
     project = newKind == .chat ? chatProject : researchProject
     newAccess = .ask
@@ -298,6 +323,6 @@ struct SourcePreview {
       agent = first.agent
       model = ""
     }
-    select(nil)
+    select(newKind == .chat ? chatSelection : researchSelection)
   }
 }

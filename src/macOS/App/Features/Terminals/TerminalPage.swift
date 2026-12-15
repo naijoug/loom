@@ -231,7 +231,7 @@ struct TerminalPage: View {
         if agent == .claude { hookOption.transition(.opacity) }
         actionBar
       }
-      .frame(maxWidth: 700, alignment: .leading)
+      .frame(minWidth: 0, maxWidth: 700, alignment: .leading)
       .padding(.horizontal, 28)
       .padding(.vertical, 28)
       .frame(maxWidth: .infinity)
@@ -240,7 +240,28 @@ struct TerminalPage: View {
   }
 
   /// Agent-coloured header with a small live preview of the command about to run.
+  /// The command preview drops out first when the window is narrow.
   private var hero: some View {
+    ViewThatFits(in: .horizontal) {
+      heroRow(preview: true)
+      heroRow(preview: false)
+    }
+    .padding(20)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      ZStack {
+        Palette.surface
+        LinearGradient(
+          colors: [agent.tint.opacity(0.16), agent.tint.opacity(0.03)],
+          startPoint: .topLeading, endPoint: .bottomTrailing)
+      }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 16))
+    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(agent.tint.opacity(0.22), lineWidth: 1))
+    .animation(.snappy(duration: 0.25), value: agent)
+  }
+
+  private func heroRow(preview: Bool) -> some View {
     HStack(alignment: .center, spacing: 18) {
       AgentAvatar(agent: agent, size: 58)
         .shadow(color: agent.tint.opacity(0.35), radius: 14, y: 5)
@@ -258,23 +279,12 @@ struct TerminalPage: View {
           .foregroundStyle(Palette.text2)
           .fixedSize(horizontal: false, vertical: true)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(minWidth: preview ? 260 : 0, maxWidth: .infinity, alignment: .leading)
       .layoutPriority(1)
-      TerminalPreview(agent: agent, command: commandName, directory: directoryName)
-    }
-    .padding(20)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background {
-      ZStack {
-        Palette.surface
-        LinearGradient(
-          colors: [agent.tint.opacity(0.16), agent.tint.opacity(0.03)],
-          startPoint: .topLeading, endPoint: .bottomTrailing)
+      if preview {
+        TerminalPreview(agent: agent, command: commandName, directory: directoryName)
       }
     }
-    .clipShape(RoundedRectangle(cornerRadius: 16))
-    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(agent.tint.opacity(0.22), lineWidth: 1))
-    .animation(.snappy(duration: 0.25), value: agent)
   }
 
   private var filteredProjects: [Project] {
@@ -365,6 +375,7 @@ struct TerminalPage: View {
         Text("将运行").font(Typo.caption).foregroundStyle(Palette.text3)
         HStack(spacing: 6) {
           Text(commandName).font(Typo.mono.weight(.medium)).foregroundStyle(Palette.text)
+            .lineLimit(1).fixedSize()
           Text("于").font(Typo.caption).foregroundStyle(Palette.text3)
           Text(directoryName)
             .font(Typo.mono)
@@ -373,7 +384,7 @@ struct TerminalPage: View {
             .truncationMode(.middle)
         }
       }
-      .layoutPriority(1)
+      .frame(minWidth: 0, alignment: .leading)
       Spacer(minLength: 8)
       Button("登录") { start(login: true) }
         .buttonStyle(.loom(.ghost))

@@ -105,9 +105,16 @@ extension DaemonClient {
     try rpc("permit.list", client.map { ["client": $0] } ?? [:])
   }
   @discardableResult public func answer(
-    _ id: String, allow: Bool, request: String = UUID().uuidString
+    _ id: String, allow: Bool, remember: Bool = false, request: String = UUID().uuidString
   ) throws -> PermissionAnswer {
-    try rpc("permit.answer", ["id": id, "allow": allow ? "1" : "0", "request": request])
+    var fields = ["id": id, "allow": allow ? "1" : "0", "request": request]
+    if remember { fields["remember"] = "1" }
+    return try rpc("permit.answer", fields, requiring: remember ? ["approveSession"] : [])
+  }
+  public func changes(_ turn: String, path: String? = nil) throws -> TurnChanges {
+    var fields = ["id": turn]
+    if let path { fields["path"] = path }
+    return try rpc("turn.changes", fields, requiring: ["checkpoint"])
   }
   public func stop(_ run: String, request: String = UUID().uuidString) throws {
     let _: Bool = try rpc("run.stop", ["id": run, "request": request])

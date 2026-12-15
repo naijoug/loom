@@ -2,6 +2,10 @@
 
 每份计划按 `<YYYY-MM-DD>/<HH:MM>-<主题>.md` 存放，最新在前。2026-12-10 目录重整之前的记录使用旧路径：`Sources/LoomCore` → `src/Core/LoomCore`，`App/` → `src/macOS/App`，`Tests/Fixtures` → `src/TestSupport/Fixtures`，完整对照见[目录重整](2026-12-10/08:56-project-restructure.md)第 3 节。当前架构见 [docs/architecture](../architecture/README.md)。
 
+## 2026-12-14
+
+- [UI 评审与优化](../../.designs/review-2026-12-14/README.md) — 截图、自测和 P0–P3 建议。P0（已确认问题）与 P1（工具分组、可读审批卡、会话级允许、回合改动）已在工作树实现，P2–P3 待确认。
+
 ## 2026-12-12
 
 - [00:43-loom-optimization-roadmap.md](2026-12-12/00:43-loom-optimization-roadmap.md) — 优化实施总计划，第一阶段进行中。首批已实现 Chat 重试、权限与审批隔离、项目继承和草稿保护，两项专项 UI 测试通过。已有 Chat 换模、工具卡片、分页与增量订阅已实现。
@@ -12,7 +16,7 @@
 
 ## 2026-12-10
 
-- [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 计划：路线图 3.1–3.3。私有 git 快照库记录每回合前后状态，显示改动、按文件安全撤销、diff 行评论放进输入框。
+- [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 路线图 3.1–3.3。只读部分已在工作树实现（2026-12-14，见[实施记录](2026-12-10/09:23-turn-changes-undo.md#7-实施记录2026-12-14只读部分)）：私有 git 快照、`turn.changes`、改动面板；按文件撤销与 diff 行评论待做。
 - [09:23-usage-and-errors.md](2026-12-10/09:23-usage-and-errors.md) — 已实施：路线图 1.4–1.5。`turn_metrics` 表记录耗时、token 与费用，错误归为固定类别并给出处理按钮。
 - [09:23-attention-notifications.md](2026-12-10/09:23-attention-notifications.md) — 已实施（00fb067）：路线图 1.1–1.3。`loomd` 计算每个对话的「需要我」状态，App 据此发系统通知、显示 Dock 角标、排序侧栏，可选菜单栏。
 - [08:56-project-restructure.md](2026-12-10/08:56-project-restructure.md) — 已在工作树完成：清理根目录遗留，代码移入 `src/Core`、`src/macOS`、`src/TestSupport`，文档收拢到 `docs/` 并新增架构文档与 iOS 规划。

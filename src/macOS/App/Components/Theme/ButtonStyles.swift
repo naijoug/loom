@@ -17,6 +17,8 @@ struct LoomButtonStyle: ButtonStyle {
     let kind: Kind
     let small: Bool
     @Environment(\.isEnabled) private var enabled
+    /// Primary buttons take the active agent's colour.
+    @Environment(\.agentSkin) private var skin
     @State private var hovering = false
     var body: some View {
       configuration.label
@@ -38,7 +40,7 @@ struct LoomButtonStyle: ButtonStyle {
     }
     private var foreground: Color {
       switch kind {
-      case .primary: .white
+      case .primary: skin.onPrimary
       case .secondary: Palette.text
       case .ghost: hovering ? Palette.text : Palette.text2
       case .danger: Palette.danger
@@ -47,7 +49,7 @@ struct LoomButtonStyle: ButtonStyle {
     private var background: Color {
       let pressed = configuration.isPressed
       switch kind {
-      case .primary: return Palette.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1)
+      case .primary: return skin.primary.opacity(pressed ? 0.8 : hovering ? 0.9 : 1)
       case .secondary: return pressed ? Palette.hover : hovering ? Palette.hover : Palette.surface
       case .ghost: return pressed || hovering ? Palette.hover : .clear
       case .danger: return Palette.danger.opacity(pressed ? 0.18 : hovering ? 0.12 : 0.07)

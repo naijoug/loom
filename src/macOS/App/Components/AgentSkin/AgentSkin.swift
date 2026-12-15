@@ -17,6 +17,8 @@ struct AgentSkin {
   /// Colour of the glyph drawn on the tile.
   let ink: Color
   let glyph: Glyph
+  /// Text on a filled `primary` button.
+  var onPrimary: Color = .white
 
   var fill: LinearGradient {
     LinearGradient(colors: gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -43,7 +45,7 @@ struct AgentSkin {
   static let opencode = AgentSkin(
     primary: dynamic(0x3F3F46, 0xD6D6DB), soft: dynamic(0x3F3F46, 0xD6D6DB, 0.09, 0.12),
     bubble: dynamic(0x3F3F46, 0xD6D6DB, 0.08, 0.12), gradient: [hex(0x4B4B53), hex(0x1D1D21)],
-    ink: hex(0xF2F2F4), glyph: .block)
+    ink: hex(0xF2F2F4), glyph: .block, onPrimary: dynamic(0xFFFFFF, 0x1D1D21))
 
   /// Generic ACP launchers: teal.
   static let acp = AgentSkin(

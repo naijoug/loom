@@ -8,6 +8,8 @@ public struct TimelineMarker: Codable, Identifiable {
   public var tool: ToolEvent?
   public var notice: String?
   var approval: String?
+  /// The notice reports an approval; the views fold it into the tool it belongs to.
+  public var isApproval: Bool { approval != nil }
 }
 
 public struct TurnSnapshot: Codable {
