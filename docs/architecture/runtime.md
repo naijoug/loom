@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`、`steer`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`、`steer`、`bot`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -21,6 +21,7 @@
 | Agent 设置 | `agent.list` `agent.save` `agent.doctor` `agent.testModel` `agent.models` `acp.discover` `acp.register` `acp.models` `acp.backend` |
 | 模型服务商 | `provider.list` `provider.save` `provider.delete` `provider.test` `provider.models`（能力 `providers`） |
 | Skill 与模板 | `resource.list` `resource.create` `resource.import` `resource.remove`（能力 `agentResources`） |
+| Loom Bot | `bot.list` `bot.open` `bot.save` `bot.file.get` `bot.file.set` `bot.task.list` `bot.task.save` `bot.task.delete` `bot.task.run`（能力 `bot`） |
 | 终端 | `terminal.new` `terminal.list` `terminal.attach` `terminal.detach` `terminal.read` `terminal.input` `terminal.resize` `terminal.stop` `terminal.hook.get` `terminal.hook.set` `terminal.hook.report` |
 | 诊断与升级 | `runtime.info`（含 `version`、`build`）`runtime.restartWhenIdle` |
 
@@ -84,6 +85,15 @@ sequenceDiagram
 - **Skill 与提示模板**（[LoomResources.swift](../../src/Core/LoomCore/Agents/LoomAgent/LoomResources.swift)）：按 pi 格式发现项目 `.agents/skills`（向上到仓库根）、`.loom/skills`、`<资料目录>/skills`、`~/.agents/skills` 里的 `SKILL.md`，以及项目 `.loom/prompts`、`<资料目录>/prompts` 里的模板。系统提示列出可自动使用的 skill（约 32 KB 封顶），skill 目录对 Read、LS、Grep 开放。`Store.send` 在启动前把 `/skill:name …` 和 `/模板 …` 展开后交给模型，回合仍记录原输入，并写一条 `runtime` 事件。`resource.list/create/import/remove`（能力 `agentResources`）只改资料目录下的管理目录。
 - **引导**：`run.steer` 把消息放进运行中会话的收件箱；循环在一批工具执行完、下一次请求前取出，作为用户消息加入并写 `steer` 事件，回答中插入「> **引导**」引用块。模型准备结束时若还有消息就多走一步；决定结束时关闭收件箱，之后的引导被拒收，客户端改为排队。
 - **续接**：回合成功后把会话（摘要、累计文件清单、切点之后的消息）写入 `runtime-v2/loom-agent/<会话 ID>.json`，ID 作为原生句柄。下一轮句柄有效时载入历史；文件缺失或配置变化时走 Loom 的有限回放。
+
+## Loom Bot
+
+[Bot.swift](../../src/Core/LoomCore/Bot/Bot.swift)、[BotTasks.swift](../../src/Core/LoomCore/Bot/BotTasks.swift)、[DaemonHost+Bot.swift](../../src/Core/LoomCore/Daemon/DaemonHost+Bot.swift)。设计与取舍见 [Loom Bot 计划](../plans/2026-12-15/08:30-loom-bot.md)。
+
+- **组成**：bot 是 `bots` 表的一行（名称、引擎 `Agent`、模型、权限档、当前会话）加上工作区 `<资料目录>/bots/<id>/`。会话是普通 Chat 会话，项目就是工作区，因此审批、引导、压缩、排队、检查点和通知不需要另做。首次 `bot.list` 创建默认 bot「Loom」（引擎为 Loom Agent）。
+- **记忆**：工作区里的 `SOUL.md`、`USER.md`、`MEMORY.md` 由用户和 bot 共同维护。`Store.send` 在每轮开始前（`refreshBotContext`）把三者与工作规则合成为 `AGENTS.md` 和 `CLAUDE.md`，Loom Agent、Codex、Claude Code 都原生读取，因此不同引擎看到同一份身份与记忆。
+- **引擎**：同一引擎换模型时更新会话模型并清空原生句柄；换引擎时清空 `bots.conversation`，下次 `bot.open` 新建会话。
+- **定时任务**：`bot_tasks` 存标题、提示词、计划（`every Nm|Nh|Nd`，最短 5 分钟；`daily HH:MM`；`weekdays HH:MM`，本地时间）与上次结果。`DaemonHost` 的定时器每 30 秒在一个事务里认领到期任务并推进下次时间，再在命令锁下启动回合（消息以「[定时任务] 标题」开头，`interactive=false`，环境取该会话或最近一次客户端提供的登录 shell 环境）；bot 正在运行时改为入队。`bot.task.run` 与 `run.start` 一样在事务之外执行，避免与回合自己的写入互锁。
 
 ## 工具活动与增量订阅
 

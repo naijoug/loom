@@ -66,6 +66,7 @@ loom/
 │   │   │   ├── Storage/       SQLite Store、运行日志 RunJournal
 │   │   │   ├── Agents/        AgentCall 与各适配器（Codex、Claude、OpenCode、ACP）、Agent 设置、登录 shell 环境；Process/ 为子进程管道；LoomAgent/ 为自带 Agent 的循环与工具
 │   │   │   ├── Providers/     模型服务商：设置与密钥、OpenAI / Anthropic 两种流式协议
+│   │   │   ├── Bot/           Loom Bot：身份与记忆文件、定时任务
 │   │   │   ├── Runtime/       回合执行：Service、AgentRuntime、审批、重试记录、下一轮队列、用量
 │   │   │   ├── Timeline/      工具事件、单轮快照、分页读取
 │   │   │   ├── Conversations/ 关注状态、阅读锚点、项目文件索引
