@@ -1,6 +1,6 @@
 # 个人 Agent 功能报告
 
-> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+> 2026-12-14 补查　[逐款功能、架构与资料范围](products.md) · [按主题查原文](sources.html) · [开发参考](README.md)。沿用初查的产品样本与星数，已核实的功能项按新证据更新。
 
 2026-12-10。基于 [个人 Agent 产品调研](personal-agent-products.md) 中 22 个项目的笔记整理。笔记 001–018 按 GitHub 星数从高到低编号，019–022 是补入的四个项目，都放在 [personal-agent/](personal-agent/) 下。
 
@@ -73,7 +73,7 @@
 |---|---|---|---|---|---|---|
 | 001 | [OpenClaw](personal-agent/001-openclaw.md) | macOS 菜单栏 App（Swift）、iOS / Android 节点、Control UI、CLI、TUI | Node Gateway，WS `127.0.0.1:18789` | 自带（基于 pi）；插件 harness：codex、copilot；CLI 后端：claude-cli | 可选沙箱；exec approvals | Markdown + Agent 级 SQLite |
 | 002 | [Hermes Agent](personal-agent/002-hermes-agent.md) | CLI、React TUI、Electron、Web dashboard | messaging gateway | 自研 `AIAgent`；可选 Codex app-server | 多种终端后端 | SQLite + FTS5；Markdown |
-| 003 | [nanobot](personal-agent/003-nanobot.md) | WebUI（四栏）、TUI | Python gateway（~149 MiB） | 自研 AgentLoop + AgentRunner | 目录 | Markdown 四层 + git 记录 |
+| 003 | [nanobot](personal-agent/003-nanobot.md) | WebUI（四栏）、TUI | Python gateway（~149 MiB） | 自研 AgentLoop + AgentRunner | bwrap / Seatbelt 可配 | Markdown 四层 + git 记录 |
 | 004 | [CowAgent](personal-agent/004-cowagent.md) | Web 控制台、桌面、手机 App | `cow` 服务 | 自研 Agent Core | ？ | 三层记忆 + 向量 |
 | 005 | [AstrBot](personal-agent/005-astrbot.md) | Web ChatUI、桌面外壳 | Python 服务 | 分阶段消息处理 | Agent Sandbox | 知识库检索，画像未核 |
 | 006 | [QwenPaw](personal-agent/006-qwenpaw.md) | Console、TUI、桌面 | Python 服务 / Docker | AgentScope；Codex、Qoder 插件 | 内核级 Sandbox | ReMe 三层记忆 |
@@ -81,7 +81,7 @@
 | 008 | [ZeroClaw](personal-agent/008-zeroclaw.md) | CLI、Web dashboard | Rust 单二进制 | 自研 | Landlock / Bubblewrap / Seatbelt / Docker | TOML 配置 + 记忆 |
 | 009 | [NanoClaw](personal-agent/009-nanoclaw.md) | IM、终端 | 一个 Node 宿主进程 | **Claude Agent SDK**（默认）、Codex、Cursor、OpenCode | 每会话一个容器 | 每组 `CLAUDE.md` / `AGENTS.md` |
 | 010 | [PicoClaw](personal-agent/010-picoclaw.md) | WebUI Launcher、托盘、Android | Go 单二进制 | 自研 | `.security.yml` | JSONL |
-| 011 | [OpenJarvis](personal-agent/011-openjarvis.md) | CLI、浏览器 GUI、桌面 | Python + Rust 扩展 | 自研，八个内置 Agent | 目录 | 目录 |
+| 011 | [OpenJarvis](personal-agent/011-openjarvis.md) | CLI、浏览器 GUI、桌面 | Python + Rust 扩展 | 自研，八个内置 Agent | 能力策略，隔离待核 | 检索库与个人事实存储 |
 | 012 | [Leon](personal-agent/012-leon.md) | Web App | Node 服务 | 自研持续循环 | 工具在隔离 worker | 多层记忆，按 profile 隔离 |
 | 013 | [OpenHarness / ohmo](personal-agent/013-openharness.md) | React TUI、IM | ohmo gateway | 自研 harness；可启动其他 CLI | PermissionChecker | `~/.ohmo/` Markdown |
 | 014 | [Octop](personal-agent/014-octop.md) | Web、桌面、CLI | 单进程 FastAPI | Octop Harness | Docker 工作区后端 | SQLite / PostgreSQL；COS / S3 |
@@ -147,28 +147,28 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 001 | [OpenClaw](personal-agent/001-openclaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 002 | [Hermes Agent](personal-agent/002-hermes-agent.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 003 | [nanobot](personal-agent/003-nanobot.md) | ✓ | ✓ | ✓ | ✓ | 目录 | ✓ | ✓ | ？ |
+| 003 | [nanobot](personal-agent/003-nanobot.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 004 | [CowAgent](personal-agent/004-cowagent.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 005 | [AstrBot](personal-agent/005-astrbot.md) | ✓ | ✓ | 部分 | ✓ | ✓ | ✓ | ✓ | 目录 |
+| 005 | [AstrBot](personal-agent/005-astrbot.md) | ✓ | ✓ | 部分 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 006 | [QwenPaw](personal-agent/006-qwenpaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 007 | [Khoj](personal-agent/007-khoj.md) | ✓ | 部分 | 目录 | 部分 | ？ | ✓ | ✓ | ？ |
-| 008 | [ZeroClaw](personal-agent/008-zeroclaw.md) | ✓ | ✓ | ✓ | ✓ | ？ | ✓ | ✓ | ✓ |
+| 007 | [Khoj](personal-agent/007-khoj.md) | ✓ | 部分 | ✓ | 部分 | ？ | ✓ | ✓ | ？ |
+| 008 | [ZeroClaw](personal-agent/008-zeroclaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 009 | [NanoClaw](personal-agent/009-nanoclaw.md) | 部分 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 010 | [PicoClaw](personal-agent/010-picoclaw.md) | ✓ | ✓ | ✓ | ✓ | 目录 | ✓ | ✓ | ✓ |
-| 011 | [OpenJarvis](personal-agent/011-openjarvis.md) | ✓ | 目录 | ✓ | ✓ | ✓ | ✓ | ✓ | 目录 |
+| 010 | [PicoClaw](personal-agent/010-picoclaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 011 | [OpenJarvis](personal-agent/011-openjarvis.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 部分 |
 | 012 | [Leon](personal-agent/012-leon.md) | ✓ | ？ | ✓ | ✓ | ✓ | 目录 | ✓ | 目录 |
-| 013 | [OpenHarness / ohmo](personal-agent/013-openharness.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ？ | ✓ | ✓ |
+| 013 | [OpenHarness / ohmo](personal-agent/013-openharness.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 014 | [Octop](personal-agent/014-octop.md) | ✓ | ✓ | ✓ | ✓ | 部分 | ✓ | ✓ | ✓ |
-| 015 | [IronClaw](personal-agent/015-ironclaw.md) | ✓ | ✓ | ✓ | ✓ | ？ | ✓ | ✓ | ✓ |
+| 015 | [IronClaw](personal-agent/015-ironclaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 016 | [Brigade](personal-agent/016-brigade.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 017 | [NullClaw](personal-agent/017-nullclaw.md) | ✓ | ✓ | ✓ | ✓ | ？ | ？ | ？ | ✓ |
-| 018 | [Nod](personal-agent/018-nod.md) | ✓ | ✓ | ✓ | ✓ | ？ | ✓ | ✓ | ✓ |
+| 017 | [NullClaw](personal-agent/017-nullclaw.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 018 | [Nod](personal-agent/018-nod.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 019 | [LobsterAI](personal-agent/019-lobsterai.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 020 | [Moltis](personal-agent/020-moltis.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 021 | [Boop](personal-agent/021-boop.md) | 部分 | ✓ | ✓ | ✓ | ？ | ✓ | ✓ | ✓ |
+| 021 | [Boop](personal-agent/021-boop.md) | 部分 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 022 | [PhoneClaw](personal-agent/022-phoneclaw.md) | 部分 | ✗ | ？ | ✓ | ✓ | ✗ | ✓ | ✓ |
 
-基础功能已高度同质化：7 个产品八项全部具备，14 个至少确认具备七项；差异主要在技能（B5）和审批（B8）的成熟度。
+按本表的 ✓ 统计，14 个产品八项均有依据，19 个至少确认具备七项；差异主要在技能（B5）和审批（B8）的成熟度。
 
 ## 5. 附加功能：哪些产品具备
 

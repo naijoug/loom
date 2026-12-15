@@ -8,6 +8,24 @@
 
 「企业级技术打造的个人智能」：一组挂在真实组织架构上的 Agent，共享同一个长期记忆 Tideline，互相委派，可中途换模型而不丢线索。默认是小型文件系统安装，也可切换到自托管 Convex 数据库。不需要账号，无遥测；可直接复用已登录的 Claude Code 或 Codex CLI 会话。[README.md](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/README.md)
 
+## 功能全景与技术架构
+
+**消息渠道 → 常驻 Gateway → 个人对话或 Team 任务图 → 记录、工具与回送**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 个人与团队 | Room 是持续存在的成员、权限和交流范围。一次团队运行包含任务依赖图，可执行节点由 Agent 分别处理，完成后解锁下游。一个房间可有多次运行。 | [项目说明](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/README.md) · [team-mode](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/team-mode.md) |
+| 可靠显示 | 实时流尽快显示文本和工具活动，已提交记录用于补齐与纠错。发生断线、乱序或重复事件时按消息身份合并，不能简单在尾部再追加一次。 | [reliable-streaming](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/reliable-streaming.md) |
+| 记忆 | Tideline 管写入去重、按来源过滤与预算取回、衰减和整理。记忆引擎为多轮工作提供线索，团队任务图和成员关系仍由 Brigade 本身维护。 | [tideline](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/tideline.md) |
+| 工具和渠道 | 扩展可以注册多种能力，Composio 连接外部应用。需要用户同意时保留来源渠道和对话，按钮答复需与请求和操作人对应。 | [extensions](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/extensions.md) · [composio](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/composio.md) |
+| 迁移 | 默认文件模式使用持久日志，Convex 模式用分表与事务。迁移需要带走任务尝试、交接、审批、产物、消息及投递状态，不能只搬对话正文。 | [convex-mode](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/convex-mode.md) · [team-mode](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/docs/team-mode.md) |
+
+### 运行路径与状态归属
+
+CLI 管理网关，渠道 SDK 接入收发，审批桥把当前运行挂到对应会话。Cron 定时器驱动重复工作，Tideline 管长期记录。Convex schema 展示团队状态与聊天记录如何在服务存储里分开。
+
+**源码入口**　[渠道答复](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/agents/channels/approval-router.ts) · [审批桥](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/agents/approval-bridge.ts) · [网关命令](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/cli/commands/gateway.ts) · [记忆记录](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/tideline/store/records.ts) · [渠道接口](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/agents/channels/sdk.ts) · [定时器](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/src/cron/service/timer.ts) · [云存储结构](https://github.com/spinabot/brigade/blob/6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8/convex/schema.ts)
+
 ## 手机发起的操作应在哪里审批
 
 通过聊天渠道发起任务时，用户可能根本没打开 TUI。审批路由将请求送回原来的对话，在普通消息分派之前尝试识别确认答复，避免把“同意”再次当成模型输入。

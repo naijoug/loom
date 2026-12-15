@@ -8,6 +8,24 @@
 
 Charm 出品的终端编码 Agent，界面精致，LSP 是核心能力。可从单进程切成「后台服务 + 多个 TUI 客户端」。
 
+## 功能全景与技术架构
+
+**终端客户端 → 本地或共享后端 → 工作区会话 → LSP、MCP 与工具**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 共享边界 | 同一个后端按解析后的 cwd 归组。多个终端可以看到同一工作区的会话列表、历史、审批、语言服务和 MCP 状态。启动新聊天不会自动隔离底层工作目录。 | [sessions](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/advanced/01-sessions.md) |
+| 生命周期 | 最先创建工作区的客户端决定进程级标志。查看连接数与忙碌状态可以判断是否还有其他人使用。事件流断开后工作区有自己的过期生命周期。 | [sessions](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/advanced/01-sessions.md) |
+| 上下文 | 项目初始化生成或整理项目指令。语言服务提供符号和诊断，技能携带专项操作说明。对话长短、语言服务索引和文件指令分别管理。 | [initialization](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/advanced/02-initialization.md) · [lsps](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/integrations/02-lsps.md) · [skills](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/integrations/03-skills.md) |
+| 工具与权限 | 可隐藏工具、将特定工具设为无需确认，或在会话内允许某类请求。共享工作区的待决队列要防止两个前端反复回答同一请求。 | [permissions](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/configuration/03-permissions.md) |
+| 扩展与通知 | MCP 引入外部工具，Channels 让外部来源把消息带进活动会话。外部事件到来与模型真正开始消费之间仍有运行状态差异。 | [mcps](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/integrations/01-mcps.md) · [channels](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/docs/integrations/04-channels.md) |
+
+### 运行路径与状态归属
+
+Go 后端协调 Agent、会话服务和数据库。权限服务排队并记录决定，LSP 客户端维护进程连接。共用后端可以复用昂贵的工具连接，代价是工作区的配置和审批也会影响同一目录下的其他客户端。
+
+**源码入口**　[Agent循环](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/agent/agent.go) · [权限队列](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/permission/permission.go) · [会话服务](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/session/session.go) · [LSP连接](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/lsp/client.go) · [数据库](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/db/db.go) · [后端调用](https://github.com/charmbracelet/crush/blob/262d1d998ec7d564e0999438b024f9e8a0b24619/internal/backend/backend.go)
+
 ## 工具可见、默认放行与会话许可
 
 用户能让特定工具无需询问，也可以完全隐藏工具。只读 shell 快捷放行要求整条命令满足条件，文档明确指出重定向、管道等会使请求回到常规判断。

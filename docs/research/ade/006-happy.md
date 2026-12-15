@@ -8,6 +8,24 @@
 
 「离开电脑也能继续」：`happy claude` / `happy codex` 在终端包装原生 CLI，同一会话同步到手机端；设备间传输端到端加密。新版本强调多模型（Claude、Codex、Grok、Gemini、OpenCode、ACP Agent）、复用已有订阅、多人同时观看与操控同一会话。
 
+## 功能全景与技术架构
+
+**手机或电脑 → 同步与点对点请求 → 机器 daemon → 会话进程**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 设备与会话 | 移动端配对开发机，浏览同一账号下的机器与会话，进入已启动任务或要求机器端拉起新任务。机器在线与某个会话进程在线要分别判断。 | [cli-architecture](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/cli-architecture.md) · [realtime-sync-and-rpc](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/realtime-sync-and-rpc.md) |
+| 本地和远程交替 | CLI 包装原生 Agent，本机继续使用熟悉的终端。手机查看输出、输入内容、答复审批或接手控制。针对不同 Agent，续接和分叉依赖各自的原生能力。 | [cli-architecture](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/cli-architecture.md) · [session-protocol](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/session-protocol.md) |
+| 事件流 | 新会话以统一事件流表示文本、工具和子任务，旧记录仍有不同格式。历史补齐与实时更新都要维护事件顺序和关联，避免重新打开后重复显示一项操作。 | [session-protocol](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/session-protocol.md) · [realtime-sync-and-rpc](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/realtime-sync-and-rpc.md) |
+| 附件与隐私 | 客户端负责内容加解密，数据密钥也有封装机制。上传的资产由独立对象存储承载，不能把内容加密外推为服务端完全没有路由元数据。 | [encryption](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/encryption.md) · [realtime-sync-and-rpc](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/realtime-sync-and-rpc.md) |
+| 语音和协作 | 语音有独立链路，和手动消息共同作用在任务上下文上。多人观看与操作时，过期请求仍须按原会话和请求 ID 处理。 | [voice-architecture](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/voice-architecture.md) · [multi-process](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/docs/multi-process.md) |
+
+### 运行路径与状态归属
+
+Socket.IO 更新端点区分账号、机器和会话三类连接。机器连接处理启动等控制命令，会话连接负责当次运行，账号连接接收跨会话变化。持久同步用于恢复，RPC 要求目标可达。多副本部署还要处理跨节点路由和临时掉线。
+
+**源码入口**　[会话接口](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/apiSession.ts) · [加密封装](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/api/encryption.ts) · [CLI启动](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/claude/runClaude.ts) · [事件映射](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/codex/utils/sessionProtocolMapper.ts) · [iOS配对](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-ios/Sources/HappyCore/AgentConnection/PairingService.swift) · [旧版同步](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-ios/Sources/HappyCore/Sync/LegacySyncEngine.swift) · [服务端连接](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-server/sources/app/api/socket.ts)
+
 ## 手机选的权限在 CLI 如何落地
 
 远端用户看到的是跨 Agent 的统一选项。以 Claude 为例，`read-only` 与 `safe-yolo` 在此转换函数都映射为 default，yolo 映射为 `bypassPermissions`。未指定模式时会保留 `undefined`，让 SDK 继续读取自己的配置。
@@ -64,12 +82,12 @@
 
 | 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
 |---|---|---|---|---|
-| A07 | **Codex 线程分叉**（A07 分叉、编辑早先消息） | [codexThreadFork.ts](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/codex/codexThreadFork.ts) | A07：001、005、007、011、012、018 | 可借鉴 |
-| A22 | **本地 ↔ 远程模式切换**（A22 终端界面与结构化聊天切换） | 同一会话在原生 TUI 与程序驱动之间来回 | A22：011 | 可借鉴：Loom 终端页与 Chat 共享会话 |
+| A07 | **Codex 线程分叉**（A07 分叉、编辑早先消息） | [codexThreadFork.ts](https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/codex/codexThreadFork.ts) | A07：001、005、007、008、011、012、018 | 可借鉴 |
+| A22 | **本地 ↔ 远程模式切换**（A22 终端界面与结构化聊天切换） | 同一会话在原生 TUI 与程序驱动之间来回 | A22：008、011 | 可借鉴：Loom 终端页与 Chat 共享会话 |
 | A23 | **Claude goal 状态**（A23 会话目标与自动继续） | 从会话 JSONL 读取 goal 状态 | A23：013 | 可借鉴 |
 | A33、A13 | **手机端**（A33 远程、Web、手机访问；A13 通知与注意力分级） | 查看会话、发消息、审批、推送 | A33：001、003、004、005、007、008、010、011、012、013、014、015、017；A13：004、005、008、011、012、013、019 | 不适用（当前） |
 | A33 | **端到端加密同步**（A33 远程、Web、手机访问） | 中继只见密文 | A33：001、003、004、005、007、008、010、011、012、013、014、015、017 | 不适用（当前）；如做远程访问必须如此 |
-| A35 | **多人会话**（A35 多人协作） | 邀请他人观看和操控 | A35：014 | 不适用 |
+| A35 | **多人会话**（A35 多人协作） | 邀请他人观看和操控 | A35：001、014 | 不适用 |
 
 其他功能（不在功能分层中）：
 

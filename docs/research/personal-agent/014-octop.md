@@ -8,6 +8,24 @@
 
 腾讯云的自托管 AI 助手，面向家庭和小团队：一个管理员、多个成员，每个成员可以用不同的「专家」（Agent）。一个 `octop run` 进程同时提供 Web 控制台、CLI、IM 渠道和 cron。[README.md](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/README.md)
 
+## 功能全景与技术架构
+
+**多用户入口 → Gateway 路由 → 专家与团队 → 检查点和回信**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 个人与家庭 | Dashboard 和聊天平台连接到同一实例，多个用户可使用不同专家。模型、工作区、渠道和记忆属于需要单独配置的资源。 | [architecture](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/architecture.md) |
+| 同步求助 | 主 Agent 可在当前任务中同步询问另一 Agent，拿到一次性结果再继续；后台方式则立即得到 `job_id`，主会话可以继续交互。 | [agent-delegation](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/agent-delegation.md) |
+| 异步协作 | 收件箱 worker 执行目标任务，把结果带回来源线程。Dashboard 的回复已在检查点中，只需增加未读提示；IM 则通过 Gateway 主动推送。 | [agent-interop-mailbox](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/agent-interop-mailbox.md) · [agent-delegation](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/agent-delegation.md) |
+| 专家团队 | 主持人有独立工作区和记忆，负责调度和总结。成员仍能单聊或加入其他团队。连接器目录提供 OAuth 或 MCP 接入，ACP 还支持双向协作。 | [expert-teams](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/expert-teams.md) · [connectors](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/connectors.md) · [acp](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/acp.md) |
+| 常驻与扩容 | 主动关怀避开用户正在操作的时间段，Cron 处理明确日程。单机可用 SQLite，多实例部署指南描述共享 PostgreSQL 和浏览器会话保持。 | [cluster_CN](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/cluster_CN.md) · [architecture](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/docs/architecture.md) |
+
+### 运行路径与状态归属
+
+Python 应用把 LangGraph 运行时、IM 网关和 React 控制台组合起来。处理器负责入站与回信，团队队列负责异步互调，记忆 API 独立提供查询。主动调度的目标选择与消息真正投递由不同模块完成。
+
+**源码入口**　[主动调度](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/infra/proactive/scheduler.py) · [网关处理](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/infra/gateway/process/processor.py) · [记忆API](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/api/routers/memory.py) · [IM桥接](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/infra/gateway/channels/telegram_bridge.py) · [定时管理](https://github.com/TencentCloud/Octop/blob/5a8fbf816b65ee74d6b4c3b62f3ada487fd334ea/src/octop/infra/cron/manager.py)
+
 ## 主动提醒怎样避免打断用户
 
 主动关怀在最短和最长间隔内抽取时间，再检查是否落入允许打扰的窗口。窗口可以跨午夜。错过时间时等下一次开放，用户正在交互或安静时间不足时也会推迟。

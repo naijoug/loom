@@ -8,6 +8,24 @@
 
 港大 HKUDS 的「轻量开源个人 Agent」：一个 Python gateway（约 149 MiB）加一个精心做的 WebUI，可以同时开多个会话、分屏，并接入 15 个以上的聊天软件。PicoClaw 说明自己受它启发而写。[README.md](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/README.md)
 
+## 功能全景与技术架构
+
+**渠道 → 消息总线 → AgentLoop → AgentRunner → 工具和回复**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 首次使用 | WebUI、终端和聊天平台共用网关。配置文件选择模型、工作区和渠道，WebUI 的 MCP 预设帮助用户填写连接信息或进行授权。 | [chat-apps](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/chat-apps.md) · [configuration](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/configuration.md) · [mcp-presets](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/mcp-presets.md) |
+| 对话和并发 | 渠道把文本、附件和聊天身份装到入站消息。会话归属决定读取哪些历史和可用目录，子 Agent 可将耗时任务移到另一个执行上下文。 | [architecture](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/architecture.md) · [channel-package-guide](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/channel-package-guide.md) |
+| 自动化 | 一次性提醒、固定间隔和 cron 使用计划任务。本地触发器供 CI 或脚本调用，心跳用于安静检查。应从期望接收回复的聊天创建任务，网关离线时不能假设会照常运行。 | [automations](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/automations.md) |
+| 记忆 | 近期会话、摘要归档和常驻资料分别管理。用户可以主动压缩、触发 Dream，再查看某次整理产生的文件变化。换项目时还要看是否允许写入个人工作区。 | [memory](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/memory.md) |
+| 扩展 | 新增渠道可以作为独立包提供，负责平台接收和发送。模型适配、工具集和渠道配置各自独立，便于把同一助手换到另一个聊天平台。 | [channel-package-guide](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/channel-package-guide.md) · [architecture](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/architecture.md) |
+
+### 运行路径与状态归属
+
+ChannelManager 与 MessageBus 处理入站和发回。AgentLoop 选会话、工作区和上下文，AgentRunner 负责模型与工具往返。SessionManager 与 MemoryStore 分管历史及长期资料。计划服务和子任务通过各自生命周期重新进入运行时。
+
+**源码入口**　[消息循环](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/loop.py) · [长期记忆](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/memory.py) · [渠道管理](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/channels/manager.py) · [定时调度](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/cron/service.py) · [会话存储](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/session/manager.py) · [子任务](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/subagent.py)
+
 ## 压缩一次对话后，哪些内容进入长期记忆
 
 `/compact` 把较早对话的摘要写入 `memory/history.jsonl`。`/dream` 或周期整理再从新摘要中挑选需要修改的常驻文件和知识页。用户可以通过 `/dream-log` 检查 Git 记录。
@@ -31,7 +49,7 @@
 | U5 渠道 | Telegram、Discord、Slack、飞书、微信、WhatsApp 等 15 个以上 |
 | U6 控制面协议 | `MessageBus` 传递入站消息；ACP 客户端接入；Python SDK |
 | U7 存储与记忆 | 四层：会话历史 → `memory/history.jsonl` 摘要 → `SOUL.md`、`USER.md`、`memory/MEMORY.md` 常驻记忆 → `memory/wiki/` 按需读取 |
-| U8 执行隔离 | 文件树中有 sandbox 相关目录（？未读） |
+| U8 执行隔离 | 工作区路径限制与 shell 沙箱是两项设置。Linux 支持 bwrap，macOS 支持 Seatbelt。[配置说明](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/docs/configuration.md#L2316) · [后端识别](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/security/sandbox_launcher.py) |
 
 ## 基础功能
 
@@ -41,10 +59,10 @@
 | B2 | IM 渠道 | ✓ | 可以在聊天中让 nanobot 帮忙接入渠道 |
 | B3 | 持久记忆 | ✓ | 见下文 Dream |
 | B4 | 工具 | ✓ | MCP presets 与 apps |
-| B5 | 技能 | 目录 | 文件树中有 skills |
+| B5 | 技能 | ✓ | [SkillsLoader](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/skills.py) 解析来源和元数据 |
 | B6 | 定时任务 | ✓ | Scheduled Tasks & Triggers |
 | B7 | 会话 | ✓ | 多会话分屏；跨会话 `@` 引用 |
-| B8 | 审批 | ？ | — |
+| B8 | 访问控制 | ✓ | [渠道入口](https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/channels/base.py)按允许名单和配对记录核对发送者，不能据此推断逐工具审批 |
 
 ## 附加功能
 

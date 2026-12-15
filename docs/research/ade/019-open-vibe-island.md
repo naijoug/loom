@@ -6,6 +6,24 @@
 
 不托管 Agent，只「旁观」用户已在终端或 IDE 中运行的 Agent：在刘海区域或屏幕顶部显示所有会话状态，弹出审批和提问，点击跳回对应终端标签。支持 Claude Code 及其分支（Qoder、Qwen Code、Factory、CodeBuddy、Kimi 等）、Codex CLI 与 Codex 桌面版、Cursor、Gemini CLI、OpenCode、Grok、Hermes 等。
 
+## 功能全景与技术架构
+
+**Agent hook 或扩展 → 本地桥接服务 → 会话状态 → 菜单栏与浮层**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 接入 | 为使用的 CLI 安装 hook，Pi 系使用扩展。设置中保存每个 Agent 的选择，健康检查发现配置缺失时需要区分从未选择和明确卸载。 | [hooks](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/docs/hooks.md) |
+| 观察 | 聚合外部会话与子任务状态，按来源和运行情况展示。完成、等待用户、使用额度等信息在浮层或面板中查看，不需要把整个项目迁入新工作台。 | [项目说明](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/README.md) |
+| 审批与提问 | 可阻塞的来源能等待用户选择，桥接服务将结果返回原调用方。只上报的扩展仍可展示状态和通知，用户需要回到原终端处理。 | [hooks](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/docs/hooks.md) |
+| 跳回现场 | 选择任务后根据终端类型和会话元数据定位原窗口。声音、用量显示和会话总览是伴随功能，真实命令和历史仍由原 CLI 持有。 | [项目说明](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/README.md) |
+| 运维 | 更新、切换 CLI 或恢复设置后检查 hook 是否仍有效，卸载则按 Agent 处理。配置写入、已收到事件和进程仍可控制是三个不同事实。 | [项目说明](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/README.md) · [hooks](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/docs/hooks.md) |
+
+### 运行路径与状态归属
+
+OpenIslandHooks 把标准输入事件通过 Unix socket 送到 BridgeServer。AgentSession 保存来源与附着状态，待决审批绑定客户端连接。不同 Agent 各有解析和用量模块，TerminalJumpService 仅负责桌面跳转。
+
+**源码入口**　[桥接服务](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/BridgeServer.swift) · [会话模型](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/AgentSession.swift) · [终端定位](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandApp/TerminalJumpService.swift) · [Claude回调](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/ClaudeHooks.swift) · [Codex连接](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/CodexAppServer.swift) · [用量读取](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandCore/CodexUsage.swift) · [安装管理](https://github.com/Octane0411/open-vibe-island/blob/da67b31037fe33b95bd4d8658783d6a3f4bc9b1c/Sources/OpenIslandApp/HookInstallationCoordinator.swift)
+
 ## 用户卸载 hook 后，下一次启动怎么办
 
 菜单栏聚合多个 Agent 的状态。托管 CLI hook 能在支持阻塞的来源上通过标准输出返回指令，Pi 系扩展只上报事件。两者都能通知用户，可交互程度不同。

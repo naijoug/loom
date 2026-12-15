@@ -8,6 +8,24 @@
 
 「计划与评审优先」：用看板 issue 规划工作，就绪后为 issue 创建工作区，让 Agent 执行。每个工作区有自己的分支、终端和 dev server；评审 diff、行内评论回送给 Agent，开 PR 并合并。支持 10 多种 Agent。
 
+## 功能全景与技术架构
+
+**组织和项目 → Issue → 工作区与仓库副本 → 会话和执行 → PR**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 从需求开始 | 团队按组织和项目维护问题，列表和看板展示同一批工作。Issue 用来跟踪目标，工作区承载实际代码和运行，允许针对同一目标尝试不同实现。 | [issue-management](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/issue-management.mdx) · [creating-workspaces](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/workspaces/creating-workspaces.mdx) |
+| 准备环境 | 工作区可以包含多个仓库，每个仓库选基线并建立工作树。配置安装、运行和清理脚本。跨前后端任务应分别检查仓库状态，避免把一个分支的结果当成全部交付。 | [multi-repo-sessions](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/workspaces/multi-repo-sessions.mdx) · [creating-workspaces](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/workspaces/creating-workspaces.mdx) |
+| 执行与接管 | 在同一工作区开多个会话，选不同执行器、模型或配置。会话可以并行共享代码目录，终端和预览方便人工复查。新开对话不会自动隔离文件。 | [multi-repo-sessions](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/workspaces/multi-repo-sessions.mdx) |
+| 评审和交付 | 改动流更新文件列表和行统计。将行内意见汇总交回 Agent，复核后创建 PR、查看远端状态或处理分支。评审批注和提交归属要落到正确仓库。 | [reviewing-code](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/reviewing-code.mdx) |
+| 维护 | 归档用于整理列表，删除与回收空间影响本地文件。自托管还要区分本地执行服务、远端团队数据和认证。主仓库已说明维护状态，采用其接口前需考虑版本固定。 | [managing-workspaces](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/workspaces/managing-workspaces.mdx) · [authentication](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/docs/cloud/authentication.mdx) |
+
+### 运行路径与状态归属
+
+Rust 服务从工作区输入解析多个 RepoWorktree，执行器把 CLI 活动统一为审批和事件。数据库保存工作区、会话与执行元数据，差异服务单独推送文件结果。队列服务的单条内存追问与数据库中的历史生命周期不同。
+
+**源码入口**　[多仓组装](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/workspace-manager/src/workspace_manager.rs) · [工作树管理](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/worktree-manager/src/worktree_manager.rs) · [本机执行](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/local-deployment/src/container.rs) · [审批服务](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/services/src/services/approvals.rs) · [差异流](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/services/src/services/diff_stream.rs) · [PR接口](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/remote/src/routes/pull_requests.rs) · [Claude执行](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/crates/executors/src/executors/claude.rs)
+
 ## 追问会覆盖还是累积
 
 用户在运行期间填好下一条消息，附带本次执行的变体。会话路由提供提交、查询和撤销。界面能明确显示当前有没有待发内容。
@@ -64,8 +82,8 @@
 | A02 | **Diff 流与行内评论**（A02 Diff 审阅与行评论回送） | 实时 diff，评论发给 Agent | A02：008、009、010、012、014、016、018 | 可借鉴 |
 | A03 | **停止时提醒提交**（A03 提交、推送与 PR） | Stop hook 检查未提交的改动 | A03：001、008、011、012、013、016、017、018 | 可借鉴 |
 | A03 | **PR 生成与监视**（A03 提交、推送与 PR） | AI 写 PR 描述、监视 PR 状态 | A03：001、008、011、012、013、016、017、018 | 可借鉴（低优先级） |
-| A06 | **排队消息**（A06 回合中排队 / 引导） | 每个会话一个内存待发位，新消息覆盖旧消息 | A06：001、012、018 | 可借鉴 |
-| A07 | **回到指定消息继续**（A07 分叉、编辑早先消息） | `--resume-session-at` | A07：001、006、007、011、012、018 | 可借鉴 |
+| A06 | **排队消息**（A06 回合中排队 / 引导） | 每个会话一个内存待发位，新消息覆盖旧消息 | A06：001、008、012、018 | 可借鉴 |
+| A07 | **回到指定消息继续**（A07 分叉、编辑早先消息） | `--resume-session-at` | A07：001、006、007、008、011、012、018 | 可借鉴 |
 | A10 | **计划模式**（A10 计划评审） | Claude plan 模式，退出后切换权限 | A10：009 | 可借鉴 |
 | A13 | **通知**（A13 通知与注意力分级） | `services` 中的通知服务 | A13：004、006、008、011、012、013、019 | 已有：Loom 有系统通知与菜单栏 |
 | A28 | **MCP 服务**（A28 把 App 能力开放给外部 Agent） | 让外部 Agent 操作看板 | A28：001、004、008、009、011 | 不适用 |

@@ -8,6 +8,24 @@
 
 斯坦福 Hazy Research 的「个人设备上的个人 AI」，属于 Intelligence Per Watt 研究计划。观点是：多数「个人」Agent 仍把智能交给云 API，所以要做本地优先的技术栈，并把能耗、FLOPs、延迟、成本作为一等评估指标。安装时一并装好 Ollama 和入门模型。[README.md](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/README.md)
 
+## 功能全景与技术架构
+
+**CLI 或 SDK → 路由与 Agent → 推理引擎、记忆和工具 → 轨迹反馈**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 模型与执行 | Intelligence 描述模型身份和量化等属性，Engine 负责实际推理。部署时先判断机器有哪些可用引擎，再选择能加载的模型。 | [engine](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/architecture/engine.md) · [intelligence](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/architecture/intelligence.md) |
+| 任务链路 | 输入经过配置和发现、模型路由、Agent 执行、按需检索或使用工具，最后形成回复并写入轨迹。交互入口和兼容 API 可复用同一能力。 | [query-flow](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/architecture/query-flow.md) |
+| 资料 | 文档分块后写入存储，支持 SQLite 全文检索及其他向量或混合后端。组合检索可以融合不同排序，而不必把所有结果的原始分数视为同一单位。 | [memory](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/user-guide/memory.md) |
+| 技能与隐私 | 技能组织多步工具和决策方法。安全模块会检查输入和输出中的敏感内容，保留轨迹用于学习时还要明确哪些字段适合记录。 | [skills](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/user-guide/skills.md) · [security](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/user-guide/security.md) |
+| 评估与学习 | 采集耗时、结果和反馈后按查询类别学习路由。只有达到样本要求且目标模型仍可用时才采用历史偏好，冷启动需要默认模型。 | [learning](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/architecture/learning.md) |
+
+### 运行路径与状态归属
+
+Python 路由和编排器连接服务入口、模型和记忆。Rust 侧另有轨迹采集和分析组件。一次请求的实时执行与后续基于轨迹更新策略是两段工作，可单独评估换模型和换检索方案的效果。
+
+**源码入口**　[路由策略](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/learning/routing/learned_router.py) · [编排器](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/agents/orchestrator.py) · [API入口](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/server/routes.py) · [记忆存储](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/memory/store.py) · [轨迹分析](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/rust/crates/openjarvis-traces/src/analyzer.rs) · [轨迹采集](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/rust/crates/openjarvis-traces/src/collector.rs)
+
 ## 按历史表现自动选择模型
 
 同一用户的短问答和复杂分析未必适合同一模型。学习型路由按问题类别保存候选模型，样本不足或首选模型离线时可使用默认、备用或其余可用模型。
@@ -32,6 +50,8 @@
 
 | 编码 | 本产品 | 说明 | 对 Loom |
 |---|---|---|---|
+| B2 | ✓ | [渠道默认关闭](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/user-guide/channels.md)，配置后由不同适配器直接连接平台，如 [Telegram](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/channels/telegram.py) | — |
+| B8 | 部分 | [能力策略](https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/security/capabilities.py)定义工具访问授权，交互审批范围未核 | — |
 | B5 | ✓ | 技能即工具，Agent 从目录中发现并调用；遵循 agentskills.io | — |
 | B6 | ✓ | `scheduled-monitor` 预设：带记忆的定时 Agent | 参考 |
 | A08、A09 | ✓ / 部分 | `jarvis skill install hermes:arxiv`：可导入 Hermes（约 150 个）和 OpenClaw（约 1.37 万个）技能 | 不适用 |

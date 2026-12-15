@@ -8,6 +8,24 @@
 
 「在自己的容器里安全运行 Agent 的 AI 助手」。作者认为 OpenClaw 有近 50 万行代码，不敢把看不懂的软件交给自己的生活，于是写了一个「小到能看懂」的版本：一个宿主进程，没有自己的微服务，每个 Agent 跑在独立的 Linux 容器里。**默认用 Anthropic 官方 Claude Agent SDK 驱动 Claude**，也可以选 Codex、Cursor、OpenCode。[README.md](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/README.md)
 
+## 功能全景与技术架构
+
+**主机渠道 → 中央管理库 → 每会话收发信箱 → 容器内 Agent → 主机发送**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 管理面 | 主机维护群组、Agent、目标、容器配置与待决审批。中央存储通过异步驱动访问，默认由 SQLite 承载。表结构需要对照迁移，参考 schema 不会列出所有运行表。 | [db-central](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/db-central.md) |
+| 消息隔离 | 每个会话分别维护 `inbound.db` 与 `outbound.db`。主机写入站、容器读取，反向输出走另一份库。这样执行端不必直接操作主机管理库。 | [db-session](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/db-session.md) |
+| 启动和接管 | 主机按会话检查待处理消息，认领要运行的工作并启动容器。短时间重复通知会合并为再次检查，排队的是会话处理机会，正文仍在邮箱中。 | [db-session](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/db-session.md) · [agent-runner-details](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/agent-runner-details.md) |
+| 任务和投递 | 定时内容和普通消息有各自记录。容器内 runner 调用模型和工具，再把处理结果写回供主机投递。执行完成与对方真正收到回复需要分开观察。 | [agent-runner-details](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/agent-runner-details.md) · [db-session](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/db-session.md) |
+| 定制与升级 | 官方提供分支定制和镜像构建方案。受限镜像、工作目录挂载和渠道适配决定容器实际能访问什么，不能单从使用容器判断全部隔离。 | [customizing](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/customizing.md) · [hardened-image](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/docs/hardened-image.md) |
+
+### 运行路径与状态归属
+
+入口协调渠道与生命周期，容器管理器持有运行归属，信箱按会话持久化。Reconcile 模块可在重扫后重新判断是否有事要做。架构草稿仅用于理解意图，数据库和执行细节以驱动、信箱及容器代码为准。
+
+**源码入口**　[主机入口](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/index.ts) · [容器调度](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/container-runner.ts) · [收发数据库](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/mailbox/sqlite/session-db.ts) · [会话检查](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/reconcile.ts) · [渠道桥接](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/channels/chat-sdk-bridge.ts) · [容器入口](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/container/agent-runner/src/index.ts) · [任务记录](https://github.com/nanocoai/nanoclaw/blob/0a94186254c43887db465f2707d8401d42973860/src/mailbox/sqlite/tasks.ts)
+
 ## 同一会话连续收到多次唤醒
 
 一次会话可能同时被新消息、定时扫描和上次失败后的重试唤醒。队列合并的是“再检查一遍这个会话”的工作，同一用户的多条消息仍需由上层邮箱保存。

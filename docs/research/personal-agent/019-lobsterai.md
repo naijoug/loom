@@ -8,6 +8,24 @@
 
 网易有道的开源桌面 AI Agent：「在你电脑上做实事」。用自然语言描述任务，它读文件、跑工具、驱动浏览器、编辑 Office 文档，交回完成的结果；也可以从手机上的 IM 指挥它。内置 DeepSeek Harness（DSH）runtime，关闭了上游遥测。和其他产品相比，它最像「桌面 Cowork App + 个人 Agent」的结合，也是本组里与 Loom 形态最接近的一个。[README.md](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md)
 
+## 功能全景与技术架构
+
+**Electron 桌面与 IM → Cowork → 内置 DSH → 宿主工具与交付物**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 工作入口 | 桌面建立任务并设置工作区、模型及权限，IM 也能发起或跟进工作。多账号和多个机器人需要明确绑定哪个 Agent 和哪个会话。 | [项目说明](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md) |
+| 交付物 | 聊天中可以生成文件，在桌面预览与编辑 Office 资料。浏览器、文件、Shell、MCP 和电脑操作由宿主工具提供。产物要保留回到原会话和实际路径的入口。 | [项目说明](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md) |
+| 连续工作 | 工具审批、向用户提问、重试未发送内容和编辑消息是不同交互。原生会话与产品记录要维持关联，用户换模型后还需确认哪次运行已接受本次变更。 | [项目说明](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md) |
+| 计划与渠道 | LobsterScheduler 负责日程，IM 驱动把入站和回信送回对应平台。模型连接、外部应用授权和渠道配置分别决定哪些后台工作能完成。 | [项目说明](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md) |
+| 版本辨识 | 仓库早期架构页将 OpenClaw 与 `yd_cowork` 并列。该版 README 说明使用随包的 DeepSeek Harness，当前路由构造时绑定 `dshRuntime`。旧文和迁移记录只用于理解历史。 | [项目说明](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/README.md) · [architecture-openclaw-gui-cowork](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/docs/architecture-openclaw-gui-cowork.md) · [openclaw-v2026.8.1-migration-audit](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/docs/openclaw-v2026.8.1-migration-audit.md) |
+
+### 运行路径与状态归属
+
+React 与 Redux 经 preload IPC 调用 Electron 主进程。Cowork 持有会话、SQLite、权限、产物及调度。DSH 适配器处理模型与执行事件，宿主工具包和渠道包分别处理本机能力与消息。旧名称仍可能出现在兼容类型里。
+
+**源码入口**　[审批分派](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/coworkPermissionIpc.ts) · [DSH适配](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/libs/agentEngine/dshRuntimeAdapter.ts) · [技能界面](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/renderer/components/skills/SkillsManager.tsx) · [任务调度](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/scheduledTask/lobsterScheduler.ts) · [IM存储](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/im/imStore.ts) · [引擎选择](https://github.com/netease-youdao/LobsterAI/blob/329ab0dd275d8abf9eab6cdf164175763a78e4b9/src/main/libs/agentEngine/coworkEngineRouter.ts)
+
 ## 同一张交互卡背后的不同答复路径
 
 看起来相似的卡片可能是本地问卷、运行时追问或工具审批。本地问题可以直接交给已有回调，运行时请求则需要交回执行端并等待相应结果。

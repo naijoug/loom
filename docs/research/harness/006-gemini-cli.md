@@ -8,6 +8,24 @@
 
 Google 的终端编码 Agent。**2026-06-18 起免费个人用户和 Google AI Pro / Ultra 已迁到 Antigravity CLI（`agy`）**；本仓库现只面向 Gemini Code Assist 企业版与 Code Assist for GitHub，README 说明它未针对 Gemini 4 调优、不宜用于跑分。[README.md](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/README.md)
 
+## 功能全景与技术架构
+
+**CLI 或 ACP 宿主 → GeminiClient → 调度与策略 → 工具、记录和恢复**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 启动和组织配置 | 面向企业使用的发行版本需要核实组织登录和管理员约束。用户设置、工作区设置和受管策略共同决定可用能力。`GEMINI.md` 文件层级补充项目约定。 | [enterprise](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/enterprise.md) · [gemini-md](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/gemini-md.md) |
+| 添加能力 | 可用命令、技能、Hooks 和 MCP 提供不同粒度的复用。远端工具需要建立连接并协商鉴权，具体调用由调度器纳入策略判断。 | [acp-mode](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/acp-mode.md) · [enterprise](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/enterprise.md) |
+| 隔离与审批 | 执行时区分策略能否通过、是否询问和选择哪种隔离环境。沙箱需要平台支持，受管设置还可能禁止用户自行调整。 | [sandbox](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/sandbox.md) · [enterprise](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/enterprise.md) |
+| 检查点 | 启用 checkpointing 后可在工具修改前保存状态，使用 restore 选择具体检查点。rewind 以对话步骤为入口，可分别恢复聊天和代码，两种交互不要混为一个按钮。 | [checkpointing](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/checkpointing.md) · [rewind](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/rewind.md) |
+| 外部调用 | 非交互任务可使用命令行输出。编辑器通过 ACP 维护长期连接、会话和操作确认。宿主必须保留调用和结果的对应关系。 | [acp-mode](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/docs/cli/acp-mode.md) |
+
+### 运行路径与状态归属
+
+CLI 配置组装客户端与模型资源，核心 Scheduler 管工具队列，PolicyEngine 负责决策。ChatRecordingService 保存对话记录，MCP 客户端负责外部服务，ACP Session 负责与编辑器交互。不同入口共享模型能力，但对话恢复和文件恢复各有依赖。
+
+**源码入口**　[模型客户端](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/core/client.ts) · [调用调度](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/scheduler/scheduler.ts) · [对话记录](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/services/chatRecordingService.ts) · [策略匹配](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/policy/policy-engine.ts) · [配置](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/config/config.ts) · [MCP客户端](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/tools/mcp-client.ts) · [ACP会话](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/cli/src/acp/acpSession.ts)
+
 ## 只撤销文件，或只重写对话
 
 用户在回合选择器查看原始提示和受影响文件数，可同时恢复对话与文件、仅回退对话或仅恢复代码。保留失败讨论而移除失败修改，有助于继续让模型分析原因。
@@ -28,7 +46,7 @@ Google 的终端编码 Agent。**2026-06-18 起免费个人用户和 Google AI P
 | HU2 核心架构 | CLI + core 包 |
 | HU3 模型层 | Gemini（Code Assist、Vertex、付费 API key）；本机模型路由（Gemma） |
 | HU4 工具执行与隔离 | 沙箱（macOS Seatbelt、容器）；受信任文件夹；策略引擎 |
-| HU5 会话存储 | 会话管理文档（？格式） |
+| HU5 会话存储 | ChatRecordingService 以 JSONL 写入会话，旧 JSON 路径转换为新格式。[会话写入](https://github.com/google-gemini/gemini-cli/blob/81ea1a3773fed80923b76216932029b870e5c81b/packages/core/src/services/chatRecordingService.ts#L748) |
 | HU6 前端形态 | TUI；IDE companion |
 | HU7 对外接入 | headless（`--output-format json` / `stream-json`）；ACP 模式 |
 

@@ -6,6 +6,24 @@
 
 与 Loom 架构最接近的项目：原生 macOS SwiftUI App + 本机后台服务 + 独立 CLI。daemon 既能驱动本机官方 CLI（Antigravity `agy` 走 ACP、Claude Code、Codex app-server），也内置一个 Go 编写的 Agent 循环，可直接用 API key。
 
+## 功能全景与技术架构
+
+**SwiftUI 工作台 → Go daemon → 外部 CLI 或内置循环 → Git 与检查点**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 起步 | 桌面端选择目录、线程和后端。可以使用原生 CLI 的已有账号，也可配置内置循环所用的模型接口。导入历史、恢复进程和新建线程的依赖不同。 | [项目说明](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/README.md) |
+| 并行处理 | 同一项目可开多个工作树和线程。后续提示可以依次排队，支持引导的适配器还能在当前回合中途追加。侧聊适合先查旁支问题。 | [项目说明](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/README.md) |
+| 授权与观察 | 工具请求在卡片中展示，配合规则管理重复动作。菜单栏提示需要关注的任务，调度入口可安排后续运行，恢复时需要区分已完成与中断的尝试。 | [项目说明](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/README.md) |
+| 验证修改 | 在 Git 面板核对路径和分支，预览页面通过 WKWebView 切换视口、拾取元素并检查网络与控制台，适合把可见问题重新交给 Agent。 | [项目说明](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/README.md) |
+| 交付 | 回合级快照给出本轮差异与可恢复范围。PR 状态来自远端 Git 操作，文件恢复不会逆转已推送的结果。 | [项目说明](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/README.md) |
+
+### 运行路径与状态归属
+
+Go daemon 提供本机调用和事件流。外部协议由 harness 适配，内置 RunLoop 自己处理模型、工具注册和上下文。检查点对象库与 Git 操作模块分离，Mac 侧桥接负责发现和连接服务。两条执行路径支持的控制动作需单独判断。
+
+**源码入口**　[守护进程](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/cmd/morphcode/daemon.go) · [模型循环](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/internal/agent/loop.go) · [Claude协议](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/internal/harness/claude_adapter.go) · [文件快照](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/internal/checkpoint/checkpoint.go) · [远端PR](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/internal/gitops/remote_pr.go) · [Mac桥接](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/apple/Packages/MorphCore/Sources/MorphCore/Sync/MacBridgeAgent.swift) · [定时工具](https://github.com/anymorph-ai/morph-code/blob/6d2d60cf03a45b84ec2e1d7125d294fe21ac2659/morphcode/internal/agent/tools_schedule.go)
+
 ## 按回合撤销和用户 Git 状态
 
 每个回合前后各拍一次工作区快照，就能列出本轮改变的文件并支持恢复。用户自己的暂存区可能早已有别的修改，不能拿它当临时快照区。
@@ -60,16 +78,16 @@ Go daemon 把 Git tree 存到自身数据目录的对象库，只读工作仓库
 | A01 | **多线程 + worktree 并行**（A01 Worktree 隔离） | 见上方基础功能 B5 | A01：001、005、008、010、011、012、013、014、016、017 | 可借鉴 |
 | A03、A02 | **Git 面板**（A03 提交、推送与 PR；A02 Diff 审阅与行评论回送） | 行内 hunk diff、暂存/撤销 hunk、提交、分支、worktree、`gh` PR 检查与日志 | A03：001、005、008、011、012、013、016、017；A02：005、008、009、010、012、014、016 | 可借鉴 |
 | A03 | **PR 监视**（A03 提交、推送与 PR） | 跟踪 PR 检查状态 | A03：001、005、008、011、012、013、016、017 | 可借鉴（低优先级） |
-| A06 | **追问排队**（A06 回合中排队 / 引导） | 回合进行中输入的消息进入队列托盘，依次发送 | A06：001、005、012 | 可借鉴 |
-| A06 | **回合中引导（steer）**（A06 回合中排队 / 引导） | `POST /threads/{id}/steer`，消息经 stdin 送进运行中的 Claude 回合 | A06：001、005、012 | 可借鉴 |
-| A07 | **线程分叉**（A07 分叉、编辑早先消息） | 原生 fork（Claude `--fork-session`、Codex、agy） | A07：001、005、006、007、011、012 | 可借鉴 |
+| A06 | **追问排队**（A06 回合中排队 / 引导） | 回合进行中输入的消息进入队列托盘，依次发送 | A06：001、005、008、012 | 可借鉴 |
+| A06 | **回合中引导（steer）**（A06 回合中排队 / 引导） | `POST /threads/{id}/steer`，消息经 stdin 送进运行中的 Claude 回合 | A06：001、005、008、012 | 可借鉴 |
+| A07 | **线程分叉**（A07 分叉、编辑早先消息） | 原生 fork（Claude `--fork-session`、Codex、agy） | A07：001、005、006、007、008、011、012 | 可借鉴 |
 | A08 | **每回合检查点与回退**（A08 检查点与回退） | 列出回合改动的文件，一键还原 | A08：001、007、010 | 可借鉴，推荐此实现 |
 | A09 | **侧聊（Side Chat）**（A09 侧问） | 从父线程会话分叉出只读子线程提问，不影响父线程；可转为独立线程 | A09：012 | 可借鉴，设计成熟 |
 | A11 | **审批卡片 + 规则**（A11 审批规则） | 见上方基础功能 B4 | A11：001、003、014 | 部分已有（三档审批）；白名单与规则可借鉴 |
 | A16 | **菜单栏**（A16 全局状态总览） | MenuBarExtra 显示状态 | A16：002、004、011、012、013、019 | 可借鉴 |
 | A17 | **CLI 会话导入**（A17 导入 / 发现原生 CLI 会话） | 导入本机 Claude Code / Codex 会话（⌘⇧I） | A17：007、012、019 | 可借鉴 |
 | A20 | **重启后自动续跑**（A20 后台升级或重启不中断） | 优雅退出时暂停回合，新 daemon 自动续跑，崩溃续跑有次数上限，见「底层与通信」 | A20：008、011 | 可借鉴：Loom 标为 interrupted，下一回合续接 |
-| A24 | **定时运行**（A24 定时任务与事件自动化） | RRULE 定时任务 | A24：001、003、008、010、012、013、014、015 | 可借鉴（低优先级） |
+| A24 | **定时运行**（A24 定时任务与事件自动化） | RRULE 定时任务 | A24：001、002、003、004、008、009、010、011、012、013、014、015 | 可借鉴（低优先级） |
 | A36 | **网页预览**（A36 内置浏览器与预览） | 内置 WKWebView：视口切换、元素拾取、截图到输入框、Console/Network | A36：003、004、005、008、010、011、012、013、015 | 不适用于当前范围 |
 
 其他功能（不在功能分层中）：

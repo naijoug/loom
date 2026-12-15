@@ -6,6 +6,24 @@
 
 建立在 OpenCode 服务之上的完整工作台：OpenCode 负责运行 Agent，OpenChamber 负责「决定尝试什么、让 Agent 不跑偏、评审结果、跨设备继续、发布」。功能密度高，文档完整，许多设计可直接用作 Loom 功能规格的参考。[README.md#L33-L70](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/README.md#L33-L70)
 
+## 功能全景与技术架构
+
+**OpenCode 服务 → 多端工作区 → 并行会话组 → 比较与综合**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 工作入口 | 侧栏聚合跨项目的进行中会话，收到完成或待输入通知后回到对应项目。需要独立分支时由工作树会话持有专门目录。 | [sessions-in-work](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/sessions-in-work.mdx) · [notifications](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/notifications.mdx) · [worktrees](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/worktrees.mdx) |
+| 并行比较 | 在模型选择器或命令面板创建 Multi-run，设置项目、名称、统一提示和多个模型。每个模型有独立会话，是否隔离文件另外选择。 | [multi-run](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/multi-run.mdx) |
+| 综合结果 | 比较各会话输出后再用 Fusion 读取可用候选和不同版本的提示。没有可用输出时有单独的失败路径，综合回答并不会自动合并多条 Git 分支。 | [multi-run](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/multi-run.mdx) |
+| 权限 | Ask、Safety net 和全部接受决定如何处理需要询问的规则，明确拒绝仍然有效。Safety net 超时或需要人判断时停在卡片，草稿与已有会话分别保存。 | [permissions](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/permissions.mdx) |
+| 交付与自动化 | 用改动导览、Git 操作和预览检查结果。多步 Workflow 可跨重启等待用户答复。工具默认关闭，外部本地服务需配置插件，远程 OpenCode 服务与 VS Code 扩展不提供这一功能。 | [workflows](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/workflows.mdx) · [worktrees](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/docs/content/docs/worktrees.mdx) |
+
+### 运行路径与状态归属
+
+OpenCode 持有模型和工具执行。宿主界面的权限存储、并行组状态与综合输入装配分工明确。Web 服务另提供 Git 路由，工作流运行视图处理流程进度。更换设备时既需要会话身份也需要能访问原工作区。
+
+**源码入口**　[Git路由](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/web/server/lib/git/routes.ts) · [工作流视图](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/ui/src/components/chat/workflows/WorkflowRunView.tsx) · [权限状态](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/ui/src/stores/permissionStore.ts) · [并行会话组](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/ui/src/stores/useMultiRunStore.ts) · [综合输入](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/ui/src/lib/multirun/fusion.ts)
+
 ## 草稿权限与运行中会话权限
 
 用户在输入框切换权限档位时，界面要先知道是在准备新会话还是修改现有会话。如果两者都没有，操作会引导用户先打开会话。
@@ -56,6 +74,7 @@
 
 | 编码 | 功能 | 说明 | 也具备的产品 | 对 Loom |
 |---|---|---|---|---|
+| A25 | **多阶段工作流** | 脚本运行多个 Agent 并暂停提问，[持久保存运行](https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/web/server/lib/workflows/store.ts)。默认关闭 | A25：001、002、003、004、010、011、014、015 | 参考 |
 | A01 | **Worktree 会话**（A01 Worktree 隔离） | 新分支、已有分支、从 PR/issue 创建；Quick worktree 自动命名后重命名分支；自定义创建命令（写时复制工具） | A01：001、005、008、010、011、012、014、016、017、018 | 可借鉴 |
 | A03、A04 | **GitHub 流程**（A03 提交、推送与 PR；A04 CI 与评审意见回送 Agent） | 从 issue/PR 开会话，回送失败检查与评审意见，更新或合并 PR | A03：001、005、008、011、012、016、017、018；A04：011 | 可借鉴（低优先级） |
 | A05 | **Changes Walkthrough**（A05 AI 辅助评审） | AI 把 diff 分组排序成「站点」，标注关键改动 / 背景，并列出决策、成本、限制、未测试等观察；与 Review 分开 | A05：002、009、011、017 | 可借鉴 |
@@ -65,7 +84,7 @@
 | A16 | **跨项目状态总览**（A16 全局状态总览） | 工作中 / 等待 / 完成 / 失败、待审批、定时任务、额度、token 与费用；会话文件夹 | A16：002、004、011、012、018、019 | 可借鉴 |
 | A19 | **项目知识面板**（A19 项目知识与规格） | 项目级笔记、待办、计划；钉住的笔记加入当前会话上下文；待办可一键派给新会话 / worktree | A19：007、014、017 | 可借鉴 |
 | A23 | **Session Goals**（A23 会话目标与自动继续） | 把一条提示设为目标；每回合后用小模型审核「继续 / 完成 / 卡住」，自动发送继续提示；有 token 预算、续跑次数上限、出错即停；停止按钮永远优先 | A23：006 | 可借鉴，设计细致 |
-| A24 | **定时任务**（A24 定时任务与事件自动化） | 一次、每日、每周、cron；可与 Goals 组合 | A24：001、003、008、010、012、014、015、018 | 可借鉴（低优先级） |
+| A24 | **定时任务**（A24 定时任务与事件自动化） | 一次、每日、每周、cron；可与 Goals 组合 | A24：001、002、003、004、008、009、010、011、012、014、015、018 | 可借鉴（低优先级） |
 | A27 | **Multi-run**（A27 多模型并跑） | 同一提示发给最多 5 个模型，可各自独立 worktree；单个启动失败不影响其他 | A27：仅本产品 | 可借鉴 |
 | A27 | **Fusion**（A27 多模型并跑） | 合并多次运行中最好的部分到新会话 | A27：仅本产品 | 可借鉴（低优先级） |
 | A33 | **跨设备继续**（A33 远程、Web、手机访问） | Desktop、Web/PWA、VS Code、iOS、Android 打开同一会话，可重新连接运行中的终端 | A33：001、003、004、005、006、007、008、010、011、012、014、015、017 | 不适用（当前） |

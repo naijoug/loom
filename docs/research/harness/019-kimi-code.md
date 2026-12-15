@@ -8,6 +8,24 @@
 
 月之暗面的终端编码 Agent，单二进制，强调 TUI 启动快、视频输入和插件市场。[README.md](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/README.md)
 
+## 功能全景与技术架构
+
+**CLI、Web、远控或 ACP → 主会话及子 Agent → 工作树、任务和审批 → 事件文件**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 会话与偏好 | 可恢复、导出或分叉会话。长期参数保存在 TOML，工作目录对应独立会话分组。压缩改变后续模型输入，历史与元数据仍能用于查看。 | [sessions](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/guides/sessions.md) · [config-files](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/configuration/config-files.md) |
+| 并行开发 | 普通工作树用来隔离检出。实验性 Tower 把大任务拆成 mission，worker 各自在独立分支工作，另由只读评审者复查，协调者决定是否合并。 | [tower](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/guides/tower.md) · [worktrees](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/guides/worktrees.md) |
+| 权限 | Tower 只有协调者支持按需询问，worker 与 reviewer 自动运行。主界面的询问偏好不能直接当成每个执行者都逐条等用户确认。 | [tower](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/guides/tower.md) |
+| 远控 | `kimi rc` 生成连接入口，另一设备使用同一账号登录，查看进度、答复或继续。需要符合条件的付费账号，本机在线且不休眠，实际执行仍在本机。 | [remote-control](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/guides/remote-control.md) |
+| 宿主和扩展 | 编辑器可用 kimi acp，插件可分发技能等能力。宿主应区分内部审批事件和外部协议明确提供的通知，避免依赖未公开的字段。 | [kimi-acp](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/reference/kimi-acp.md) · [plugins](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/customization/plugins.md) |
+
+### 运行路径与状态归属
+
+会话索引按工作目录关联 session，`state.json` 记录会话状态，主 Agent 和每个子 Agent 各有 `wire.jsonl`。核心循环、压缩保留规则与工具审批各自处理事件，Tower 单独维护仓库协作状态，远程入口只改变控制位置。
+
+**源码入口**　[审批事件](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/packages/agent-core-v2/src/agent/toolApproval/toolApprovalService.ts) · [压缩保留](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/packages/agent-core-v2/src/agent/contextMemory/compactionRetention.ts) · [回合循环](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/packages/agent-core-v2/src/agent/loop/loop.ts) · [ACP注册](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/apps/kimi-code/src/cli/sub/acp.ts) · [可视化会话](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/apps/vis/server/src/lib/session-store.ts) · [子任务事件](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/apps/kimi-code/src/tui/controllers/subagent-event-handler.ts) · [Tower存储](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/packages/agent-core-v2/src/features/tower/protocol/store.ts)
+
 ## 审批历史里为什么要保留取消和错误
 
 用户可以从任务入口观察子任务。并行工作时，审批卡需要标出发起者，工具名本身不足以决定该把答复发回谁。
@@ -28,7 +46,7 @@ Agent Core V2 暴露审批请求和处理完成两个事件。载荷保留 Agent
 | HU2 核心架构 | CLI + TUI；`kimi web` 本机 Web 界面（默认只绑定 127.0.0.1，有 DNS 重绑定检查） |
 | HU3 模型层 | Kimi Code OAuth 或 Moonshot 开放平台 key |
 | HU4 工具执行与隔离 | 三档权限；未见 OS 沙箱 |
-| HU5 会话存储 | 本机会话（可导出、可导入） |
+| HU5 会话存储 | 按工作目录组织，state.json 保存状态，主 Agent 和各子 Agent 独立写 wire.jsonl |
 | HU6 前端形态 | TUI、Web、IDE（经 ACP） |
 | HU7 对外接入 | **`kimi -p … --output-format stream-json`**（参数名与 Claude Code 相同）；`kimi acp`。[kimi-command.md](https://github.com/MoonshotAI/kimi-code/blob/b2bed32848cd82257ab4142b8225a7ef4f5985e9/docs/en/reference/kimi-command.md) |
 

@@ -1,6 +1,6 @@
 # Harness 功能报告
 
-> 2026-12-12 补查　[按功能找案例和实现](README.md) · [检索官方资料](sources.html)。产品笔记新增操作流程、源码依据和 Loom 验收建议。排名、分数和统计沿用 12 月 10 日快照。
+> 2026-12-14 补查　[逐款功能、架构与资料范围](products.md) · [按主题查原文](sources.html) · [开发参考](README.md)。沿用初查的产品样本与星数，已核实的功能项按新证据更新。
 
 2026-12-10。基于 [Harness 调研](harness-products.md) 中 19 个项目的笔记整理。笔记按 GitHub 星数从高到低编号为 001–019，放在 [harness/](harness/) 下。
 
@@ -69,23 +69,23 @@
 
 | 编号 | harness | 语言（HU1） | 架构（HU2） | 隔离（HU4） | 存储（HU5） | 对外接口（HU7） |
 |---|---|---|---|---|---|---|
-| 001 | [OpenClaw](harness/001-openclaw.md) | TypeScript | Gateway 常驻 + 多客户端；运行时可换（自带、Codex、Claude CLI 等） | 默认宿主执行，可配沙箱 | Gateway 持久化 | Gateway RPC；`mcp serve`；外部 harness 经 ACP |
+| 001 | [OpenClaw](harness/001-openclaw.md) | TypeScript | Gateway 常驻 + 多客户端；运行时可换（自带、Codex、Claude CLI 等） | 默认宿主执行，可配沙箱 | 按 Agent 存 SQLite | Gateway RPC；`mcp serve`；外部 harness 经 ACP |
 | 002 | [Hermes Agent](harness/002-hermes-agent.md) | Python | Agent 循环 + 消息 gateway | 出网隔离、密钥源插件 | SQLite | ACP；TUI gateway JSON-RPC；OpenAI 兼容 HTTP |
 | 003 | [OpenCode](harness/003-opencode.md) | TypeScript | 客户端-服务端（可装后台服务） | 权限规则 | SQLite | HTTP API + SDK；ACP；`run --format json` |
 | 004 | [Codex](harness/004-codex.md) | Rust | core + app-server | Seatbelt / bwrap + seccomp / Windows 沙箱 | JSONL rollout + SQLite 路径指针 | app-server JSON-RPC；`exec --json`；`mcp-server` |
 | 005 | [pi](harness/005-pi.md) | TypeScript | 单进程，各模式共用 | 无内置权限；建议微虚机或容器 | JSONL 会话树 | JSON；RPC（JSONL）；进程内 SDK |
-| 006 | [Gemini CLI](harness/006-gemini-cli.md) | TypeScript | CLI + core | Seatbelt / 容器；受信任文件夹 | ？ | headless JSON / stream-json；ACP |
-| 007 | [OpenHands](harness/007-openhands.md) | Python + TS | Agent Server + Web（已成 ADE） | 无沙箱或 Docker / K8s | Docker 卷 | REST；SDK |
-| 008 | [Cline](harness/008-cline.md) | TypeScript | 共享内核 + 多外壳 | 审批 | ？ | `--json`（NDJSON）；`--acp`；SDK |
-| 009 | [OmO](harness/009-oh-my-openagent.md) | TypeScript | senpi（pi 分支）+ daemon | ？ | 继承 pi | JSON、remote SDK（？） |
-| 010 | [goose](harness/010-goose.md) | Rust | 桌面 ↔ `goose serve` 用 ACP | 工具权限、注入检测 | ？ | ACP；oi-kit 库 |
+| 006 | [Gemini CLI](harness/006-gemini-cli.md) | TypeScript | CLI + core | Seatbelt / 容器；受信任文件夹 | JSONL | headless JSON / stream-json；ACP |
+| 007 | [OpenHands](harness/007-openhands.md) | Python + TS | Agent Server + Web（已成 ADE） | 无沙箱或 Docker / K8s | SDK 状态与事件 JSON | REST；SDK |
+| 008 | [Cline](harness/008-cline.md) | TypeScript | 共享内核 + 多外壳 | 审批 | SQLite | `--json`（NDJSON）；`--acp`；SDK |
+| 009 | [OmO](harness/009-oh-my-openagent.md) | TypeScript | senpi（pi 分支）+ daemon | 桌面脚本可选 QuickJS | senpi JSONL | JSON、remote SDK |
+| 010 | [goose](harness/010-goose.md) | Rust | 桌面 ↔ `goose serve` 用 ACP | 工具权限、注入检测 | SQLite | ACP；oi-kit 库 |
 | 011 | [Aider](harness/011-aider.md) | Python | 单进程 | 无 | Markdown 历史 | 命令行参数 |
-| 012 | [Codewhale](harness/012-codewhale.md) | Rust | 单引擎多入口 | Seatbelt / bwrap，挡凭据路径 | ？ | `exec`；HTTP Runtime API；ACP |
+| 012 | [Codewhale](harness/012-codewhale.md) | Rust | 单引擎多入口 | Seatbelt / bwrap，挡凭据路径 | SQLite 元数据、审批 JSONL | `exec`；HTTP Runtime API；ACP |
 | 013 | [oh-my-pi](harness/013-oh-my-pi.md) | TS + Rust | 继承 pi | 审批 | JSONL 会话树 | RPC；ACP；SDK |
 | 014 | [Deep Agents](harness/014-deepagents.md) | Python | LangGraph + middleware | 可插拔沙箱后端 | LangGraph 状态 | 库；ACP |
-| 015 | [Qwen Code](harness/015-qwen-code.md) | TypeScript | CLI + 实验 daemon | 沙箱 | ？ | `-p`；SDK（TS / Py / Java）；`serve`（HTTP + SSE 上的 ACP） |
+| 015 | [Qwen Code](harness/015-qwen-code.md) | TypeScript | CLI + 实验 daemon | 沙箱 | 本地 JSONL | `-p`、`--acp`、SDK（TS / Py / Java）、`serve`（HTTP + SSE） |
 | 016 | [Crush](harness/016-crush.md) | Go | 本地模式或 `crush server` | 权限规则 | 会话数据库 | HTTP API；`crush run` |
-| 017 | [Kilo Code](harness/017-kilocode.md) | TypeScript | OpenCode 分支 | `kilo-sandbox`（？） | 继承 OpenCode | 继承 OpenCode（？） |
+| 017 | [Kilo Code](harness/017-kilocode.md) | TypeScript | OpenCode 分支 | Seatbelt / bubblewrap 后端 | 继承 OpenCode | `kilo acp`、Kilo SDK |
 | 018 | [mini-swe-agent](harness/018-mini-swe-agent.md) | Python | 约 100 行单循环 | 可换执行环境（容器、bwrap） | 轨迹文件 | Python 库 |
 | 019 | [Kimi Code](harness/019-kimi-code.md) | TypeScript（单二进制） | CLI + 本机 Web | 三档权限，无 OS 沙箱 | 本机会话 | `-p --output-format stream-json`；ACP |
 | — | **Loom** | Swift | SwiftUI / CLI + loomd | 交给各 Agent | SQLite | Unix socket JSON-RPC |
@@ -98,7 +98,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 |---|---|---|
 | 专有 JSON-RPC（app-server 类） | 004 Codex（已用）；012 Codewhale 的 HTTP Runtime API；002 Hermes 的 TUI gateway；005 / 013 的 RPC 模式 | Codex 已接入 |
 | Claude 风格流式 JSON | 019 Kimi（参数名相同，事件格式待核）；006 Gemini、008 Cline 有各自的 JSON 流 | Claude 已接入 |
-| **ACP 服务端** | 002、003、006、008、010、012、013、014、015（实验）、019 | **通用 ACP 已覆盖，10 个 harness 可直接试接** |
+| **ACP 服务端** | 002、003、006、008、010、012、013、014、015、017、019 | 11 个项目有 ACP 服务入口，命令与能力按安装版本验证 |
 | HTTP 服务 API | 003、012、015、016；001 的 Gateway | 不采用（Loom 不另开网络端口） |
 | 只有库 / 不适合托管 | 007（已是 ADE）、011（维护放缓）、014 库、018 评测基线 | — |
 
@@ -164,7 +164,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 | HA24 | 项目信任 | 004、005、006 | 3 | — |
 | HA25 | 流式 JSON 输出 | 003、004、005、006、008、012、019 | 7 | 已用（Claude、OpenCode run） |
 | HA26 | JSON-RPC / JSONL 协议 | 002、004、005、013 | 4 | 已用（Codex） |
-| HA27 | ACP 服务端 | 002、003、006、008、010、012、013、014、019；部分：015 | 9 | 已用（通用 ACP） |
+| HA27 | ACP 服务端 | 002、003、006、008、010、012、013、014、015、017、019 | 11 | 已用（通用 ACP） |
 | HA28 | HTTP 服务 API | 001、002、003、007、012、015、016 | 7 | 不采用 |
 | HA29 | SDK 或库 | 003、005、007、008、010、013、014、015、018 | 9 | — |
 | HA30 | 作为 MCP 服务端 | 001、004 | 2 | — |
@@ -183,7 +183,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 | HA43 | 会话共享与协作 | 013、016 | 2 | 部分（App 与 CLI 共用会话） |
 | HA44 | 语音 | 001、002、004、011、012、015 | 6 | 不适用 |
 
-最普遍的附加功能：Skills（13）、子 Agent 与插件（各 12）、Hooks（11）、ACP 服务端（9 + 1 部分）、计划模式、Code mode、记忆、SDK（各 9）。这些大多是 harness 内部能力，Loom 不需要重做；对 Loom 有意义的是第 3 节的接入路线，以及下一层的回合控制（HA10–HA13）、审批规则（HA21）和用量（HA38）。
+最普遍的附加功能：Skills（13）、子 Agent 与插件（各 12）、Hooks（11）、ACP 服务端（11）、计划模式、Code mode、记忆、SDK（各 9）。这些大多是 harness 内部能力，Loom 不需要重做；对 Loom 有意义的是第 3 节的接入路线，以及下一层的回合控制（HA10–HA13）、审批规则（HA21）和用量（HA38）。
 
 ## 6. 逐个 harness 的功能清单
 
@@ -261,7 +261,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 
 ### 015 Qwen Code
 
-- **底层**：TypeScript；`-p`、三语言 SDK、实验 daemon（HTTP + SSE 上的 ACP）。
+- **底层**：TypeScript；`-p`、`qwen --acp`、三语言 SDK，另有 HTTP + SSE daemon。
 - **附加**：`/goal` 独立验证者；Agent Arena；动态工作流；Agent 团队；自动技能；cron；中国 IM 渠道。
 
 ### 016 Crush
@@ -271,7 +271,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 
 ### 017 Kilo Code
 
-- **底层**：OpenCode 分支 + VS Code / JetBrains。
+- **底层**：OpenCode 分支 + VS Code / JetBrains，CLI 提供 `kilo acp`。
 - **附加**：代码索引、记忆、云 Agent、PR 评审、模型网关。
 
 ### 018 mini-swe-agent
@@ -310,7 +310,7 @@ Loom 现有四条路线：Codex app-server、Claude stream-json、OpenCode（ACP
 
 - **底座化**：pi 是 OpenClaw、oh-my-pi、OmO、ThinkRail 的底座；OpenCode 是 Kilo、OpenChamber 的底座；Qwen Code 源自 Gemini CLI。新 harness 越来越多是分支或封装，而不是从零写循环。
 - **服务化**：OpenCode、Crush、Codex、Codewhale、goose、Qwen Code 都把 Agent 放进后台服务，TUI 退为客户端。这与 Loom 的 loomd 结构相同。
-- **ACP 收敛**：19 个中有 9 个提供 ACP 服务端，另有 1 个实验；OpenClaw、OpenHands、goose 还把 ACP 当作调用外部 harness 的方式。
+- **ACP 收敛**：19 个中有 11 个提供 ACP 服务端；OpenClaw、OpenHands、goose 还把 ACP 当作调用外部 harness 的方式。
 - **harness 与 ADE 的边界在模糊**：OpenHands 已变成 ADE；OpenCode、Cline、goose、Qwen Code 都有桌面应用；Kimi 的 Tower、Qwen 的 Arena 把 worktree 并行做进了 harness 内部。
 - **权限档位趋同**：多数在「逐项问 / 自动接受编辑 / 计划只读 / 模型审核 / 全部放行」之间取几档。
 

@@ -8,6 +8,24 @@
 
 把手机变成本地 AI Agent runtime：在 iPhone 上用 LiteRT 运行 Gemma 4 E2B / E4B，用 MiniCPM-V 4.6 做多模态，通过原生技能操作日历、提醒事项、通讯录、剪贴板和健康数据，离线也能用。已上 TestFlight。[README.md](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/README.md)
 
+## 功能全景与技术架构
+
+**iPhone 输入 → 本地模型与技能路由 → 系统工具或已配对的 Mac → 结果**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 首次启动 | 设备先下载合适的模型，受设备内存和推理能力限制。模型准备和技能权限分别管理，即使完成离线推理配置，读取日历仍要获得系统允许。 | [项目说明](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/README.md) · [ON_DEVICE_GEMMA](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Docs/ON_DEVICE_GEMMA.md) |
+| 输入与互动 | 普通文本、语音和相机输入进入不同采集路径。连续 LIVE 场景还要管理采集状态与模型响应。小组件、快捷指令和实时活动提供快速进入或查看进度的入口。 | [项目说明](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/README.md) |
+| 技能 | `SKILL.md` 包含说明、元数据、示例和允许的工具。模型先路由到技能，再由原生实现操作联系人、日程、健康等资源。配置允许某工具不代表系统已经授权。 | [SKILL_SYSTEM](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Docs/SKILL_SYSTEM.md) · [ON_DEVICE_GEMMA](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Docs/ON_DEVICE_GEMMA.md) |
+| 多步任务 | 信息不足时先澄清对象及时间，再调用相关工具并组织结果。权限清单属于设计材料，不能把系统存在的所有接口都算作已经交付的技能。 | [SKILL_SYSTEM](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Docs/SKILL_SYSTEM.md) · [iphone_agent_permissions_phase1](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Docs/iphone_agent_permissions_phase1.md) |
+| 远程推理 | 发现并配对 Mac 后需显式选择远程来源。选择 Mac 本地模型与选择联网 CLI 有不同的数据去向。设备撤销后需重新建立许可。 | [项目说明](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/README.md) |
+
+### 运行路径与状态归属
+
+模型下载器、推理引擎、技能注册表和 LIVE 控制器分开实现。Mac 侧 App 提供批准界面，Gateway 处理设备和鉴权，Provider 层列出可用模型。手机继续持有交互与技能入口，模型调用位置可以变化。
+
+**源码入口**　[Mac批准界面](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/MacGateway/Sources/PhoneClawGateway/GatewayApp.swift) · [配对处理](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/LLM/Backends/Remote/MacGateway.swift) · [模型列表](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/LLM/Backends/Remote/GatewayProviders.swift) · [推理管理](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/LLM/LLMEngine.swift) · [技能目录](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Skills/SkillRegistry.swift) · [模型下载](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/LLM/MLX/Installation/ModelDownloader.swift) · [实时交互](https://github.com/kellyvv/PhoneClaw/blob/31bf61d3219f597f62b7672f94475148bca5de19/Live/Core/LiveModeEngine.swift)
+
 ## 发现 Mac、允许设备、选用模型
 
 Mac 广播服务，手机在局域网发现后发起配对。用户在 Mac 端答复，再到手机选择 Mac 上的模型。发现设备和真正把请求发往这台机器之间有两次明确选择。

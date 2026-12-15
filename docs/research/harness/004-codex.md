@@ -8,6 +8,24 @@
 
 OpenAI 的终端编码 Agent，可用 ChatGPT 订阅或 API key。同一 Rust 内核驱动 TUI、`codex exec`、app-server（ChatGPT 桌面与 IDE 扩展所用）和云任务。
 
+## 功能全景与技术架构
+
+**TUI、exec 或 app-server → ThreadManager → Turn → Item 与工具 → rollout**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 选择接口 | 本机交互用 TUI，一次性脚本用 exec 和结构化输出，持续 GUI 用 app-server。宿主先初始化，再创建或恢复线程，按回合发送输入，按项目事件刷新界面。 | [项目说明](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/README.md) · [app-server](https://learn.chatgpt.com/docs/app-server.md) |
+| 对话控制 | 线程承载历史，回合承载一次目标，项承载消息、命令、改动等活动。引导针对进行中的回合，排队是独立实验能力。分叉生成另一条历史，回退按指定回合截断。 | [app-server](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/README.md) · [app-server](https://learn.chatgpt.com/docs/app-server.md) |
+| 工具与授权 | 工具路由识别内建调用和 MCP 等来源，执行前要同时考虑审批策略、沙箱和命令规则。模型自动审核只在支持的配置下工作，宿主需要单独处理拒绝、人工复核和工具失败。 | [execpolicy](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/execpolicy/README.md) · [linux-sandbox](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/linux-sandbox/README.md) · [auto-review](https://learn.chatgpt.com/docs/sandboxing/auto-review.md) |
+| 上下文与协作 | 项目指令、技能、插件和外部工具决定本轮可见资源。子 Agent 可分配不同任务，检查进度时需要区分主线程和子任务状态，不能把子任务的结束直接当成主任务完成。 | [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents.md) · [build-skills](https://learn.chatgpt.com/docs/build-skills.md) |
+| 重连和管理 | 恢复时先取线程与历史，再消费增量。用量、账户额度、回合 diff、目标和任务状态分别查询或订阅。配置更改、工作树和本机历史还受客户端版本和功能开关影响。 | [app-server](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/README.md) · [app-server](https://learn.chatgpt.com/docs/app-server.md) · [config-reference](https://learn.chatgpt.com/docs/config-file/config-reference.md) |
+
+### 运行路径与状态归属
+
+app-server 面向多个客户端，ThreadManager 管线程，核心回合循环驱动模型并交给工具路由。rollout 按行保存可回放记录，SQLite 参与索引和路径管理。exec 复用核心但有自己的生命周期与输出格式。不同版本方法可用性应以实际握手及协议定义为准。
+
+**源码入口**　[服务入口](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server/src/lib.rs) · [线程管理](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/core/src/thread_manager.rs) · [回合执行](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/core/src/session/turn.rs) · [工具路由](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/core/src/tools/router.rs) · [历史写入](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/rollout/src/recorder.rs) · [脚本入口](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/exec/src/lib.rs) · [协议方法](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/app-server-protocol/src/protocol/common.rs)
+
 ## 对话回退与文件恢复分开设计
 
 选定一个回合后，`thread/revert` 以 `beforeTurnId` 为不包含的边界，移除该回合及以后历史。官方接口要求持久化的分页线程，临时线程和旧格式不支持。本地文件保持原样。历史里的 `ThreadRolledBack` 事件仍能回放，旧的 `thread/rollback` 请求已经移除。

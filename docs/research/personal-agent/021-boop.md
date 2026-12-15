@@ -8,6 +8,24 @@
 
 一个通过 iMessage 使用的个人 Agent，可选用 Claude Code 订阅或 Codex / ChatGPT 订阅运行，不需要单独的 API key。名字取自「会主动轻推你一下」：通过 iMessage 发提醒、草稿和跟进。作者明说这是个人项目，未针对成本和安全优化。[README.md](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md)
 
+## 功能全景与技术架构
+
+**iMessage → Sendblue webhook → 调度 Agent → 专项 worker → 草稿和确认**
+
+| 功能 | 操作、结果与限制 | 官方资料 |
+|---|---|---|
+| 沟通入口 | Sendblue 收发消息，入站请求需要校验并去重。终端开发安装与打包后的 macOS 运行目录分别配置，公网入口和本机调试面板有不同可见范围。 | [项目说明](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md) |
+| 执行分工 | 交互 Agent 负责记忆、分派、自动化和草稿。网页、文件与外部应用由专项 worker 使用。Claude 和 Codex 分别复用本机登录，其他连接仍需独立配置。 | [项目说明](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md) |
+| 草稿与自动化 | 对外动作先形成草稿，用户确认后再提交。重复任务可按时运行并主动推送。心跳检测卡住的任务，调试页面提供重试和用量查看。 | [项目说明](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md) |
+| 长期资料 | 短期、长期与永久记忆分层，回合后抽取，后台合并重复和矛盾。检索可选本地嵌入或远程服务，日常整理有提议、质疑和裁决步骤。 | [项目说明](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md) |
+| 可选本地能力 | 本机浏览器和 Apple 消息、备忘录、提醒事项连接默认关闭。启用后各受浏览器配置或系统权限约束，本地 Apple 连接按只读使用。 | [项目说明](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md) |
+
+### 运行路径与状态归属
+
+本机服务接收 webhook 并调度执行，Convex 保存记忆、Agent 和草稿。Claude SDK 与 Codex app-server 适配器分别组装请求，交互 Agent 决定何时创建子任务。临时模型线程与长期用户身份由不同层维护。
+
+**源码入口**　[Codex运行](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/runtimes/codex-app-server.ts) · [Claude运行](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/runtimes/claude.ts) · [交互调度](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/interaction-agent.ts) · [记忆抽取](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/memory/extract.ts)
+
 ## 用临时 Codex 线程承接长期聊天
 
 用户从 iMessage 进入同一助手，可以选择 Claude 或 Codex。Codex 路径为这次请求创建临时线程，宿主传入指令、模型、工作目录与动态工具。长期聊天身份需要由宿主另外维护。
@@ -34,6 +52,7 @@
 
 | 编码 | 本产品 | 说明 | 对 Loom |
 |---|---|---|---|
+| B5 | ✓ | [技能说明](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md#L353)区分 Claude 与 Codex 的技能目录，[执行 Agent](https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/execution-agent.ts)承担实际操作，调度者不直接加载 | — |
 | B8 | ✓ | **先起草再发送**：任何对外操作先生成草稿，用户确认后才执行 | 可借鉴 |
 | A03 | ✓ | 每日三阶段对抗式记忆整合：提议者 → 反对者 → 评判者，合并重复、解决矛盾、清理噪声 | 参考 |
 | A15 | ✓ | **调度者 + 工人**：交互 Agent 只有记忆、派生、自动化、草稿工具，网页、文件和集成都禁用；具体工作交给按任务派生的子 Agent | 可借鉴 |
