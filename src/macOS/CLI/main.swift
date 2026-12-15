@@ -8,6 +8,10 @@ import LoomCore
 
 func main() async throws -> Int32 {
   let raw = Array(CommandLine.arguments.dropFirst())
+  if raw == ["--version"] || raw == ["version"] {
+    writeLine("loom \(LoomVersion.current)")
+    return 0
+  }
   if raw.isEmpty || raw.contains("--help") || raw == ["-h"] {
     writeLine(help)
     return 0

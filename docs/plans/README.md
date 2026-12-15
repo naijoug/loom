@@ -4,7 +4,8 @@
 
 ## 2026-12-14
 
-- [UI 评审与优化](../../.designs/review-2026-12-14/README.md) — 截图、自测和 P0–P3 建议。P0（已确认问题）与 P1（工具分组、可读审批卡、会话级允许、回合改动）已在工作树实现，P2–P3 待确认。
+- [17:31-release-and-updates.md](2026-12-14/17:31-release-and-updates.md) — 草案：统一版本号、Release 签名公证与 DMG、随包 CLI、Sparkle 更新、升级后安全切换 `loomd`、CI 发布。已定 Developer ID + GitHub Releases + Sparkle。T1（统一版本号）、T3（随包 CLI）、T5（升级后切换 `loomd`）已在工作树实现（2026-12-15，见[实施记录](2026-12-14/17:31-release-and-updates.md#8-实施记录2026-12-15t1t3t5)）；T2、T4、T6 待账号就绪。
+- [UI 评审与优化](../../.designs/review-2026-12-14/README.md) — 截图、自测和 P0–P3 建议。P0（已确认问题）与 P1（工具分组、可读审批卡、会话级允许、回合改动）已提交 `3c87ad5`，应用图标已提交 `156f58c`，P2–P3 待确认。
 
 ## 2026-12-12
 
@@ -16,7 +17,7 @@
 
 ## 2026-12-10
 
-- [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 路线图 3.1–3.3。只读部分已在工作树实现（2026-12-14，见[实施记录](2026-12-10/09:23-turn-changes-undo.md#7-实施记录2026-12-14只读部分)）：私有 git 快照、`turn.changes`、改动面板；按文件撤销与 diff 行评论待做。
+- [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 路线图 3.1–3.3。只读部分已提交 `3c87ad5`（2026-12-14，见[实施记录](2026-12-10/09:23-turn-changes-undo.md#7-实施记录2026-12-14只读部分)）：私有 git 快照、`turn.changes`、改动面板；按文件撤销与 diff 行评论待做。
 - [09:23-usage-and-errors.md](2026-12-10/09:23-usage-and-errors.md) — 已实施：路线图 1.4–1.5。`turn_metrics` 表记录耗时、token 与费用，错误归为固定类别并给出处理按钮。
 - [09:23-attention-notifications.md](2026-12-10/09:23-attention-notifications.md) — 已实施（00fb067）：路线图 1.1–1.3。`loomd` 计算每个对话的「需要我」状态，App 据此发系统通知、显示 Dock 角标、排序侧栏，可选菜单栏。
 - [08:56-project-restructure.md](2026-12-10/08:56-project-restructure.md) — 已在工作树完成：清理根目录遗留，代码移入 `src/Core`、`src/macOS`、`src/TestSupport`，文档收拢到 `docs/` 并新增架构文档与 iOS 规划。

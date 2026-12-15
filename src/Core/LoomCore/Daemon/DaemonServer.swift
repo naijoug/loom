@@ -27,14 +27,16 @@ extension DaemonHost {
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
             "capabilities":
-              "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline,chatQueue,approveSession,checkpoint",
-          ]
+              "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline,chatQueue,approveSession,checkpoint,restartWhenIdle",
+          ].merging(LoomVersion.current.fields) { a, _ in a }
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }
           result = try dispatch(method, p, env: env)
         }
         try socket.send(["jsonrpc": "2.0", "id": id, "result": result])
       }
+    } catch is Restarting {
+      return  // closing without a reply makes the client retry against the new loomd
     } catch {
       try? socket.send([
         "jsonrpc": "2.0", "id": id,
@@ -83,7 +85,7 @@ public func runDaemon(base: URL? = nil, onCommittedEvent: @escaping (RunEvent) -
         unlink(profile.socket)
       }
     }
-    while FileManager.default.fileExists(atPath: profile.root.path) {
+    while FileManager.default.fileExists(atPath: profile.root.path), !host.readyToExit() {
       var check = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
       guard poll(&check, 1, 1000) > 0 else { continue }
       let peer = loom_socket_accept(fd)

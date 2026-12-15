@@ -9,6 +9,8 @@ public struct LaunchEnvironment: Codable, Equatable, Sendable {
   public let capturedAt: Date
   public let warning: String?
   let values: [String: String]
+  /// The captured PATH, for hints such as whether ~/.local/bin is reachable.
+  public var path: String? { values["PATH"] }
 
   static let general: Set<String> = [
     "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES", "PATH",

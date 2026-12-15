@@ -23,6 +23,11 @@ final class NativeTerminals {
     try db.rows("CREATE TABLE IF NOT EXISTS terminal_hooks(agent TEXT PRIMARY KEY)")
   }
 
+  /// Terminals whose process is still running.
+  func liveCount() -> Int {
+    lock.withLock { sessions.values.filter { $0.describe().exitCode == nil }.count }
+  }
+
   private func session(_ id: String) throws -> TerminalSession {
     try lock.withLock {
       guard let s = sessions[id] else { throw LoomError("此终端已结束，后台服务没有可接续的输出。") }

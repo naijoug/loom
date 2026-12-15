@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit}`；服务端返回主版本、资料目录、协商后的帧上限和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`）。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -20,7 +20,7 @@
 | Research | `research.citations` `research.source` |
 | Agent 设置 | `agent.list` `agent.save` `agent.doctor` `agent.testModel` `agent.models` `acp.discover` `acp.register` `acp.models` `acp.backend` |
 | 终端 | `terminal.new` `terminal.list` `terminal.attach` `terminal.detach` `terminal.read` `terminal.input` `terminal.resize` `terminal.stop` `terminal.hook.get` `terminal.hook.set` `terminal.hook.report` |
-| 诊断 | `runtime.info` |
+| 诊断与升级 | `runtime.info`（含 `version`、`build`）`runtime.restartWhenIdle` |
 
 ## 一次回合
 
@@ -105,6 +105,14 @@ sequenceDiagram
 - 直接运行 git（Homebrew 或 Xcode 命令行工具；仅有 `/usr/bin/git` 存根时跳过），不经 shell，关闭钩子、fsmonitor 与 LFS 过滤，环境只保留 `PATH`、`HOME`、`LANG`。大于 5 MiB 的未跟踪文件不进快照。
 - `checkpoints` 表记录前后树与文件数、增删行数；期间同项目还有其他运行中回合时记 `overlap`。快照失败只写一条 `runtime` 事件，不影响回合。
 - `turn.changes {id, path?}` 返回 `TurnChanges`：文件列表（状态、增删行，二进制为空）、`overlap`，指定 `path` 时附该文件补丁，超过 512 KiB 置 `tooLarge`。`Turn.changes` 摘要随 `turn.recent`/`turn.list` 返回。只读：不提供还原，见 [回合改动计划](../plans/2026-12-10/09:23-turn-changes-undo.md)。
+
+## 版本与升级后切换
+
+- 版本只有一处：[LoomVersion.swift](../../src/Core/LoomCore/Release/LoomVersion.swift)（`LoomVersion.current`），App、`loomd`、`loom` 共用。仓库根目录的 `VERSION` 与 `src/macOS/project.yml` 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` 由 `scripts/set-version.sh` 一并改写，单测核对三者一致。`loom --version`、`loomd --version` 输出同一值，`loom runtime info` 同时显示两端版本。
+- App 每次连上新的 `loomd` 实例（`revision` 前 36 位是实例 ID）都读一次 `runtime.info`。若 `loomd` 比 App 旧且支持 `restartWhenIdle`，就调用 `runtime.restartWhenIdle`。
+- `loomd` 收到后照常工作，不拒绝任何请求；接受循环约每秒检查一次，没有运行中的回合、排队待发的回合、待答审批，也没有存活终端（或请求带 `terminals=close`）时，标记关闭、停止监听并以 0 退出。标记之后到达的写请求和 `terminal.new` 直接断开连接而不回复，客户端按断线重试（写请求有回执），连上的是 launchd 或客户端重新拉起的包内新版 `loomd`。实现见 [DaemonHost+Restart.swift](../../src/Core/LoomCore/Daemon/DaemonHost+Restart.swift)。
+- 不报告版本的旧 `loomd` 无法自行退出：设置页提供「重启后台服务」，仅在没有运行中回合、审批和存活终端时向其发送 SIGTERM。
+- 升级时进行中的回合和终端不跨进程保留，那是 [ADE 路线图阶段八](../plans/2026-12-10/08:50-ade-roadmap.md#11-阶段八daemon-升级不中断大最后做)。
 
 ## 权限与审批
 

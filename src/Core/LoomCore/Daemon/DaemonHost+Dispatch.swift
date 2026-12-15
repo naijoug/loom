@@ -8,7 +8,10 @@ import LoomSystem
 
 extension DaemonHost {
   func dispatch(_ method: String, _ p: Fields, env: LaunchEnvironment?) throws -> Any {
-    if method.hasPrefix("terminal.") { return try terminals.dispatch(method, p, environment: env) }
+    if method.hasPrefix("terminal.") {
+      if method == "terminal.new" && isClosing { throw Restarting() }
+      return try terminals.dispatch(method, p, environment: env)
+    }
     func agent() throws -> Agent {
       guard let a = Agent(rawValue: p["agent"] ?? "") else { throw LoomError("Unknown agent") }
       return a
@@ -119,10 +122,13 @@ extension DaemonHost {
       return try wireValue(nextPage(id, after: seq, details: p["details"] == "1"))
     case "runtime.info":
       return ["pid": String(getpid()), "profile": db.root.path, "socket": socketPath]
+        .merging(LoomVersion.current.fields) { a, _ in a }
+    case "runtime.restartWhenIdle": return try requestRestart(p)
     default: break
     }
     var dispatchConversation: String?
     let output: Any = try commands.withLock {
+      if restart.closing { throw Restarting() }
       if method == "run.start" { return try start(p, env: env) }
       return try db.transaction {
         if let result = try receipt(method, p) { return result }

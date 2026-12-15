@@ -63,6 +63,7 @@ struct SettingsPage: View {
           .foregroundStyle(Palette.text3)
           .padding(.leading, 4)
           NotificationSettings()
+          RuntimeSettings(workspace: workspace)
         }
         .frame(maxWidth: Theme.readingWidth)
         .padding(.horizontal, 28)

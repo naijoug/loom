@@ -1,0 +1,133 @@
+import AppKit
+import LoomCore
+import SwiftUI
+
+/// Settings section for versions (App and loomd) and the bundled `loom` command-line tool.
+struct RuntimeSettings: View {
+  @ObservedObject var workspace: Workspace
+  @State private var installer = CommandLineInstaller.bundled(in: Bundle.main.bundleURL)
+  @State private var state = CommandLineInstaller.State.unavailable
+  @State private var failure: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SectionLabel(text: "版本与命令行").padding(.leading, 4).padding(.top, 10)
+      VStack(spacing: 0) {
+        row("Loom", detail: "桌面应用") {
+          Text(LoomVersion.current.description).font(Typo.mono).foregroundStyle(Palette.text2)
+            .textSelection(.enabled)
+        }
+        divider
+        row("后台服务 loomd", detail: runtimeDetail) { runtimeAction }
+          .accessibilityIdentifier("runtime-version")
+        divider
+        row("命令行工具 loom", detail: toolDetail) { toolAction }
+          .accessibilityIdentifier("cli-install")
+      }
+      .card()
+      if let failure {
+        Label(failure, systemImage: "exclamationmark.triangle")
+          .font(Typo.caption).foregroundStyle(Palette.warning).padding(.leading, 4)
+      } else if state == .installed, !installer.linkDirectoryIsOnPath(workspace.shellPath) {
+        Label(
+          "终端找不到 loom 时，把 ~/.local/bin 加入 PATH，例如在 ~/.zshrc 加一行 export PATH=\"$HOME/.local/bin:$PATH\"。",
+          systemImage: "info.circle"
+        )
+        .font(Typo.caption).foregroundStyle(Palette.text3).padding(.leading, 4)
+        .textSelection(.enabled)
+      }
+    }
+    .onAppear { state = installer.state }
+  }
+
+  // MARK: loomd
+
+  private var runtimeDetail: String {
+    if let waiting = workspace.runtimeUpgrade {
+      let parts = [
+        ("turns", "个回合"), ("queued", "条排队"), ("approvals", "个审批"), ("terminals", "个终端"),
+      ].compactMap { key, unit in waiting[key].flatMap { $0 > 0 ? "\($0) \(unit)" : nil } }
+      return parts.isEmpty
+        ? "正在切换到 \(LoomVersion.current)"
+        : "等待 \(parts.joined(separator: "、")) 结束后切换到 \(LoomVersion.current)"
+    }
+    guard workspace.runtimeInfoLoaded else { return "未连接" }
+    guard let version = workspace.runtimeVersion else { return "旧版本，不报告版本号；新功能可能不可用" }
+    if version < LoomVersion.current { return "比应用旧，空闲时会切换" }
+    return version == LoomVersion.current ? "与应用版本一致" : "比应用新"
+  }
+
+  @ViewBuilder private var runtimeAction: some View {
+    if let waiting = workspace.runtimeUpgrade, (waiting["terminals"] ?? 0) > 0 {
+      Button("关闭终端并切换") { workspace.restartRuntimeNow() }
+        .buttonStyle(.loom(small: true))
+        .help("终端会被关闭；回合和审批仍会先完成")
+    } else if workspace.runtimeInfoLoaded && workspace.runtimeVersion == nil {
+      Button("重启后台服务") { workspace.restartLegacyRuntime() }
+        .buttonStyle(.loom(small: true))
+        .help("没有运行中的回合、审批和终端时才会重启")
+    } else if let version = workspace.runtimeVersion {
+      Text(version.description).font(Typo.mono).foregroundStyle(Palette.text2)
+    }
+  }
+
+  // MARK: CLI
+
+  private var toolDetail: String {
+    switch state {
+    case .unavailable: return "这个版本没有内置命令行工具"
+    case .notInstalled: return "链接到 \(display(installer.link))，随应用一起更新"
+    case .installed: return "已链接到 \(display(installer.link))"
+    case .linkedElsewhere(let target): return "\(display(installer.link)) 指向 \(target)"
+    case .occupied: return "\(display(installer.link)) 已被其它文件占用，Loom 不会覆盖"
+    }
+  }
+
+  @ViewBuilder private var toolAction: some View {
+    switch state {
+    case .notInstalled:
+      Button("安装") { run { try installer.install() } }.buttonStyle(.loom(.primary, small: true))
+    case .installed:
+      Button("移除") { run { try installer.uninstall() } }.buttonStyle(.loom(.ghost, small: true))
+    case .linkedElsewhere:
+      Button("改为指向此应用") { run { try installer.install(replacing: true) } }
+        .buttonStyle(.loom(small: true))
+    case .unavailable, .occupied: EmptyView()
+    }
+  }
+
+  private func run(_ action: () throws -> Void) {
+    do {
+      try action()
+      failure = nil
+    } catch { failure = error.localizedDescription }
+    state = installer.state
+  }
+
+  private func display(_ url: URL) -> String {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    return url.path.hasPrefix(home + "/") ? "~" + url.path.dropFirst(home.count) : url.path
+  }
+
+  // MARK: Layout
+
+  private var divider: some View {
+    Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 16)
+  }
+
+  private func row<Trailing: View>(
+    _ title: String, detail: String, @ViewBuilder trailing: () -> Trailing
+  ) -> some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(Typo.ui).foregroundStyle(Palette.text)
+        Text(detail).font(Typo.caption).foregroundStyle(Palette.text3)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 8)
+      trailing()
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 12)
+  }
+}

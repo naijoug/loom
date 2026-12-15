@@ -37,6 +37,7 @@ final class DaemonHost {
   var conversationRuns = [String: String]()
   var lastEnvironment = [String: LaunchEnvironment]()
   var lastInteractive = [String: Bool]()
+  var restart = RestartState()
   let socketPath: String
   private let onCommit: (RunEvent) -> Void
   let instanceID = UUID().uuidString
@@ -149,7 +150,7 @@ final class DaemonHost {
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       var claimedItem: QueuedTurn?
       commands.withLock {
-        guard conversationRuns[conversation] == nil else { return }
+        guard conversationRuns[conversation] == nil, !restart.closing else { return }
         let env = lastEnvironment[conversation]
         let interactive = lastInteractive[conversation] ?? false
         guard let item = try? db.claimNextQueuedTurn(conversation, environmentOverride: env) else {

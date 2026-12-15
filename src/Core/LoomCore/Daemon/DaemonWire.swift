@@ -123,7 +123,11 @@ public final class DaemonClient: @unchecked Sendable {
       )
     }
     let socket = LocalSocket(fd)
-    let hello = try socket.call("hello", params: ["major": "1", "frameLimit": String(wireLimit)])
+    let hello = try socket.call(
+      "hello",
+      params: ["major": "1", "frameLimit": String(wireLimit)].merging(LoomVersion.current.fields) {
+        a, _ in a
+      })
     guard let info = hello as? Fields, info["major"] == "1", info["profile"] == profile.root.path
     else {
       throw LoomError("Incompatible Loom runtime. Update both clients and loomd.")
@@ -160,8 +164,9 @@ public final class DaemonClient: @unchecked Sendable {
         return nil
       }
     }
+    // Resolve symlinks: `loom` is usually run through a link into Loom.app/Contents/Helpers.
     let dir = (bundle.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
-      .deletingLastPathComponent()
+      .resolvingSymlinksInPath().deletingLastPathComponent()
     let candidates = [
       dir.appendingPathComponent("loomd"),
       dir.appendingPathComponent("../Library/LaunchServices/loomd"),
