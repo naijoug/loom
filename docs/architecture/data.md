@@ -10,6 +10,7 @@
 └── runtime-v2/
     ├── runtime.sqlite          当前库，loomd 独占写入
     ├── locks/<conversation>    回合租约（OS 文件锁，跨宿主互斥）
+    ├── checkpoints/<hash>.git  每个 Git 项目一个私有裸仓库，存回合前后快照
     └── workspaces/<conversation>  无项目 Research 的独立工作目录
 ```
 
@@ -36,6 +37,7 @@
 | `reads` | 每个会话已读到的回合；升级时把已有的已结束回合记为已读 |
 | `turn_metrics` | 每回合的开始/结束时间（Unix 秒）、输入/缓存读/缓存写/输出/推理 token、上下文占用与窗口、费用（百万分之一美元）、失败类别 `errorKind`；旧回合没有这一行（[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)） |
 | `queued_turns` | 按会话维护的下一轮待发队列（顺序、草稿、附件路径、模型变更、权限意图、请求编号、状态与说明）；权限列约束为 `read`/`ask`/`auto`，不持久化 `full`（[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)） |
+| `checkpoints` | 可写 Chat 回合的快照：私有仓库路径、前后树 ID、文件数、增删行数、`overlap`（[Checkpoints.swift](../../src/Core/LoomCore/Storage/Checkpoints.swift)） |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |
 | `terminal_launches` `terminal_hooks` | 终端受理回执与 Claude 状态钩子开关 |
@@ -46,6 +48,8 @@
 - 终端输入和滚屏只保存在 `loomd` 内存；重启后台服务会结束原终端。
 - Agent 的原始 stderr 不保存，只记录分类；诊断事件省略凭据。
 - `full`（全部授权）权限模式不落盘到 `queued_turns`；入队或编辑时降级为 `ask`。
+- 「本会话始终允许」规则只在 `loomd` 内存中。
+- 快照内容存在私有检查点仓库（与用户仓库共享对象），数据库只存树 ID 与统计；补丁按需由 git 生成，不写入数据库。
 
 ## Socket
 

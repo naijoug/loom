@@ -11,15 +11,17 @@ extension Workspace {
     return pending.filter { $0.conversation == selected && $0.runID == run.id }
   }
 
-  func answer(_ request: PermissionRequest, allow: Bool) {
+  /// `remember` also allows the same command, or every edit, for the rest of this conversation.
+  func answer(_ request: PermissionRequest, allow: Bool, remember: Bool = false) {
     guard currentApprovals.first?.id == request.id else { return }
-    answer(approval: request.id.uuidString, allow: allow)
+    answer(approval: request.id.uuidString, allow: allow,
+      remember: remember && allow && approveSessionSupported && request.sessionScope != nil)
   }
 
   /// Answers an approval by ID, from a notification button.
-  func answer(approval id: String, allow: Bool) {
+  func answer(approval id: String, allow: Bool, remember: Bool = false) {
     do {
-      let result = try db?.answer(id, allow: allow)
+      let result = try db?.answer(id, allow: allow, remember: remember)
       if result == .conflict || result == .expired { error = "此审批已处理或已过期。" }
       approvalRevision += 1
       pending = try db?.pending(client: clientID) ?? []

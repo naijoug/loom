@@ -144,12 +144,19 @@ extension Store {
           [String(question.prefix(68)), id])
       }
       emit(RunEvent("started", run, resume != nil ? "native" : (last == nil ? "new" : "replay")))
+      let checkpointed = allowWrite && current.kind == .chat
+      if checkpointed, let note = beginCheckpoint(run, conversation: current, directory: cwd) {
+        try rows("INSERT INTO events VALUES(?,?,?)", [run, "runtime", note])
+      }
       var pending = ""
       var byteCount = 0
       var toolCount = 0
       var recorder = ToolRecorder()
       var planBytes = 0
       var hasContent = false
+      // Text resuming after a tool must not run into the previous sentence.
+      var afterTool = false
+      var lastCharacter: Character?
       var state = "completed"
       var detail = ""
       var nextNative: String?
@@ -213,7 +220,16 @@ extension Store {
             detail = reason
             try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "contextRebuilt", reason])
             emit(RunEvent("contextRebuilt", run, reason))
-          case .text(let text):
+          case .text(var text):
+            if afterTool, let last = lastCharacter, !last.isWhitespace,
+              let first = text.first, !first.isWhitespace
+            {
+              text = "\n\n" + text
+            }
+            if let last = text.last {
+              afterTool = false
+              lastCharacter = last
+            }
             byteCount += text.utf8.count
             guard byteCount <= 2_000_000 else { throw LoomError("Answer exceeded output budget") }
             pending += text
@@ -226,6 +242,7 @@ extension Store {
             try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "plan", text])
             emit(RunEvent("plan", run, text))
           case .tool(let event, let update):
+            afterTool = true
             try flush()
             toolCount += 1
             guard toolCount <= 4096 else { throw LoomError("Tool event budget exceeded") }
@@ -258,6 +275,9 @@ extension Store {
       if state != "completed" { session.close() }
       try channel.finish()
       try flush()
+      if checkpointed, let note = finishCheckpoint(run, conversation: current, directory: cwd) {
+        try rows("INSERT INTO events VALUES(?,?,?)", [run, "runtime", note])
+      }
       var references = [CheckedReference]()
       if state == "completed", c.kind == .research {
         let answer = try rows("SELECT answer FROM turns WHERE id=?", [run]).first?[0] ?? ""

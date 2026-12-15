@@ -126,6 +126,24 @@ final class TranscriptAnchorTests: XCTestCase {
     XCTAssertNil(store.anchor(for: "S").anchorTurnID)
   }
 
+  func testShrinkingReloadKeepsFollowingBottom() {
+    var store = TranscriptAnchorStore()
+    let turns = ["t1", "t2", "t3"]
+    _ = store.selectSession(from: nil, to: "S", loadedTurnIDs: turns)
+    let bottom = TranscriptMetrics(contentHeight: 3000, viewportMinY: 2400, viewportWidth: 720, viewportHeight: 600)
+    _ = store.geometryChanged(session: "S", metrics: bottom, visibleTurnID: "t3", loadedTurnIDs: turns)
+    // A reload re-estimates lazy rows: content shrinks and AppKit clamps the offset.
+    let clamped = TranscriptMetrics(contentHeight: 1800, viewportMinY: 1100, viewportWidth: 720, viewportHeight: 600)
+    XCTAssertEqual(
+      store.geometryChanged(session: "S", metrics: clamped, visibleTurnID: "t2", loadedTurnIDs: turns),
+      .scrollToBottom)
+    XCTAssertTrue(store.isFollowing("S"))
+    // Scrolling up with unchanged content still stops following.
+    let up = TranscriptMetrics(contentHeight: 1800, viewportMinY: 400, viewportWidth: 720, viewportHeight: 600)
+    _ = store.geometryChanged(session: "S", metrics: up, visibleTurnID: "t1", loadedTurnIDs: turns)
+    XCTAssertFalse(store.isFollowing("S"))
+  }
+
   func testTopmostVisibleTurnSelectionAndSessionEvictionBound() {
     let visible = TranscriptAnchorStore.topmostVisibleTurnID(
       frames: [

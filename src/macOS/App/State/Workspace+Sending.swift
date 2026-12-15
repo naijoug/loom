@@ -158,6 +158,7 @@ extension Workspace {
       }
       let mode = c.kind == .chat ? access(for: c.agent) : AccessMode.read
       active.insert(id)
+      starting[id] = question
       let submittedDraft = drafts[oldKey]
       let editAtSubmission = draftEdits[id, default: 0]
       if retry == nil { drafts[oldKey] = "" }
@@ -188,6 +189,7 @@ extension Workspace {
           }
         }
         active.remove(id)
+        starting[id] = nil
         reload(force: selected == id)
       }
     } catch { self.error = error.localizedDescription }

@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit}`；服务端返回主版本、资料目录、协商后的帧上限和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`）。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit}`；服务端返回主版本、资料目录、协商后的帧上限和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`）。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -13,7 +13,7 @@
 
 | 分组 | 方法 |
 | --- | --- |
-| 会话与回合 | `project.list` `project.add` `conversation.list` `conversation.get` `conversation.new` `conversation.status` `conversation.read` `research.new` `turn.recent` `turn.snapshot` `turn.list` `turn.logs` `revision` |
+| 会话与回合 | `project.list` `project.add` `conversation.list` `conversation.get` `conversation.new` `conversation.status` `conversation.read` `research.new` `turn.recent` `turn.snapshot` `turn.list` `turn.logs` `turn.changes` `revision` |
 | 运行 | `run.start` `run.subscribe` `run.stop` |
 | 排队 | `queue.list` `queue.enqueue` `queue.update` `queue.cancel` `queue.resume` |
 | 审批 | `permit.list` `permit.answer` |
@@ -73,7 +73,7 @@ sequenceDiagram
 
 ## 工具活动与增量订阅
 
-- [ToolEvent.swift](../../src/Core/LoomCore/Timeline/ToolEvent.swift) 统一处理 Codex、Claude、ACP 和 OpenCode run。每轮以未截断的调用 ID 摘要分配本地序号，回放重试时清除映射。没有 ID 的活动分开记录。只允许展示受限命令、相对路径、部分构建与测试结果及补丁行数，不存储工具协议包、混合错误流或补丁原文。目标与输出合计每次调用最多 4 KiB、每轮最多 256 KiB。
+- [ToolEvent.swift](../../src/Core/LoomCore/Timeline/ToolEvent.swift) 统一处理 Codex、Claude、ACP 和 OpenCode run。每轮以未截断的调用 ID 摘要分配本地序号，回放重试时清除映射。没有 ID 的活动分开记录。只允许展示命令行、相对路径、部分构建与测试结果及补丁行数，不存储工具协议包、混合错误流或补丁原文。命令先去掉 `/bin/zsh -lc` 等登录 shell 外壳和项目根路径（含 `/private` 解析形式）；Codex 的 `commandActions` 若全为读取、搜索或列目录，按该类型记录并显示已解析的命令。含敏感词、heredoc、换行、`../` 或超过 2 KiB 的命令只显示可执行文件名加 `…`。目标与输出合计每次调用最多 4 KiB、每轮最多 256 KiB。
 - [TurnSnapshot.swift](../../src/Core/LoomCore/Timeline/TurnSnapshot.swift) 在同一读事务获取单轮正文、用量、元数据和日志最高序号。以正文 UTF-8 偏移锚定工具、审批、公开计划及重建提示。更新同一调用时保留首次位置，回合结束时仍未完成的调用标记为未返回结果。
 - `chatTimeline` 增加 `turn.recent(id,before?,limit?)` 和 `turn.snapshot(id,offset?)`。前者按同会话回合 ID 向前取页，默认 8 轮，最多 32 轮，携带更早部分的用量和最近上下文。按编码大小缩短页长，超大单轮由 [TimelineClient.swift](../../src/Core/LoomCore/Timeline/TimelineClient.swift) 分段读回并校验摘要，内容变化时重新获取。
 - `run.subscribe` 指定 `details=1` 时，每页至多 64 条，附工具详情与累计用量，省略时保留原响应。跳过重复序号，缺口重试两次后读快照。结束后只校正最后一轮。完整导出仍使用 `turn.list`。
@@ -97,10 +97,20 @@ sequenceDiagram
 - 仅在当前回合以 `completed` 正常结束且会话配置（项目目录、Agent 可用性、预期模型、权限）仍有效时按 FIFO 顺序原子认领并启动下一条；条目在与 `turns` 写入同一受理事务中移出队列，避免丢失或重复消费。
 - 停止、失败、超时、中断、配置失效或 `loomd` 重启时暂停队列并保留待确认草稿；重启对账先清理已在 `turns` 受理的请求再暂停剩余条目，防止重复执行。
 
+## 回合改动（检查点）
+
+[Checkpoints.swift](../../src/Core/LoomCore/Storage/Checkpoints.swift)：Chat 回合在可写权限（`ask`/`auto`/`full`）且项目是 Git 工作树时，`Store.send` 在启动 Agent 前和回合结束后（无论成败）各做一次快照。
+
+- 每个项目一个私有裸仓库 `runtime-v2/checkpoints/<路径 SHA-256 前 12 字节>.git`，`objects/info/alternates` 指向用户仓库的对象库，并复制用户 `info/exclude`；快照用私有 `GIT_INDEX_FILE` 执行 `add -A` + `write-tree`，引用写到 `refs/loom/<turn>/before|after`。只读用户仓库，不改其索引、引用、钩子或配置。
+- 直接运行 git（Homebrew 或 Xcode 命令行工具；仅有 `/usr/bin/git` 存根时跳过），不经 shell，关闭钩子、fsmonitor 与 LFS 过滤，环境只保留 `PATH`、`HOME`、`LANG`。大于 5 MiB 的未跟踪文件不进快照。
+- `checkpoints` 表记录前后树与文件数、增删行数；期间同项目还有其他运行中回合时记 `overlap`。快照失败只写一条 `runtime` 事件，不影响回合。
+- `turn.changes {id, path?}` 返回 `TurnChanges`：文件列表（状态、增删行，二进制为空）、`overlap`，指定 `path` 时附该文件补丁，超过 512 KiB 置 `tooLarge`。`Turn.changes` 摘要随 `turn.recent`/`turn.list` 返回。只读：不提供还原，见 [回合改动计划](../plans/2026-12-10/09:23-turn-changes-undo.md)。
+
 ## 权限与审批
 
 - [AccessMode.swift](../../src/Core/LoomCore/Models/AccessMode.swift)：`read`（Research、诊断，内部使用）、`ask`、`auto`、`full`。各 Agent 的参数映射见 [2026-12-10 三档权限计划](../plans/2026-12-10/06:56-permission-modes-terminal-polish.md)。
 - [Permissions.swift](../../src/Core/LoomCore/Runtime/Permissions.swift)：`PermissionBroker` 只存在于持有回合的 `loomd`。Agent 发来的审批请求成为不可变的 `PermissionRequest`，客户端用 `permit.list` 读取、`permit.answer` 作答，首个有效答复生效。没有审批客户端在线且未要求等待时直接拒绝。
+- 会话级允许：请求带可选 `sessionScope`，编辑类工具（Claude `Edit`/`Write`/`MultiEdit`/`NotebookEdit`、Codex `file change`）为 `edits`，命令（Claude `Bash`、Codex `command`）为完整命令原文的 `command`，其他请求不可按会话允许。`permit.answer` 带 `remember=1` 且为允许时，broker 在内存中为该会话记下范围（每会话最多 64 条，`loomd` 退出即失效，不落盘）。之后同范围请求仍记 `requested` 再立即记 `decided · allow` 并投递，不再弹出审批。拒绝从不产生规则。CLI 对应 `loom permit allow ID --for-chat`。
 - Research 一律只读；引用由 [Research.swift](../../src/Core/LoomCore/Research/Research.swift) 在打开时按目录句柄逐级解析，并校验行范围与内容指纹，防止符号链接逃逸出项目。
 
 ## 原生终端

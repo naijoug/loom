@@ -32,7 +32,9 @@ extension CLI {
       return 0
     }
     if w.count == 3, w[0] == "permit", ["allow", "deny"].contains(w[1]) {
-      let answer = try db.answer(w[2], allow: w[1] == "allow", request: mutationID)
+      let remember = a.flags.contains("--for-chat")
+      guard !remember || w[1] == "allow" else { throw Usage("--for-chat only applies to permit allow") }
+      let answer = try db.answer(w[2], allow: w[1] == "allow", remember: remember, request: mutationID)
       writeLine(machine ? try json(answer) : answer.rawValue)
       return [.accepted, .alreadyAnswered].contains(answer) ? 0 : 1
     }

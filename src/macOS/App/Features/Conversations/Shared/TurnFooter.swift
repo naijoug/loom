@@ -5,6 +5,17 @@ import SwiftUI
 
 /// Status, detail, retry and copy for a turn.
 struct TurnFooter: View {
+  /// loomd records outcomes in English for the CLI and logs; the app shows them in Chinese.
+  static func detail(_ text: String) -> String {
+    [
+      "Stopped by user": "已由你停止", "Agent cancelled the turn": "Agent 取消了这一回合",
+      "Run timed out": "运行超时", "Agent disconnected before completion": "Agent 在完成前断开了连接",
+      "Agent ended with an unresolved approval": "Agent 结束时仍有未处理的审批",
+      "Agent returned an empty answer": "Agent 没有返回内容",
+      "Answer exceeded output budget": "回答超出了输出上限",
+      "Tool event budget exceeded": "工具调用次数超出上限",
+    ][text] ?? text
+  }
   @ObservedObject var workspace: Workspace
   let turn: Turn
   let isLast: Bool
@@ -21,7 +32,7 @@ struct TurnFooter: View {
     HStack(spacing: 8) {
       if showStatus { TurnStatusBadge(status: turn.status) }
       if failure == nil, !turn.detail.isEmpty {
-        Text(turn.detail).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(2)
+        Text(Self.detail(turn.detail)).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(2)
           .textSelection(.enabled)
       }
       if retry && !chat {
@@ -83,6 +94,7 @@ struct TurnFooter: View {
 /// Turn status shown under each answer. Completed turns stay quiet.
 struct TurnStatusBadge: View {
   let status: String
+  @Environment(\.agentSkin) private var skin
   var body: some View {
     HStack(spacing: 5) {
       if status == "running" {
@@ -106,7 +118,7 @@ struct TurnStatusBadge: View {
   }
   private var color: Color {
     switch status {
-    case "running": Palette.accent
+    case "running": skin.primary
     case "completed": Palette.success
     case "cancelled": Palette.text2
     case "interrupted", "timeout": Palette.warning

@@ -133,6 +133,27 @@ extension CLI {
         }
         return 0
       }
+      if kind == .chat && w[1] == "changes" {
+        let turns = try db.history(c.id).filter {
+          $0.changes != nil && (a.options["--turn"] == nil || a.options["--turn"] == $0.id)
+        }
+        if a.options["--turn"] != nil && turns.isEmpty { throw LoomError("No changes recorded for that turn") }
+        for t in turns {
+          let changes = try db.changes(t.id, path: a.options["--path"])
+          if machine {
+            writeLine(try json(changes))
+            continue
+          }
+          writeLine("\(t.id)\(changes.overlap ? "  (another turn ran in this project meanwhile)" : "")")
+          for file in changes.files {
+            let counts = file.additions.map { "+\($0) −\(file.deletions ?? 0)" } ?? "binary"
+            writeLine("  \(file.status.prefix(1).uppercased())  \(file.path)  \(counts)")
+          }
+          if let patch = changes.patch { writeLine(patch) }
+          if changes.tooLarge { writeLine("  diff too large to show") }
+        }
+        return 0
+      }
       if kind == .research && ["source", "sources"].contains(w[1]) {
         for t in try db.history(c.id) where a.options["--turn"] == nil || a.options["--turn"] == t.id
         {

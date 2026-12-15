@@ -14,7 +14,15 @@ struct ResearchPage: View {
   var body: some View {
     VStack(spacing: 0) {
       ConversationHeader(workspace: workspace)
-      if workspace.turns.isEmpty {
+      if workspace.turns.isEmpty, let id = workspace.selected, let question = workspace.starting[id] {
+        ScrollView {
+          StartingTurn(question: question, agent: workspace.activeAgent, research: true)
+            .frame(maxWidth: Theme.reportWidth)
+            .padding(.horizontal, 36).padding(.vertical, 28)
+            .frame(maxWidth: .infinity)
+        }
+        ComposerDock(workspace: workspace, width: Theme.reportWidth)
+      } else if workspace.turns.isEmpty {
         EmptyState(workspace: workspace)
         ComposerDock(workspace: workspace, width: Theme.reportWidth)
       } else {

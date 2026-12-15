@@ -63,7 +63,11 @@ extension AccessMode {
   func detail(_ agent: Agent) -> String {
     switch self {
     case .read: return "只能读取项目，不修改文件。"
-    case .ask: return "编辑文件、运行命令前逐项询问你，你决定允许或拒绝。"
+    case .ask:
+      // Codex's workspace-write sandbox lets it edit inside the project without asking.
+      return agent == .codex
+        ? "Codex 可在项目内直接编辑文件、运行沙箱内的命令；需要越出项目、联网或提权时才询问你。每回合的改动都会记录，可在回合下方查看。"
+        : "编辑文件、运行命令前逐项询问你，你决定允许或拒绝。"
     case .auto:
       return agent == .codex
         ? "Codex 自动审核每个请求，在工作区沙箱内放行安全操作。"

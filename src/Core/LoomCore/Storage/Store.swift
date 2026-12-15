@@ -115,6 +115,7 @@ public final class Store {
     try migrateReads()
     try migrateTurnMetrics()
     try migrateTurnQueue()
+    try migrateCheckpoints()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
@@ -351,8 +352,10 @@ public final class Store {
     return try rows(
       """
       SELECT t.id,t.request,t.question,t.answer,t.status,t.detail,
-             a.turn,a.retryOf,a.requestedModel,a.reportedModel,a.modelChanged
+             a.turn,a.retryOf,a.requestedModel,a.reportedModel,a.modelChanged,
+             k.files,k.additions,k.deletions,k.overlap
       FROM turns t LEFT JOIN turn_attempts a ON a.turn=t.id
+      LEFT JOIN checkpoints k ON k.turn=t.id AND k.after IS NOT NULL
       WHERE \(filter) ORDER BY t.rowid \(newest ? "DESC" : "ASC") LIMIT ? OFFSET ?
       """,
       args + [String(limit), String(offset)]
@@ -366,7 +369,11 @@ public final class Store {
         id: r[0]!, request: r[1]!, question: r[2]!, answer: r[3]!, status: r[4]!, detail: r[5]!,
         tools: tools, metrics: metrics, errorKind: kind,
         attempt: r[6] == nil ? nil : TurnAttempt(
-          retryOf: r[7], requestedModel: r[8], reportedModel: r[9], modelChanged: r[10] == "1"))
+          retryOf: r[7], requestedModel: r[8], reportedModel: r[9], modelChanged: r[10] == "1"),
+        changes: r[11].flatMap(Int.init).map {
+          ChangeSummary(files: $0, additions: r[12].flatMap(Int.init) ?? 0,
+            deletions: r[13].flatMap(Int.init) ?? 0, overlap: r[14] == "1")
+        })
     }
   }
   public func directory(_ c: Conversation) throws -> URL {

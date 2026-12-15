@@ -33,14 +33,17 @@ struct ReportSection: View {
       HStack(spacing: 8) {
         AgentAvatar(agent: agent, size: 18)
         Text(agent.name).font(Typo.caption.weight(.medium)).foregroundStyle(agent.tint)
-        if !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
+        if snapshot.legacy && !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
         Spacer(minLength: 0)
       }
       if showTools && snapshot.legacy { ToolList(tools: tools.entries) }
       if !snapshot.legacy {
-        ForEach(snapshot.tools, id: \.id) { tool in
-          ToolCard(tool: tool, expandAll: showTools)
+        // Research reports cite sources rather than narrate steps, so all tools form one group.
+        let items = TurnSegment.build(snapshot.blocks).flatMap { segment -> [ToolItem] in
+          if case .tools(_, let items) = segment { return items }
+          return []
         }
+        if !items.isEmpty { ToolGroup(items: items) }
       }
       if turn.answer.isEmpty && turn.status == "running" { Thinking(agent: agent, activity: tools.entries.last, since: turn.metrics?.started) }
       if !turn.answer.isEmpty {

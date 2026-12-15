@@ -94,6 +94,7 @@ extension DaemonHost {
       }
       return try wireValue(page)
     case "turn.logs": return try wireValue(db.diagnostics(p.field("id")))
+    case "turn.changes": return try wireValue(db.turnChanges(p.field("id"), path: p["path"]))
     case "queue.list": return try wireValue(db.queuedTurns(p.field("conversation")))
     case "research.citations": return try wireValue(db.citations(p.field("id")))
     case "research.source":
@@ -233,7 +234,7 @@ extension DaemonHost {
           let id = try p.field("id")
           let allow = p["allow"] == "1"
           if let item = broker.pending.first(where: { $0.id.uuidString == id }) {
-            result = broker.answer(item, allow: allow).rawValue
+            result = broker.answer(item, allow: allow, remember: p["remember"] == "1").rawValue
           } else {
             let row = try db.rows("SELECT delivery,decision FROM approvals WHERE id=?", [id]).first
             if let row, row[0] != "expired", let previous = row[1] {

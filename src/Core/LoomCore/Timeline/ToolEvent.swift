@@ -53,11 +53,19 @@ struct ToolUpdate {
 
   static func codex(_ item: JSON, type: String, completed: Bool) -> Self {
     let code = item["exitCode"] as? Int
+    // Codex parses each shell command into actions; their commands are already unwrapped
+    // from the `/bin/zsh -lc` launcher and name the files they touch.
+    let actions = type == "commandExecution" ? item["commandActions"] as? [JSON] ?? [] : []
+    let kinds = Set(actions.compactMap { $0["type"] as? String })
+    let name = kinds.count == 1 && ["read", "search", "listFiles"].contains(kinds.first!)
+      ? kinds.first! : type
     var update = Self(
-      key: item["id"] as? String, name: type,
+      key: item["id"] as? String, name: name,
       state: completed ? result(item["status"] as? String, code: code) : .running)
     if type == "commandExecution" {
-      update.command = item["command"] as? String
+      let parsed = actions.compactMap { $0["command"] as? String }.filter { !$0.isEmpty }
+      update.command = parsed.isEmpty || parsed.count != actions.count
+        ? item["command"] as? String : parsed.joined(separator: " && ")
       update.exitCode = code
       // aggregatedOutput can contain stderr. Do not persist the combined stream.
       update.output = item["stdout"] as? String
@@ -89,9 +97,15 @@ struct ToolUpdate {
         output: failed ? nil : block["content"] as? String)
     }
     let input = block["input"] as? JSON ?? [:]
-    return Self(key: block["id"] as? String, name: block["name"] as? String ?? "tool",
-      state: .running, command: input["command"] as? String,
-      path: (input["file_path"] ?? input["path"]) as? String)
+    let name = block["name"] as? String ?? "tool"
+    // Searches name a pattern rather than a file; it goes through the command display checks.
+    let pattern = ["Grep", "Glob"].contains(name) ? (input["pattern"] as? String).map {
+      [name == "Grep" ? "grep" : "glob", $0, input["path"] as? String].compactMap { $0 }
+        .joined(separator: " ")
+    } : nil
+    return Self(key: block["id"] as? String, name: name,
+      state: .running, command: input["command"] as? String ?? pattern,
+      path: pattern == nil ? (input["file_path"] ?? input["path"]) as? String : nil)
   }
 
   static func acp(_ record: JSON, key: String, name: String) -> Self {
@@ -158,20 +172,57 @@ struct ToolRecorder {
     return lines.isEmpty ? nil : lines.joined(separator: "\n")
   }
 
-  private static func target(_ u: ToolUpdate, root: URL) -> String? {
-    if let command = u.command {
-      guard safe(command), !command.contains(" /"), !command.contains("../"),
-        command.range(of: #"^[\p{L}\p{N}_./: +@\-]+$"#, options: .regularExpression) != nil,
-        let executable = command.split(separator: " ").first,
-        ["swift", "git", "ls", "pwd", "rg", "grep", "cat", "xcodebuild", "make", "cargo",
-          "npm", "pnpm", "python3", "go", "pytest", "node", "find", "sed", "head", "tail"]
-          .contains(String(executable))
-      else { return nil }
-      return command
+  /// Project roots as agents may report them. `/tmp` and `/var` resolve through `/private`.
+  private static func roots(_ root: URL) -> [String] {
+    var paths = [root.path, root.resolvingSymlinksInPath().path]
+    if root.path.hasPrefix("/private/") { paths.append(String(root.path.dropFirst(8))) }
+    else { paths.append("/private" + root.path) }
+    return Array(Set(paths)).sorted { $0.count > $1.count }
+  }
+
+  /// Strips a login-shell launcher such as `/bin/zsh -lc '…'` down to the command it runs.
+  static func unwrapShell(_ command: String) -> String {
+    let pattern = #"^(?:/usr)?(?:/bin/)?(?:ba|z)?sh\s+-l?c\s+(['"])([\s\S]*)\1$"#
+    guard let match = command.range(of: pattern, options: .regularExpression) else { return command }
+    var inner = String(command[match])
+    inner = inner.replacingOccurrences(of: #"^\S+\s+-l?c\s+"#, with: "", options: .regularExpression)
+    guard inner.count >= 2 else { return command }
+    let quote = inner.first!
+    inner = String(inner.dropFirst().dropLast())
+    if quote == "'" { inner = inner.replacingOccurrences(of: #"'\''"#, with: "'") }
+    return inner
+  }
+
+  static func displayCommand(_ raw: String, root: URL) -> String? {
+    var command = unwrapShell(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+    for prefix in roots(root) {
+      command = command.replacingOccurrences(of: prefix + "/", with: "")
+        .replacingOccurrences(of: prefix, with: ".")
     }
+    // Heredocs and multi-line scripts carry file bodies; show only what launched them.
+    let full = !command.contains("<<") && !command.contains("\n") && !command.contains("../")
+      && command.utf8.count <= 2048
+      && command.range(of: #"^[\p{L}\p{N}_./: +@\-'"=,|&;<>*?\[\]{}()$%!#~^\\]+$"#,
+        options: .regularExpression) != nil
+    // Long relative paths are not secrets: judge each path segment on its own.
+    if full, safe(command.replacingOccurrences(of: "/", with: " ")),
+      !command.lowercased().contains("/users/"), !command.lowercased().contains("/home/")
+    { return command }
+    guard let first = command.split(whereSeparator: { $0 == " " || $0 == "\n" }).first else {
+      return nil
+    }
+    let executable = String(first.split(separator: "/").last ?? first)
+    let name = short(executable, fallback: "")
+    return name.isEmpty || name.contains("/") ? nil : name + " …"
+  }
+
+  private static func target(_ u: ToolUpdate, root: URL) -> String? {
+    if let command = u.command { return displayCommand(command, root: root) }
     guard var path = u.path, path.utf8.count <= 4096 else { return nil }
-    let prefix = root.path + "/"
-    if path.hasPrefix(prefix) { path.removeFirst(prefix.count) }
+    for prefix in roots(root) where path.hasPrefix(prefix + "/") {
+      path.removeFirst(prefix.count + 1)
+      break
+    }
     guard !path.hasPrefix("/"), !path.hasPrefix("~"), !path.split(separator: "/").contains(".."),
       safe(path), path.range(of: #"^[\p{L}\p{N}_./ +\-]+$"#, options: .regularExpression) != nil
     else { return nil }
@@ -210,3 +261,6 @@ struct ToolRecorder {
     return (label, event)
   }
 }
+
+/// The command a login-shell launcher such as `/bin/zsh -lc '…'` runs, for approval previews.
+public func shellCommand(_ command: String) -> String { ToolRecorder.unwrapShell(command) }
