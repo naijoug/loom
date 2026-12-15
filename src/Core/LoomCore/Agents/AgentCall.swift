@@ -11,6 +11,8 @@ enum Update {
   case text(String)
   case tool(String, ToolUpdate)
   case plan(String)
+  /// A steering message the user sent while the turn ran; it joined the conversation here.
+  case steer(String)
   /// The turn's usage so far; fields left nil keep their stored value.
   case usage(TurnUsage)
 }
@@ -29,6 +31,8 @@ struct AgentCall {
   var permissions: TurnPermissions? = nil
   var acpLauncher: ACPLauncher? = nil
   var loom: LoomAgentSetup? = nil
+  /// Drains steering messages; `true` closes steering when nothing is waiting.
+  var steering: ((Bool) -> [String])? = nil
   let tick: () throws -> Void
   let publish: (Update) throws -> Void
 

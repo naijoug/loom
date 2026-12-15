@@ -452,4 +452,49 @@ final class LoomAgentTests: XCTestCase {
     XCTAssertEqual(failed.status, "failed")
     XCTAssertTrue(failed.detail.contains("上下文超出模型窗口"))
   }
+
+  // MARK: Steering
+
+  func testSteeringClosesWhenTheTurnDecidesToFinish() {
+    let session = RuntimeSession()
+    XCTAssertFalse(session.steer("early", runID: "r"))  // not open
+    session.openSteering()
+    XCTAssertEqual(session.takeSteering(closing: false), [])
+    session.closeSteering()
+    XCTAssertFalse(session.steer("late", runID: "r"))
+  }
+
+  func testSteerJoinsAfterToolStep() throws {
+    let project = root.appendingPathComponent("project")
+    let p = try db.register(project.path).id
+    try db.saveProvider(
+      ModelProvider(id: "stub", name: "Stub", api: .openai, baseURL: "http://127.0.0.1:9/v1",
+        defaultModel: "test-model"), key: nil)
+    let chat = try db.create(.chat, project: p, agent: .loom)
+    ScriptedModelServer.install([
+      ScriptedModelServer.openAITool("b1", "Bash", ["command": "sleep 1.5"]),
+      ScriptedModelServer.openAIText("Done, and checked the docs too."),
+    ])
+    var run = ""
+    let steered = expectation(description: "steer accepted")
+    let turn = try db.send(
+      chat.id, question: "run the slow step", access: .full,
+      onStarted: { id in
+        run = id
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.6) {
+          if (try? self.db.steer(run: id, text: "also check the docs")) == true { steered.fulfill() }
+        }
+      })
+    wait(for: [steered], timeout: 5)
+    XCTAssertEqual(turn.status, "completed", turn.detail)
+    // The steering message reached the model right after the tool result.
+    let messages = ScriptedModelServer.requests[1]["messages"] as! [JSON]
+    XCTAssertEqual(messages.suffix(2).compactMap { $0["role"] as? String }, ["tool", "user"])
+    XCTAssertEqual(messages.last?["content"] as? String, "also check the docs")
+    XCTAssertTrue(turn.answer.contains("> **引导**\n> also check the docs"))
+    XCTAssertTrue(try db.diagnostics(run).contains { $0.type == "steer" })
+    // After the turn, steering is refused, so clients fall back to the queue.
+    XCTAssertFalse(try db.steer(run: run, text: "too late"))
+    XCTAssertThrowsError(try db.steer(run: run, text: "  "))
+  }
 }

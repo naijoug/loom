@@ -219,6 +219,7 @@ extension Store {
           replayPrompt: { preparedPrompt(replay: true) }, access: access, resume: resume,
           cancellation: cancellation, deadline: deadline, permissions: channel,
           acpLauncher: settings.acp, loom: loomSetup,
+          steering: loomSetup == nil ? nil : { session.takeSteering(closing: $0) },
           tick: { if ProcessInfo.processInfo.systemUptime - lastFlush >= 0.06 { try flush() } }
         ) { update in
           switch update {
@@ -254,6 +255,17 @@ extension Store {
             pending += text
             hasContent = hasContent || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if pending.utf8.count >= 2048 { try flush() }
+          case .steer(let text):
+            try flush()
+            // Shown in the answer where it joined, and kept for replayed context.
+            let quoted = text.split(separator: "\n", omittingEmptySubsequences: false)
+              .map { "> " + $0 }.joined(separator: "\n")
+            pending += (lastCharacter == nil ? "" : "\n\n") + "> **引导**\n" + quoted + "\n\n"
+            afterTool = false
+            lastCharacter = "\n"
+            try flush()
+            try self.rows("INSERT INTO events VALUES(?,?,?)", [run, "steer", text])
+            emit(RunEvent("steer", run, text))
           case .plan(let text):
             guard ToolRecorder.safe(text), planBytes + text.utf8.count <= 16384 else { break }
             try flush()
@@ -270,6 +282,8 @@ extension Store {
             emit(RunEvent(event, run, recorded.label))
           }
         }
+        if loomSetup != nil { session.openSteering() }
+        defer { session.closeSteering() }
         nextNative = try session.send(call)
         guard !channel.hasPending else {
           throw LoomError("Agent ended with an unresolved approval")

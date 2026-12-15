@@ -38,7 +38,7 @@
 1. 输入框 Agent 选择器按「本机 Agent / Loom Agent · 服务商」分组（见设计稿第 5 张）。现在 Loom Agent 作为一项出现，模型面板列出全部「服务商/模型」。
 2. 把服务商注入 Claude Code（`ANTHROPIC_BASE_URL`）与 Codex（`OPENAI_BASE_URL`），每次运行临时注入，不改全局配置。
 3. ~~上下文压缩改为 pi 式摘要~~（第 7 节已实现）。
-4. 中途引导（steer）与跟进（follow-up）两种消息。
+4. ~~中途引导（steer）~~（第 8 节已实现）；跟进（follow-up）即 Loom 已有的下一轮队列。
 5. OpenAI Responses 协议、Gemini 原生协议（按需）。
 
 ## 5. 界面方案
@@ -87,7 +87,7 @@
 | 压缩 | 固定小节摘要 | 同格式摘要，见第 7 节 | 已实现；分割回合的双摘要未做 |
 | Skill | Agent Skills 规范，按需载入 | 同格式、同载入方式 | 已实现 |
 | 提示模板 | `/name` 加参数替换 | 同语法 | 已实现 |
-| 中途消息 | steer、follow-up | Loom 已有下一轮队列；steer 待做 | 部分 |
+| 中途消息 | steer、follow-up | steer 见第 8 节；follow-up 用 Loom 的下一轮队列 | 已实现 |
 | 扩展、包、主题 | TypeScript 运行时代码 | 不做（Swift 无法安全加载任意脚本；用 skill、模板和 ACP 替代） | 不做 |
 | 对外接口 | print、JSON、RPC、SDK | `loom agent run`、`--json`、`loomd` 本机协议 | 已实现 |
 | MCP | stdio 与 HTTP 客户端 | 未做 | 待做 |
@@ -112,3 +112,20 @@
 **验证**：`LoomAgentTests` 14 项，新增切点规则、会话文件升级与摘要位置、跨回合自动压缩加 `/compact`、超长后压缩重试与第二次报错。Magpie 实测（窗口设为 2 万）：读完 1200 行文件后上下文约 1.2 万 token，回合中途自动压缩，模型随后用 Grep 找到答案；两轮后不用工具仍答对第一轮的值。生成的摘要符合上述小节格式。
 
 **未做**：pi 对分割回合分别生成两份摘要再合并（Loom 合成一份）；压缩请求关闭提示缓存写入；按服务商的 `/models` 自动读取上下文窗口。
+
+## 8. 第四轮（2026-12-15）：回合中引导（steer）
+
+即 [ADE 路线图](../2026-12-10/08:50-ade-roadmap.md) 阶段五 5.2，先在 Loom Agent 上实现；其他 Agent 暂不支持，客户端退回排队。
+
+| 项 | 做法 |
+| --- | --- |
+| 语义（pi） | 运行中发出的消息在当前这批工具执行完、下一次模型请求前加入。模型准备结束时若有未处理的引导，再追加一步回应它（pi 的 catch-up poll）；决定结束的同时关闭引导，之后到达的消息被拒收，不会丢在中间 |
+| 协议 | `run.steer {id, text, request}`，能力 `steer`，带幂等回执。回合已结束或不是 Loom Agent 时报错 |
+| 运行时 | `RuntimeSession` 持有引导收件箱（每回合最多 32 条）；`AgentCall.steering` 由 Loom Agent 循环在工具批次后与结束前读取 |
+| 记录 | 写入 `steer` 事件；回答正文在加入位置插入「> **引导**」引用块，因此历史、回放与导出都能看到 |
+| App | 运行中的 Loom Agent 对话在输入框显示「引导」按钮（⇧⌘↩），⌘↩ 仍是排队。引导失败（回合刚结束）时自动改为排队，草稿不丢 |
+| CLI | `loom run steer RUN 文本…`（也可 `--question` / `--stdin`） |
+
+**验证**：`LoomAgentTests` 16 项，新增引导关闭时机、工具步骤后加入与回合结束后拒收。Magpie 实测：`loom agent run` 执行 `sleep 8` 时用 `loom run steer` 追加「main.py 有几行」，消息在该工具步骤后加入，模型再调一次 Bash，最终回答同时给出两件事的结果。
+
+**未做**：Codex `turn/steer` 与 Claude Code 的回合中写入；pi 的「引导时跳过尚未开始的串行工具」。
