@@ -12,7 +12,7 @@ struct ConversationHeader: View {
         HStack(spacing: 6) {
           AgentChip(agent: item.agent)
           MetaChip(text: workspace.projectName ?? "无项目", symbol: "folder")
-          if let model = item.model { MetaChip(text: model, symbol: "cpu") }
+          if let model = item.model { MetaChip(text: workspace.displayModel(model, agent: item.agent), symbol: "cpu") }
           if item.kind == .research { MetaChip(text: "只读", symbol: "lock") }
           UsageSummary(turns: workspace.turns, earlier: workspace.earlierMetrics)
         }

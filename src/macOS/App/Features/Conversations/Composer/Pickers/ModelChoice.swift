@@ -13,9 +13,13 @@ struct ModelChoice: View {
     if let change = workspace.pendingModel {
       return "下轮使用 \(change.target ?? "默认模型")"
     }
-    if let item = workspace.item { return item.model ?? "默认模型" }
-    if !workspace.model.isEmpty { return workspace.model }
-    return workspace.selectedAgent?.model ?? "默认模型"
+    let value = workspace.item.map { $0.model } ?? (workspace.model.isEmpty ? workspace.selectedAgent?.model : workspace.model)
+    // Loom Agent models read without the provider, which the agent chip already names.
+    if workspace.activeAgent == .loom {
+      return value.flatMap(ProviderModel.init)?.model
+        ?? workspace.loomProvider.flatMap { workspace.firstModel(of: $0) } ?? "选择模型"
+    }
+    return value ?? "默认模型"
   }
 
   var body: some View {
@@ -41,7 +45,15 @@ struct ModelPanel: View {
   @State private var custom = ""
 
   private var settings: LocalAgentSettings? { workspace.localAgents.first { $0.agent == agent } }
-  private var models: [String] { workspace.modelLists[agent] ?? [] }
+  /// For the Loom Agent, only the current provider's models, as `provider/model` values.
+  private var models: [String] {
+    let all = workspace.modelLists[agent] ?? []
+    guard agent == .loom, let p = workspace.loomProvider else { return all }
+    return all.filter { ProviderModel($0)?.provider == p.id }
+  }
+  private func title(_ value: String) -> String {
+    agent == .loom ? ProviderModel(value)?.model ?? value : value
+  }
   private var shown: [String] {
     let q = query.trimmingCharacters(in: .whitespaces).lowercased()
     return q.isEmpty ? models : models.filter { $0.lowercased().contains(q) }
@@ -64,7 +76,10 @@ struct ModelPanel: View {
   }
 
   var body: some View {
-    PickerPanel(title: "\(agent.name) 模型", footer: footer, width: 320) {
+    PickerPanel(
+      title: agent == .loom ? "\(workspace.loomProvider?.name ?? "Loom Agent") 模型" : "\(agent.name) 模型",
+      footer: footer, width: 320
+    ) {
       PickerRow(
         title: "默认",
         detail: settings?.model.map { "Loom 设置中的默认模型：\($0)" } ?? "使用 \(agent.name) 自身配置的模型",
@@ -119,7 +134,7 @@ struct ModelPanel: View {
       PickerList(count: shown.count) {
           ForEach(shown, id: \.self) { name in
             PickerRow(
-              title: name, mono: true, selected: selection == name, id: "model-option-\(name)"
+              title: title(name), mono: true, selected: selection == name, id: "model-option-\(name)"
             ) {
               workspace.chooseModel(name, for: conversation)
               close()
@@ -135,8 +150,14 @@ struct ModelPanel: View {
   }
 
   private func useCustom() {
-    let name = custom.trimmingCharacters(in: .whitespacesAndNewlines)
+    var name = custom.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty else { return }
+    // A bare model name for the Loom Agent belongs to the current provider.
+    if agent == .loom, let p = workspace.loomProvider,
+      !workspace.providers.contains(where: { name.hasPrefix($0.id + "/") })
+    {
+      name = ProviderModel(provider: p.id, model: name).value
+    }
     workspace.chooseModel(name, for: conversation)
     close()
   }

@@ -64,6 +64,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         ENABLE_APP_SANDBOX: NO
+      configs:
+        # Debug builds get their own identity so a preview never collides with the installed
+        # Loom (window automation, notifications and Launch Services all key on it).
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native.debug
+          INFOPLIST_KEY_CFBundleDisplayName: Loom Dev
   LoomDaemon:
     type: tool
     platform: macOS

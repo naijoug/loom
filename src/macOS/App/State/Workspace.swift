@@ -87,6 +87,8 @@ struct SourcePreview {
   // MARK: Agents and models (see Workspace+Agents)
 
   @Published var localAgents = [LocalAgentSettings]()
+  /// Model providers for the Loom Agent (empty for a loomd without `providers`).
+  @Published var providers = [ModelProvider]()
   /// Loom Agent is the default; it needs a model provider before its first turn.
   @Published var agent = Agent.loom {
     didSet { if agent != oldValue { newAccess = .ask } }

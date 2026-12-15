@@ -6,6 +6,8 @@ import XCTest
 final class ScriptedModelServer: URLProtocol {
   nonisolated(unsafe) static var replies = [String]()
   nonisolated(unsafe) static var requests = [JSON]()
+  /// Answer to model listings (GET), kept apart from the scripted turn replies.
+  nonisolated(unsafe) static var modelsReply = #"{"data":[]}"#
   static let lock = NSLock()
 
   override class func canInit(with request: URLRequest) -> Bool { true }
@@ -25,6 +27,7 @@ final class ScriptedModelServer: URLProtocol {
       body = data
     }
     let reply: String = Self.lock.withLock {
+      if request.httpMethod == "GET" { return Self.modelsReply }
       if let body, let json = try? JSONSerialization.jsonObject(with: body) as? JSON {
         Self.requests.append(json)
       }
@@ -54,6 +57,7 @@ final class ScriptedModelServer: URLProtocol {
     lock.withLock {
       self.replies = replies
       requests = []
+      modelsReply = #"{"data":[]}"#
     }
     let c = URLSessionConfiguration.ephemeral
     c.protocolClasses = [ScriptedModelServer.self]
@@ -496,5 +500,21 @@ final class LoomAgentTests: XCTestCase {
     // After the turn, steering is refused, so clients fall back to the queue.
     XCTAssertFalse(try db.steer(run: run, text: "too late"))
     XCTAssertThrowsError(try db.steer(run: run, text: "  "))
+  }
+
+  func testContextWindowComesFromModelListWhenNotSet() throws {
+    ScriptedModelServer.install([])
+    ScriptedModelServer.modelsReply =
+      #"{"data":[{"id":"big","context_length":500000},{"id":"plain"},{"id":"claude","max_input_tokens":200000}]}"#
+    let p = ModelProvider(id: "relay", name: "Relay", api: .openai, baseURL: "http://127.0.0.1:9/v1")
+    try db.saveProvider(p, key: nil)
+    XCTAssertEqual(db.contextWindow(p, model: "big"), 500_000)
+    XCTAssertEqual(db.contextWindow(p, model: "claude"), 200_000)
+    // Unknown windows fall back to 128k; the listing is cached, so no second request is made.
+    XCTAssertEqual(db.contextWindow(p, model: "plain"), 128_000)
+    XCTAssertEqual(ScriptedModelServer.requests.count, 0)
+    var set = p
+    set.contextWindow = 64_000
+    XCTAssertEqual(db.contextWindow(set, model: "big"), 64_000)
   }
 }
