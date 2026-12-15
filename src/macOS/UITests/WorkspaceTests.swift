@@ -237,7 +237,8 @@ final class WorkspaceTests: XCTestCase {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: temp) }
     let legacy = try Store(root: temp)
-    for agent in Agent.builtIns {
+    // Loom Agent is the default agent; turn it off too so only the agent under test remains.
+    for agent in Agent.builtIns + [.loom] {
       try legacy.saveAgent(agent, enabled: false, path: nil, model: nil)
     }
     let fixture = try XCTUnwrap(

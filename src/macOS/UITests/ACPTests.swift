@@ -8,7 +8,8 @@ final class ACPTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: root) }
     let store = try Store(root: root.appendingPathComponent("data"))
     _ = try store.register(root.path)
-    for agent in Agent.builtIns {
+    // Loom Agent is the default agent; turn it off too so only the agent under test remains.
+    for agent in Agent.builtIns + [.loom] {
       try store.saveAgent(agent, enabled: false, path: nil, model: nil)
     }
     let fixture = try XCTUnwrap(
