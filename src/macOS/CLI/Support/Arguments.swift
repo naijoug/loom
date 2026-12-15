@@ -16,6 +16,10 @@ let help = """
     loom agent run [TASK…] [--question T|--stdin] [--project ID] [--continue] [--agent NAME]
                    [--model PROVIDER/MODEL] [--access ask|full]   one task in the current directory
                    (default: Loom Agent, ask in the terminal before edits and commands)
+    loom bot list | ask [TEXT…] | set [--name N] [--agent A] [--model M] [--access ask|auto|full]
+    loom bot memory|soul|user [--stdin]      print, or replace from stdin, the bot's files
+    loom bot task list | add (--every 30m|--daily 09:00|--weekdays 09:00) [--title T] PROMPT…
+    loom bot task run|remove|enable|disable ID   --bot ID picks another bot (default: loom)
     loom skill list | new NAME [--description D] | add DIR | remove NAME     (/skill:NAME)
     loom prompt list | new NAME [--description D] | add FILE | remove NAME   (/NAME ARGS)
     loom provider list | presets | remove ID | test ID [--model M] | models ID
@@ -63,7 +67,8 @@ struct Args {
         "--command", "--arguments", "--project", "--agent", "--model", "--question", "--request-id",
         "--turn", "--index", "--access", "--path",
         "--timeout-seconds", "--after-seq", "--preset", "--name", "--api", "--base-url", "--key-env",
-        "--models", "--description", "--context-window",
+        "--models", "--description", "--context-window", "--bot", "--every", "--daily",
+        "--weekdays", "--title",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]

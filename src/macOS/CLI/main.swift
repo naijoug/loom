@@ -27,6 +27,7 @@ func main() async throws -> Int32 {
   if let code = try await cli.agentSetupCommand() { return code }
   if let code = try await cli.providerCommand() { return code }
   if let code = try cli.resourceCommand() { return code }
+  if let code = try await cli.botCommand() { return code }
   if let code = try await cli.runtimeCommand() { return code }
   // Commands that start agents need the login-shell environment first.
   if ["agent", "chat", "research"].contains(w[0])
