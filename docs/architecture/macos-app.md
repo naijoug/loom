@@ -19,6 +19,9 @@
 - 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
 - 主按钮、运行中的点和状态标签取当前 Agent 的配色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
+- 侧栏底部「Bot · 名称」打开 bot 会话；bot 工作区里的会话不进普通对话列表和项目选择。bot 会话的页头有「记忆」（编辑 SOUL / USER / MEMORY）、「定时任务」（增删、启停、立即运行）与设置（名称、引擎、权限）。菜单栏面板有「问 Bot」输入框。实现在 `Workspace+Bot.swift` 与 `Features/Bot/BotPanels.swift`。
+- Agent 选择器分「本机 Agent」与「Loom Agent · 服务商」两组，选服务商即选定它的模型；Loom Agent 会话的模型显示为「服务商 · 模型」。
+- Debug 构建是「Loom Dev」（`com.naijoug.loom.native.debug`），与安装版互不干扰。
 - 运行中的 Loom Agent 对话在输入框多一个「引导」（⇧⌘↩），消息并入当前回合；回合已结束时改为排队。
 - 新建页默认选 Loom Agent。没有服务商时它仍出现在 Agent 列表里，空白页提示添加服务商并跳到设置。
 - 启动后后台读取登录 shell 环境（`hydrateEnvironment`），完成前先显示已找到的 Agent。
