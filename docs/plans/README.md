@@ -2,6 +2,10 @@
 
 每份计划按 `<YYYY-MM-DD>/<HH:MM>-<主题>.md` 存放，最新在前。2026-12-10 目录重整之前的记录使用旧路径：`Sources/LoomCore` → `src/Core/LoomCore`，`App/` → `src/macOS/App`，`Tests/Fixtures` → `src/TestSupport/Fixtures`，完整对照见[目录重整](2026-12-10/08:56-project-restructure.md)第 3 节。当前架构见 [docs/architecture](../architecture/README.md)。
 
+## 2026-12-15
+
+- [15:05-loom-agent-providers.md](2026-12-15/15:05-loom-agent-providers.md) — 已在工作树实现，Loom Agent 为默认 Agent，`loom agent run` 一次性运行，支持 pi 格式的 skill 与提示模板（第 6 节含 pi 对照），以及 pi 式上下文压缩与 `/compact`（第 7 节）。首轮：自带的 Loom Agent（参照 pi 的最小循环，工具 Read/LS/Grep/Edit/Write/Bash）与模型服务商（OpenAI Chat Completions、Anthropic Messages 两种协议，预设 DeepSeek、OpenAI、Gemini、Anthropic、OpenRouter、本机中转、Ollama）。界面五套方案待选。
+
 ## 2026-12-14
 
 - [17:31-release-and-updates.md](2026-12-14/17:31-release-and-updates.md) — 草案：统一版本号、Release 签名公证与 DMG、随包 CLI、Sparkle 更新、升级后安全切换 `loomd`、CI 发布。已定 Developer ID + GitHub Releases + Sparkle。T1（统一版本号）、T3（随包 CLI）、T5（升级后切换 `loomd`）已在工作树实现（2026-12-15，见[实施记录](2026-12-14/17:31-release-and-updates.md#8-实施记录2026-12-15t1t3t5)）；T2、T4、T6 待账号就绪。

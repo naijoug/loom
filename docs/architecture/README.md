@@ -24,6 +24,7 @@ flowchart LR
     LoomSystem["LoomSystem (C)<br/>进程监管 · PTY · Unix socket · shell 探测"]
   end
   Agents["本机 Agent CLI<br/>Codex · Claude Code · OpenCode · ACP"]
+  APIs["模型服务商 API<br/>OpenAI 兼容 · Anthropic"]
   DB[("runtime.sqlite")]
 
   App -- "DaemonClient<br/>JSON-RPC over Unix socket" --> Daemon
@@ -34,6 +35,7 @@ flowchart LR
   LoomCore --> LoomSystem
   LoomCore --> DB
   LoomCore -- "子进程 stdio / PTY" --> Agents
+  LoomCore -- "Loom Agent · HTTPS / SSE" --> APIs
 ```
 
 - **LoomSystem**：C 写的系统调用封装（[LoomSystem.h](../../src/Core/LoomSystem/include/LoomSystem.h)）。`loom_supervise` 让子进程随宿主退出而回收，`loom_terminal_*` 创建和调整 PTY，`loom_socket_*` 处理私有 Unix socket，`loom_capture_shell` 有时限地读取登录 shell 环境。链接系统 `sqlite3`。
@@ -62,7 +64,8 @@ loom/
 │   │   ├── LoomCore/      共享引擎，按领域分目录：
 │   │   │   ├── Models/        跨层数据类型：Agent、Conversation/Turn、AccessMode、QueuedTurn
 │   │   │   ├── Storage/       SQLite Store、运行日志 RunJournal
-│   │   │   ├── Agents/        AgentCall 与各适配器（Codex、Claude、OpenCode、ACP）、Agent 设置、登录 shell 环境；Process/ 为子进程管道
+│   │   │   ├── Agents/        AgentCall 与各适配器（Codex、Claude、OpenCode、ACP）、Agent 设置、登录 shell 环境；Process/ 为子进程管道；LoomAgent/ 为自带 Agent 的循环与工具
+│   │   │   ├── Providers/     模型服务商：设置与密钥、OpenAI / Anthropic 两种流式协议
 │   │   │   ├── Runtime/       回合执行：Service、AgentRuntime、审批、重试记录、下一轮队列、用量
 │   │   │   ├── Timeline/      工具事件、单轮快照、分页读取
 │   │   │   ├── Conversations/ 关注状态、阅读锚点、项目文件索引

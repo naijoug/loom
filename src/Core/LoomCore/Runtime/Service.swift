@@ -84,6 +84,19 @@ extension Store {
       let modelChanged = current.model != original.model
       let executable = try settings.executable()
       let cwd = try directory(current)
+      var loomSetup = current.agent == .loom
+        ? try loomAgentSetup(model: current.model, agentDefault: settings.model,
+          environment: settings.environment, project: cwd) : nil
+      // Loom Agent expands `/skill:name` and prompt templates before the model sees the text;
+      // the turn keeps what the user typed.
+      let expansion = loomSetup.flatMap {
+        LoomResources.expand(question, skills: $0.skills, prompts: $0.prompts)
+      }
+      let agentQuestion = expansion?.text ?? question
+      let typed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+      if loomSetup != nil, typed == "/compact" || typed.hasPrefix("/compact ") {
+        loomSetup?.compactRequest = String(typed.dropFirst(8)).trimmingCharacters(in: .whitespaces)
+      }
       let run = runID
       // Bind native handles to the selected launcher so changing the executable replays Loom history.
       let permission = access.binding + ":"
@@ -113,7 +126,8 @@ extension Store {
         completedOnly: chatRetry || modelChanged, contextOnly: true).reversed())
       func preparedPrompt(replay: Bool) -> String {
         let prompt = replay
-          ? Self.replayPrompt(question, prior: prior, chatRetry: chatRetry || modelChanged) : question
+          ? Self.replayPrompt(agentQuestion, prior: prior, chatRetry: chatRetry || modelChanged)
+          : agentQuestion
         return c.kind == .research ? researchPrompt(prompt, hasProject: c.project != nil) : prompt
       }
       try transaction {
@@ -139,6 +153,11 @@ extension Store {
           [
             run, "environment", settings.environmentSource + " · executable=" + settings.pathSource,
           ])
+        if let used = expansion?.used {
+          try rows(
+            "INSERT INTO events VALUES(?,?,?)",
+            [run, "runtime", "\(used.kind == .skill ? "skill" : "prompt") /\(used.kind == .skill ? "skill:" : "")\(used.name) · \(used.source)"])
+        }
         try rows(
           "UPDATE conversations SET title=? WHERE id=? AND title=''",
           [String(question.prefix(68)), id])
@@ -199,7 +218,7 @@ extension Store {
           prompt: preparedPrompt(replay: resume == nil),
           replayPrompt: { preparedPrompt(replay: true) }, access: access, resume: resume,
           cancellation: cancellation, deadline: deadline, permissions: channel,
-          acpLauncher: settings.acp,
+          acpLauncher: settings.acp, loom: loomSetup,
           tick: { if ProcessInfo.processInfo.systemUptime - lastFlush >= 0.06 { try flush() } }
         ) { update in
           switch update {

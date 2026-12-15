@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -19,6 +19,8 @@
 | 审批 | `permit.list` `permit.answer` |
 | Research | `research.citations` `research.source` |
 | Agent 设置 | `agent.list` `agent.save` `agent.doctor` `agent.testModel` `agent.models` `acp.discover` `acp.register` `acp.models` `acp.backend` |
+| 模型服务商 | `provider.list` `provider.save` `provider.delete` `provider.test` `provider.models`（能力 `providers`） |
+| Skill 与模板 | `resource.list` `resource.create` `resource.import` `resource.remove`（能力 `agentResources`） |
 | 终端 | `terminal.new` `terminal.list` `terminal.attach` `terminal.detach` `terminal.read` `terminal.input` `terminal.resize` `terminal.stop` `terminal.hook.get` `terminal.hook.set` `terminal.hook.report` |
 | 诊断与升级 | `runtime.info`（含 `version`、`build`）`runtime.restartWhenIdle` |
 
@@ -58,7 +60,7 @@ sequenceDiagram
 
 ## Agent 适配器
 
-[Adapters.swift](../../src/Core/LoomCore/Agents/AgentCall.swift) 按 `Agent` 分派：
+[AgentCall.swift](../../src/Core/LoomCore/Agents/AgentCall.swift) 按 `Agent` 分派：
 
 | Agent | 调用方式 | 进程复用 |
 | --- | --- | --- |
@@ -66,10 +68,21 @@ sequenceDiagram
 | Claude Code | `claude -p --input-format stream-json --output-format stream-json`，审批走 `--permission-prompt-tool stdio` | 是 |
 | OpenCode | 默认 ACP v1（[OpenCode.swift](../../src/Core/LoomCore/Agents/OpenCode.swift) 生成私有配置），可切回 `opencode run --format json` | 每回合独立进程 |
 | 通用 ACP | [ACP.swift](../../src/Core/LoomCore/Agents/ACP.swift) 的 `ACPPeer`；启动器由 [ACPRegistry.swift](../../src/Core/LoomCore/Agents/ACPRegistry.swift) 发现并登记 | 兼容回合间复用 |
+| Loom Agent | 不启动子进程：[LoomAgent.swift](../../src/Core/LoomCore/Agents/LoomAgent/LoomAgent.swift) 在 `loomd` 内经服务商 API 运行自己的循环（见下节） | 原生会话存文件 |
 
 [Runtime.swift](../../src/Core/LoomCore/Runtime/Runtime.swift) 的 `AgentRuntime` 按配置（程序、工作目录、权限、模型来源）缓存空闲会话，空闲 300 秒或超过 12 个时回收；配置变化则重新建进程。
 
 可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/Agents/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/Agents/ShellEnvironment.swift)。
+
+## Loom Agent 与模型服务商
+
+- **服务商**（[ModelProvider.swift](../../src/Core/LoomCore/Providers/ModelProvider.swift)）：`model_providers` 表存 ID、名称、协议、Base URL、可选环境变量名、模型列表与默认模型；Key 只在 `runtime-v2/provider-keys.json`（0600），`provider.list` 只返回 `hasKey`。凭据取用顺序：已保存的 Key → 登录 shell 快照或 `loomd` 环境中的同名变量。明文 http 只允许本机与内网地址。
+- **协议**（[ModelClient.swift](../../src/Core/LoomCore/Providers/ModelClient.swift)）：`openai` 发 `<base>/chat/completions`（Bearer），`anthropic` 发 `<base>/v1/messages`（`x-api-key`）。两者都流式读 SSE（[ModelStream.swift](../../src/Core/LoomCore/Providers/ModelStream.swift)）。HTTP 错误映射为固定中文原因，上游消息截断到 240 字符且不含 Key。
+- **模型**：会话 `model` 写成 `<服务商>/<模型>`；为空时取 Loom Agent 的默认模型，再取第一个有默认模型的服务商。`agent.models {agent:loom}` 列出全部组合。
+- **循环**：系统提示含项目路径、可用工具和项目根目录的 `AGENTS.md` 或 `CLAUDE.md`（16 KB 内）。每次请求后上报累计用量；没有工具调用即结束，单回合最多 64 次请求。每次请求前估算上下文，超过「窗口 − 16384」时按 pi 的格式把切点前的消息总结成摘要（[LoomCompaction.swift](../../src/Core/LoomCore/Agents/LoomAgent/LoomCompaction.swift)），保留最近约 2 万 token；服务商报上下文超长时压缩并重试一次；`/compact [重点]` 手动压缩。工具结果按原调用 ID 回传；工具事件以 Claude 的工具名（`Read`、`LS`、`Grep`、`Edit`、`Write`、`Bash`）发出，审批详情用 Claude 的参数形状，因此 `SessionScope`、审批卡和工具分组直接复用。
+- **权限**：`read` 只给 Read/LS/Grep；`ask` 中 Edit/Write/Bash 经 `PermissionBroker` 等待答复，期间照常处理取消与超时；`full` 自动允许。路径解析后必须在项目内（`full` 除外）。Bash 用 `/bin/zsh -c`，环境取 `LaunchEnvironment.child`，输出保留头尾共 30 KB。
+- **Skill 与提示模板**（[LoomResources.swift](../../src/Core/LoomCore/Agents/LoomAgent/LoomResources.swift)）：按 pi 格式发现项目 `.agents/skills`（向上到仓库根）、`.loom/skills`、`<资料目录>/skills`、`~/.agents/skills` 里的 `SKILL.md`，以及项目 `.loom/prompts`、`<资料目录>/prompts` 里的模板。系统提示列出可自动使用的 skill（约 32 KB 封顶），skill 目录对 Read、LS、Grep 开放。`Store.send` 在启动前把 `/skill:name …` 和 `/模板 …` 展开后交给模型，回合仍记录原输入，并写一条 `runtime` 事件。`resource.list/create/import/remove`（能力 `agentResources`）只改资料目录下的管理目录。
+- **续接**：回合成功后把会话（摘要、累计文件清单、切点之后的消息）写入 `runtime-v2/loom-agent/<会话 ID>.json`，ID 作为原生句柄。下一轮句柄有效时载入历史；文件缺失或配置变化时走 Loom 的有限回放。
 
 ## 工具活动与增量订阅
 

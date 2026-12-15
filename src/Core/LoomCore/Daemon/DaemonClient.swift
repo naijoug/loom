@@ -108,6 +108,8 @@ extension DaemonClient {
     case .opencode, .codex: return try rpc("agent.models", ["agent": agent.rawValue], env: environment)
     // Claude Code has no listing command; `--model` takes these aliases or a full model name.
     case .claude: return ["fable", "opus", "sonnet", "haiku"]
+    case .loom:
+      return try rpc("agent.models", ["agent": agent.rawValue], env: environment, requiring: ["providers"])
     default: throw LoomError("此 Agent 未提供模型列表。")
     }
   }

@@ -17,7 +17,7 @@ enum TerminalColors {
       case .codex: 0x8FA3FF
       case .opencode: 0xD6D6DB
       case .acp: 0x52D2C4
-      case nil: 0x8B8BF5
+      case .loom, nil: 0x8B8BF5
       }
     return NSColor(
       srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,

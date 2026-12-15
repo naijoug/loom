@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// One agent turn as the runtime sees it: inputs, cancellation, the permission bridge and the
-/// `Update` stream. `execute` picks the adapter (Codex, Claude, OpenCode or ACP), each in its own file.
+/// `Update` stream. `execute` picks the adapter (Codex, Claude, OpenCode, ACP or the built-in Loom Agent), each in its own file.
 
 enum Update {
   case runtime(String)
@@ -28,12 +28,16 @@ struct AgentCall {
   let deadline: TimeInterval
   var permissions: TurnPermissions? = nil
   var acpLauncher: ACPLauncher? = nil
+  var loom: LoomAgentSetup? = nil
   let tick: () throws -> Void
   let publish: (Update) throws -> Void
 
   func execute(session: RuntimeSession = RuntimeSession()) throws -> String {
     if let acpLauncher { return try runACP(acpLauncher, session: session) }
     switch c.agent {
+    case .loom:
+      guard let loom else { throw LoomError("Loom Agent 缺少模型服务商设置。") }
+      return try runLoomAgent(loom)
     case .acp: throw LoomError("ACP 启动器未注册。")
     case .codex: return try codex(session)
     case .claude: return try claude(session)

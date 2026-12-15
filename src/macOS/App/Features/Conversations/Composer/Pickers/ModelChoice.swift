@@ -58,6 +58,7 @@ struct ModelPanel: View {
     }
     return switch agent {
     case .claude: "Claude Code 没有模型列表命令，这里是它支持的别名，也可以输入完整模型名。"
+    case .loom: "来自 Agent 设置里的模型服务商，格式为「服务商/模型」。只对新对话生效。"
     default: "列表来自本机 \(agent.name)。只对新对话生效。"
     }
   }

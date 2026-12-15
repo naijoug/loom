@@ -12,7 +12,18 @@ let help = """
     loom project add PATH | project list
     loom agent list | agent doctor [codex|claude|opencode] [--test-model]
     --terminal-env uses explicitly exported terminal provider settings for this command.
-    loom chat new --project ID [--agent codex|claude|opencode] [--model NAME]
+    In a Loom Agent chat, /compact [focus] summarizes older context now.
+    loom agent run [TASK…] [--question T|--stdin] [--project ID] [--continue] [--agent NAME]
+                   [--model PROVIDER/MODEL] [--access ask|full]   one task in the current directory
+                   (default: Loom Agent, ask in the terminal before edits and commands)
+    loom skill list | new NAME [--description D] | add DIR | remove NAME     (/skill:NAME)
+    loom prompt list | new NAME [--description D] | add FILE | remove NAME   (/NAME ARGS)
+    loom provider list | presets | remove ID | test ID [--model M] | models ID
+    loom provider add ID [--preset NAME] [--api openai|anthropic] [--base-url URL] [--name N]
+                         [--model DEFAULT] [--models A,B] [--key-env VAR] [--key-stdin | --clear-key]
+                         [--context-window TOKENS]   compaction starts 16k below it (default 128k)
+    Providers power the built-in Loom Agent (--agent loom, --model PROVIDER/MODEL).
+    loom chat new --project ID [--agent codex|claude|opencode|loom] [--model NAME]
     loom chat send ID --stdin|--question TEXT [--access ask|auto|full | --allow-write] [--request-id ID]
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
     loom research ask ID --question TEXT | research retry ID
@@ -44,13 +55,14 @@ struct Args {
       i += 1
       if [
         "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
-        "--wait-for-approval", "--login", "--for-chat", "--close-terminals",
+        "--wait-for-approval", "--login", "--for-chat", "--close-terminals", "--key-stdin", "--clear-key", "--continue",
       ].contains(key) {
         flags.insert(key)
       } else if [
         "--command", "--arguments", "--project", "--agent", "--model", "--question", "--request-id",
         "--turn", "--index", "--access", "--path",
-        "--timeout-seconds", "--after-seq",
+        "--timeout-seconds", "--after-seq", "--preset", "--name", "--api", "--base-url", "--key-env",
+        "--models", "--description", "--context-window",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]

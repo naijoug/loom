@@ -8,7 +8,7 @@ extension Agent {
   func arguments(access: AccessMode) -> [String] {
     let writeAccess = access.writable
     switch self {
-    case .acp: return []
+    case .acp, .loom: return []
     case .opencode: return ["run", "--standalone", "--format", "json", "--agent", OpenCode.profile]
     case .codex:
       return [
