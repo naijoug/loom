@@ -113,6 +113,7 @@ public final class Store {
     try rows(
       "CREATE TABLE IF NOT EXISTS agent_backends(agent TEXT PRIMARY KEY, backend TEXT NOT NULL)")
     try rows(Self.providerSchema)
+    for sql in Self.botSchema { try rows(sql) }
     try migrateResearchRequests()
     try migrateReads()
     try migrateTurnMetrics()
