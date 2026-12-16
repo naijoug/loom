@@ -103,7 +103,7 @@ struct FailureCard: View {
     case .settings:
       Button {
         workspace.checkAgent = agent
-        workspace.page = .settings
+        workspace.openSettings(.agents)
       } label: {
         Label("检查设置", systemImage: "stethoscope")
       }

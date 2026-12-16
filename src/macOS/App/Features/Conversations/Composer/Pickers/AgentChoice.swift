@@ -66,7 +66,7 @@ struct AgentChoice: View {
             ) {
               workspace.agent = .loom
               workspace.model = ""
-              workspace.page = .settings
+              workspace.openSettings(.providers)
               close()
             } icon: {
               PickerSymbol(name: "key.horizontal", tint: Palette.accent)

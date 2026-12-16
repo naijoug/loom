@@ -55,6 +55,12 @@ extension Workspace {
       ?? modelLists[.loom]?.lazy.compactMap(ProviderModel.init).first { $0.provider == p.id }?.model
   }
 
+  /// Open the Settings page on a tab.
+  func openSettings(_ tab: SettingsTab) {
+    settingsTab = tab
+    page = .settings
+  }
+
   /// `provider/model` reads as "Provider name · model" for the Loom Agent.
   func displayModel(_ value: String, agent: Agent) -> String {
     guard agent == .loom, let ref = ProviderModel(value) else { return value }

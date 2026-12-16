@@ -142,7 +142,7 @@ struct TerminalPage: View {
         Text("终端会在 loomd 中运行所选 Agent 的交互界面。")
           .font(Typo.ui)
           .foregroundStyle(Palette.text2)
-        Button("打开 Agent 设置") { workspace.page = .settings }.buttonStyle(.loom(small: true))
+        Button("打开 Agent 设置") { workspace.openSettings(.agents) }.buttonStyle(.loom(small: true))
       }
       .padding(40)
     } else {

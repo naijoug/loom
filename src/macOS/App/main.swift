@@ -32,7 +32,7 @@ struct LoomApp: App {
         Button("新对话") { workspace.newConversation() }.keyboardShortcut("n")
       }
       CommandGroup(replacing: .appSettings) {
-        Button("Agent 设置…") { workspace.page = .settings }.keyboardShortcut(",")
+        Button("设置…") { workspace.page = .settings }.keyboardShortcut(",")
       }
       CommandGroup(before: .sidebar) {
         Button(workspace.sidebarVisible ? "隐藏侧栏" : "显示侧栏") {
@@ -43,7 +43,7 @@ struct LoomApp: App {
         Button("Chat") { workspace.change(.chat) }.keyboardShortcut("1")
         Button("Research") { workspace.change(.research) }.keyboardShortcut("2")
         Button("终端") { workspace.page = .terminals }.keyboardShortcut("3")
-        Button("Agent 设置") { workspace.page = .settings }.keyboardShortcut("4")
+        Button("设置") { workspace.page = .settings }.keyboardShortcut("4")
       }
     }
     MenuBarExtra(isInserted: showsMenuBar) {

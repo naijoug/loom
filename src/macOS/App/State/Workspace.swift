@@ -22,6 +22,29 @@ import SwiftUI
 /// Top-level destinations of the single Loom window.
 enum Page: Hashable { case conversations, terminals, settings }
 
+/// Tabs of the Settings page.
+enum SettingsTab: String, CaseIterable, Hashable {
+  case agents, providers, bot, notifications, general
+  var title: String {
+    switch self {
+    case .agents: "Agent"
+    case .providers: "模型服务商"
+    case .bot: "Bot"
+    case .notifications: "通知"
+    case .general: "通用"
+    }
+  }
+  var symbol: String {
+    switch self {
+    case .agents: "cpu"
+    case .providers: "key.horizontal"
+    case .bot: "sparkles"
+    case .notifications: "bell"
+    case .general: "gearshape"
+    }
+  }
+}
+
 /// Source lines selected from a research report, shown in the source pane.
 struct SourcePreview {
   let turn: String
@@ -92,6 +115,7 @@ struct SourcePreview {
   @Published var providers = [ModelProvider]()
   /// Resident bots (Loom Bot); empty for a loomd without `bot`.
   @Published var bots = [Bot]()
+  @Published var settingsTab = SettingsTab.agents
   /// Loom Agent is the default; it needs a model provider before its first turn.
   @Published var agent = Agent.loom {
     didSet { if agent != oldValue { newAccess = .ask } }

@@ -35,6 +35,8 @@ struct BotHeaderActions: View {
 struct BotMemoryPanel: View {
   @ObservedObject var workspace: Workspace
   let bot: Bot
+  /// Fixed width in a popover; nil fills the Settings column.
+  var width: CGFloat? = 460
   @State private var file = Bot.File.memory
   @State private var text = ""
   @State private var loaded = ""
@@ -64,7 +66,7 @@ struct BotMemoryPanel: View {
       }
     }
     .padding(14)
-    .frame(width: 460)
+    .frame(width: width)
     .task(id: file) { await load() }
   }
 
@@ -104,6 +106,7 @@ struct BotMemoryPanel: View {
 struct BotTasksPanel: View {
   @ObservedObject var workspace: Workspace
   let bot: Bot
+  var width: CGFloat? = 420
   @State private var tasks = [BotTask]()
   @State private var title = ""
   @State private var prompt = ""
@@ -113,7 +116,7 @@ struct BotTasksPanel: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("定时任务").font(Typo.uiMedium)
+      if width != nil { Text("定时任务").font(Typo.uiMedium) }
       if tasks.isEmpty {
         Text("还没有任务。到点时 \(bot.name) 会在这个对话里执行，并按通知设置提醒你。")
           .font(Typo.caption).foregroundStyle(Palette.text3)
@@ -161,7 +164,7 @@ struct BotTasksPanel: View {
         .fixedSize(horizontal: false, vertical: true)
     }
     .padding(14)
-    .frame(width: 420)
+    .frame(width: width)
     .task { await load() }
     .onChange(of: kind) { value = kind == "every" ? "1h" : "09:00" }
   }
@@ -216,6 +219,8 @@ struct BotTasksPanel: View {
 struct BotSettingsPanel: View {
   @ObservedObject var workspace: Workspace
   let bot: Bot
+  /// Shown in the Settings page rather than a popover: no title or cancel button.
+  var inline = false
   let close: () -> Void
   @State private var name = ""
   @State private var engine = ""
@@ -237,7 +242,7 @@ struct BotSettingsPanel: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Bot 设置").font(Typo.uiMedium)
+      if !inline { Text("Bot 设置").font(Typo.uiMedium) }
       TextField("名称", text: $name).textFieldStyle(.loom)
       Picker("引擎", selection: $engine) {
         ForEach(engines, id: \.id) { Text($0.title).tag($0.id) }
@@ -254,13 +259,13 @@ struct BotSettingsPanel: View {
         .textSelection(.enabled)
       HStack {
         Spacer()
-        Button("取消", action: close).buttonStyle(.loom(.ghost, small: true))
+        if !inline { Button("取消", action: close).buttonStyle(.loom(.ghost, small: true)) }
         Button("保存") { save() }.buttonStyle(.loom(.primary, small: true))
           .accessibilityIdentifier("bot-settings-save")
       }
     }
     .padding(14)
-    .frame(width: 400)
+    .frame(width: inline ? nil : 400)
     .onAppear {
       name = bot.name
       access = bot.access
