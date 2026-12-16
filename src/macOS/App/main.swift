@@ -14,6 +14,10 @@ struct LoomApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   @StateObject private var workspace = Workspace()
   @AppStorage(AttentionSettings.menuBar) private var menuBar = "active"
+  @AppStorage(FontSettings.interfaceKey) private var interfaceFont = FontSettings.defaultInterface.rawValue
+  @AppStorage(FontSettings.codeKey) private var codeFont = FontSettings.defaultCode.rawValue
+  @AppStorage(FontSettings.sizeKey) private var textSize = TextSize.standard.rawValue
+  init() { FontSettings.registerBundledFonts() }
   private var showsMenuBar: Binding<Bool> {
     Binding(
       get: {
@@ -23,7 +27,9 @@ struct LoomApp: App {
   }
   var body: some Scene {
     Window("Loom", id: "main") {
+      // Typo reads the font settings when views are built; rebuild them when one changes.
       WorkspaceView(workspace: workspace).frame(minWidth: 900, minHeight: 560)
+        .id(interfaceFont + "|" + codeFont + "|" + textSize)
     }
     .defaultSize(width: 1280, height: 820)
     .windowStyle(.hiddenTitleBar)

@@ -27,7 +27,7 @@ struct AgentSkin {
   /// Neutral Loom skin for pages without an agent.
   static let loom = AgentSkin(
     primary: Palette.accent, soft: Palette.accentSoft, bubble: Palette.userBubble,
-    gradient: [hex(0x7171E6), hex(0x4F4FC4)], ink: .white, glyph: .loom)
+    gradient: [hex(0x8387C6), hex(0x5A5E9C)], ink: .white, glyph: .loom)
 
   /// Claude: Anthropic's terracotta orange (#D97757).
   static let claude = AgentSkin(

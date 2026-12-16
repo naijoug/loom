@@ -188,6 +188,8 @@ final class UsageTests: XCTestCase {
     check.click()
     XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 5))
 
+    // Settings replaces the sidebar list; go back to reach the conversation.
+    app.buttons["settings-back"].click()
     app.buttons["conversation-" + c.id].click()
     send("LOGIN")
     let login = app.buttons["去登录"]

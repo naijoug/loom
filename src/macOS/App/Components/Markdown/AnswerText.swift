@@ -74,7 +74,7 @@ enum Markdown {
         ?? AttributedString(value)
       for run in text.runs {
         if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-          text[run.range].font = .system(size: 12.5, design: .monospaced)
+          text[run.range].font = Typo.mono
           text[run.range].foregroundColor = Syntax.inlineCode
           text[run.range].backgroundColor = Syntax.inlineCodeBackground
         }

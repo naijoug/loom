@@ -19,12 +19,13 @@ enum Palette {
   static let text = dynamic(0x1C1C1F, 0xECECEF)
   static let text2 = dynamic(0x66666D, 0xA3A3AB)
   static let text3 = dynamic(0x9B9BA2, 0x6C6C75)
-  static let accent = dynamic(0x5B5BD6, 0x8B8BF5)
-  static let accentSoft = dynamic(0x5B5BD6, 0x8B8BF5, lightAlpha: 0.11, darkAlpha: 0.18)
+  /// A muted periwinkle: calm enough for large fills, still clear on text and toggles.
+  static let accent = dynamic(0x5A5FA6, 0x9DA1D6)
+  static let accentSoft = dynamic(0x5A5FA6, 0x9DA1D6, lightAlpha: 0.1, darkAlpha: 0.15)
   static let success = dynamic(0x2F9E62, 0x4CC38A)
   static let warning = dynamic(0xC97A22, 0xF0A04B)
   static let danger = dynamic(0xD14343, 0xF06A6A)
-  static let userBubble = dynamic(0xEEEEF9, 0x2A2A45)
+  static let userBubble = dynamic(0xEDEEF4, 0x282A36)
 
   static func dynamic(
     _ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1
@@ -40,16 +41,18 @@ enum Palette {
   }
 }
 
+/// Text styles. Interface text follows the chosen interface font (Fira Code by default), code
+/// follows the code font; both follow the text size. See Fonts.swift.
 enum Typo {
-  static let title = Font.system(size: 19, weight: .semibold)
-  static let heading = Font.system(size: 15, weight: .semibold)
-  static let section = Font.system(size: 12, weight: .semibold)
-  static let body = Font.system(size: 14)
-  static let ui = Font.system(size: 13)
-  static let uiMedium = Font.system(size: 13, weight: .medium)
-  static let caption = Font.system(size: 11.5)
-  static let mono = Font.system(size: 12.5, design: .monospaced)
-  static let monoSmall = Font.system(size: 11.5, design: .monospaced)
+  static var title: Font { FontSettings.interfaceFont(19, .semibold) }
+  static var heading: Font { FontSettings.interfaceFont(15, .semibold) }
+  static var section: Font { FontSettings.interfaceFont(12, .semibold) }
+  static var body: Font { FontSettings.interfaceFont(14, .regular) }
+  static var ui: Font { FontSettings.interfaceFont(13, .regular) }
+  static var uiMedium: Font { FontSettings.interfaceFont(13, .medium) }
+  static var caption: Font { FontSettings.interfaceFont(11.5, .regular) }
+  static var mono: Font { FontSettings.codeFont(12.5) }
+  static var monoSmall: Font { FontSettings.codeFont(11.5) }
 }
 
 enum Theme {

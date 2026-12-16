@@ -19,7 +19,7 @@
 - 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
 - 主按钮、运行中的点和状态标签统一用 Loom 的强调色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
-- 侧栏是一个导航列表：Chat、Research、Bot、终端（同一时刻只高亮一项），下面是「最近」的搜索与历史，底部是「设置」。打开设置时侧栏换成设置导航（返回、Agent、模型服务商、Bot、通知、通用），页面只显示所选标签，不再出现第三栏。`Workspace.settingsTab` 记录当前标签，`openSettings(_:)` 供「添加服务商」等入口直达。
+- 侧栏是一个导航列表：Chat、Research、Bot、终端（同一时刻只高亮一项），下面是「最近」的搜索与历史，底部是「设置」。打开设置时侧栏换成设置导航（返回、Agent、模型服务商、Bot、外观、通知、通用），页面只显示所选标签，不再出现第三栏。`Workspace.settingsTab` 记录当前标签，`openSettings(_:)` 供「添加服务商」等入口直达。
 - 全局一套主题：`Agent.skin`、`Agent.tint` 都是 Loom 的强调色（按钮、气泡、开关、运行动画、终端光标），Agent 只在图标（`iconSkin`）上保留各自配色。切换会话不再做换色动画。
 - bot 入口打开 bot 会话；bot 工作区里的会话不进普通对话列表和项目选择。bot 会话的页头有「记忆」（编辑 SOUL / USER / MEMORY）、「定时任务」（增删、启停、立即运行）与设置（名称、引擎、权限）。菜单栏面板有「问 Bot」输入框。实现在 `Workspace+Bot.swift` 与 `Features/Bot/BotPanels.swift`。
 - Agent 选择器分「本机 Agent」与「Loom Agent · 服务商」两组，选服务商即选定它的模型；Loom Agent 会话的模型显示为「服务商 · 模型」。
@@ -46,12 +46,12 @@ src/macOS/App/
 │   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限
 │   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
-│   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、模型服务商、通知分区、版本与命令行
+│   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、模型服务商、外观（字体）、通知分区、版本与命令行
 │   ├── Bot/                 Loom Bot 的记忆、定时任务与设置面板
 │   └── Attention/           通知中心、Dock 角标、菜单栏面板（含「问 Bot」）、状态点
 ├── Resources/AppIcon.icon   应用图标（Icon Composer 文档）
 └── Components/              多个功能共用的视图
-    ├── Theme/               Palette/Typo、按钮样式、通用控件（芯片、横幅、搜索框、卡片、状态胶囊）、FlowLayout
+    ├── Theme/               Palette/Typo、字体（Fonts.swift）、按钮样式、通用控件（芯片、横幅、搜索框、卡片、状态胶囊）、FlowLayout
     ├── Markdown/            回答排版：分块、代码块、语法高亮
     ├── AgentSkin/           各 Agent 的图标、头像、配色
     ├── Motion.swift         运行动画
@@ -81,6 +81,8 @@ src/macOS/App/
 ## 通知、角标与菜单栏
 
 - 通知由 App 发出：`AttentionCenter` 比较前后两次 `statuses`，第一次只记基线。新审批、`running` 变为 `unread`（完成）或 `failed` 时提醒；窗口在前台时正在看的会话不提醒。通知只携带会话和审批 ID，问题与命令不进通知中心。
+- 设置页「外观」分区：界面字体（Fira Code / 系统字体）、代码字体（Fira Code / SF Mono / Menlo）与字号（小 / 标准 / 大），默认都是 Fira Code。Fira Code 的五个字重放在 `Resources/Fonts/`（附 SIL OFL 1.1 许可 `OFL.txt`），启动时按进程注册。`Typo` 每次读取这些偏好；偏好变化时 `LoomApp` 给窗口根视图换 `id` 整体重建，终端新建时用代码字体。偏好键不能带点号：`@AppStorage` 以键值观察监听 UserDefaults，点号会被当成键路径，导致 App 主体不停重算。中文字形由系统回退到苹方。
+- 主题色是一种偏灰的长春花蓝（`Palette.accent` 浅色 `#5A5FA6`、深色 `#9DA1D6`），Loom 图标渐变与终端光标、选区同色系。
 - 设置页「通知」分区：审批和失败默认开，完成默认关。第一次打开开关时向系统申请权限。退出 Loom 后不再提醒，后台任务照常运行。
 - Dock 角标是待答审批数。菜单栏图标默认在有待处理会话（含运行中）时出现，也可设为始终显示或不显示。
 
