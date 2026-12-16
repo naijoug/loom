@@ -104,6 +104,8 @@ final class WorkspaceTests: XCTestCase {
   func testNativeWindowAndResearchComposer() throws {
     let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: data) }
+    // Loom Agent is the default but has no provider here; the composer should use an installed agent.
+    try Store(root: data).saveAgent(.loom, enabled: false, path: nil, model: nil)
     let app = XCUIApplication()
     app.launchEnvironment["LOOM_CLAUDE_PATH"] = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "claude", withExtension: nil)
