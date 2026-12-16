@@ -103,14 +103,22 @@ extension Store {
       workspace: botHome(id).path)
   }
 
-  /// All bots; the default "Loom" bot is created on first use.
+  /// All bots. Listing never writes: until the default "Loom" bot is first opened, saved or
+  /// given a task it is returned without a stored row (a write would bump every client's revision).
   public func bots() throws -> [Bot] {
-    if try rows("SELECT COUNT(*) FROM bots").first?[0] == "0" {
-      try rows(
-        "INSERT OR IGNORE INTO bots VALUES(?,?,?,?,?,NULL)",
-        [Bot.defaultID, "Loom", Agent.loom.rawValue, nil, AccessMode.ask.rawValue])
+    let stored = try rows("SELECT id,name,agent,model,access,conversation FROM bots ORDER BY rowid").map(decodeBot)
+    if stored.isEmpty {
+      return [Bot(id: Bot.defaultID, name: "Loom", agent: .loom, workspace: botHome(Bot.defaultID).path)]
     }
-    return try rows("SELECT id,name,agent,model,access,conversation FROM bots ORDER BY rowid").map(decodeBot)
+    return stored
+  }
+
+  /// Store the default bot's row before anything refers to it.
+  func ensureBotRow(_ id: String) throws {
+    guard id == Bot.defaultID else { return }
+    try rows(
+      "INSERT OR IGNORE INTO bots VALUES(?,?,?,?,?,NULL)",
+      [Bot.defaultID, "Loom", Agent.loom.rawValue, nil, AccessMode.ask.rawValue])
   }
 
   public func bot(_ id: String) throws -> Bot {
@@ -137,7 +145,6 @@ extension Store {
     }
     let model = bot.model.flatMap { $0.isEmpty ? nil : $0 }
     try validateModel(model)
-    _ = try bots()
     return try transaction {
       let old = try rows("SELECT id,name,agent,model,access,conversation FROM bots WHERE id=?", [bot.id])
         .first.map(decodeBot)
@@ -160,6 +167,7 @@ extension Store {
 
   /// Make the workspace and the conversation exist; returns the bot with its conversation.
   public func openBot(_ id: String) throws -> Bot {
+    try ensureBotRow(id)
     var b = try bot(id)
     let home = botHome(id)
     try FileManager.default.createDirectory(

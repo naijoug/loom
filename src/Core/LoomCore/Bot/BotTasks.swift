@@ -106,6 +106,7 @@ extension Store {
 
   /// Create or update a task; the next run is computed from now.
   public func saveBotTask(_ task: BotTask, now: Date = Date()) throws -> BotTask {
+    try ensureBotRow(task.bot)
     _ = try bot(task.bot)
     let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
     let prompt = task.prompt.trimmingCharacters(in: .whitespacesAndNewlines)

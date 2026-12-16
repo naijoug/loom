@@ -9,12 +9,15 @@ struct ComposerDock: View {
   let width: CGFloat
   var body: some View {
     VStack(spacing: 10) {
-      if workspace.selectedAgent?.available != true {
+      // A new chat with an unconfigured Loom Agent already shows the provider prompt above.
+      if workspace.selectedAgent?.available != true && !workspace.loomNeedsProvider {
         NoticeBanner(
-          text: workspace.selected == nil
-            ? (workspace.kind == .research
-              ? "还没有支持只读 Research 的可用 Agent。" : "还没有可用的本机 Agent。")
-            : "此会话的 Agent 已停用，或找不到可执行文件。",
+          text: workspace.selectedAgent?.agent == .loom
+            ? "Loom Agent 还没有可用的模型服务商。"
+            : workspace.selected == nil
+              ? (workspace.kind == .research
+                ? "还没有支持只读 Research 的可用 Agent。" : "还没有可用的本机 Agent。")
+              : "此会话的 Agent 已停用，或找不到可执行文件。",
           symbol: "info.circle.fill", tint: Palette.accent
         ) {
           Button("打开设置") { workspace.page = .settings }.buttonStyle(.loom(small: true))

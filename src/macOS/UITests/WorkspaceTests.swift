@@ -36,6 +36,9 @@ final class WorkspaceTests: XCTestCase {
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: tmp) }
     let store = try Store(root: tmp.appendingPathComponent("data"))
+    // Only Claude: with Loom Agent as the default, opening a Claude chat would re-skin the page
+    // and animate the composer while the test clicks its chips.
+    try store.saveAgent(.loom, enabled: false, path: nil, model: nil)
     func chat(_ name: String) throws -> Conversation {
       let folder = tmp.appendingPathComponent(name)
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
