@@ -45,6 +45,5 @@ struct ChatPage: View {
       ComposerDock(workspace: workspace, width: Theme.readingWidth)
     }
     .environment(\.agentSkin, workspace.activeAgent.skin)
-    .animation(.easeOut(duration: 0.2), value: workspace.activeAgent)
   }
 }

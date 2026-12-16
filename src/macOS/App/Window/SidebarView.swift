@@ -1,13 +1,14 @@
 import LoomCore
 import SwiftUI
 
-/// Left sidebar: page switcher, project filter and the conversation list.
-
-/// Sidebar: Chat / Research switch, search, project-grouped history, and app pages.
+/// Left sidebar. One navigation list (Chat, Research, Bot, Terminal) with the conversation
+/// history below and Settings at the bottom. While Settings is open, the sidebar becomes the
+/// Settings navigation, so the window never shows two lists side by side.
 struct SidebarView: View {
   @ObservedObject var workspace: Workspace
   @State private var query = ""
   @State private var collapsed = Set<String>()
+
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 2) {
@@ -20,6 +21,7 @@ struct SidebarView: View {
         .buttonStyle(.icon)
         .help("隐藏侧栏（⌃⌘S）")
         Button {
+          if workspace.page == .settings || workspace.page == .terminals { workspace.change(.chat) }
           workspace.newConversation()
         } label: {
           Image(systemName: "square.and.pencil")
@@ -30,59 +32,106 @@ struct SidebarView: View {
       }
       .padding(.horizontal, 10)
       .frame(height: 52)
-      kindSwitch.padding(.horizontal, 12)
-      places.padding(.horizontal, 12).padding(.top, 6)
-      SearchField(text: $query, prompt: workspace.kind == .chat ? "搜索对话" : "搜索研究")
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 1) { history }
-          .padding(.horizontal, 8)
-          .padding(.vertical, 8)
-      }
-      .scrollIndicators(.never)
-      Rectangle().fill(Palette.line).frame(height: 1)
-      pageRow(
-        "设置", symbol: "gearshape", id: "agent-settings", page: .settings,
-        trailing: workspace.availableAgents.isEmpty
-          ? "未启用 Agent" : "\(workspace.availableAgents.count) 个 Agent 可用")
-        .padding(8)
+      if workspace.page == .settings { settingsNavigation } else { mainNavigation }
     }
     .background(Palette.sidebar)
   }
 
-  private var kindSwitch: some View {
-    HStack(spacing: 2) {
-      ForEach(Kind.allCases, id: \.self) { kind in
-        let active = workspace.kind == kind
-        let current = active && workspace.page == .conversations
-        Button {
-          workspace.change(kind)
-        } label: {
-          HStack(spacing: 6) {
-            Image(systemName: kind.symbol).font(.system(size: 11, weight: .semibold))
-            Text(kind.title)
-          }
-          .font(Typo.uiMedium)
-          .foregroundStyle(current ? Palette.text : Palette.text2)
-          .frame(maxWidth: .infinity)
-          .frame(height: 26)
-          .background {
-            if active {
-              RoundedRectangle(cornerRadius: 6)
-                .fill(current ? Palette.selected : Palette.hover)
-                .shadow(color: .black.opacity(current ? 0.08 : 0), radius: 1.5, y: 1)
-            }
-          }
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("section-" + kind.rawValue)
+  // MARK: Main
+
+  private var isBot: Bool { workspace.bot(for: workspace.selected) != nil }
+
+  @ViewBuilder private var mainNavigation: some View {
+    VStack(spacing: 1) {
+      navRow(
+        Kind.chat.title, symbol: "bubble.left.and.text.bubble.right", id: "section-chat",
+        selected: workspace.page == .conversations && workspace.kind == .chat && !isBot
+      ) { workspace.change(.chat) }
+      navRow(
+        Kind.research.title, symbol: "doc.text.magnifyingglass", id: "section-research",
+        selected: workspace.page == .conversations && workspace.kind == .research
+      ) { workspace.change(.research) }
+      if workspace.botSupported {
+        let bot = workspace.bots.first
+        let state = bot?.conversation.flatMap { workspace.statuses[$0]?.attention } ?? .idle
+        navRow(
+          "Bot", symbol: "sparkles", id: "open-bot",
+          selected: workspace.page == .conversations && isBot, detail: bot?.name, state: state
+        ) { workspace.openBot(bot?.id ?? Bot.defaultID) }
+      }
+      navRow("终端", symbol: "terminal", id: "open-terminals", selected: workspace.page == .terminals) {
+        workspace.page = .terminals
       }
     }
-    .padding(2)
-    .background(Palette.hover, in: RoundedRectangle(cornerRadius: 8))
-    .animation(.snappy(duration: 0.18), value: workspace.kind)
+    .padding(.horizontal, 8)
+    HStack {
+      Text("最近").font(Typo.section).foregroundStyle(Palette.text3)
+      Spacer()
+    }
+    .padding(.horizontal, 16)
+    .padding(.top, 16)
+    SearchField(text: $query, prompt: workspace.kind == .chat ? "搜索对话" : "搜索研究")
+      .padding(.horizontal, 12)
+      .padding(.top, 6)
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 1) { history }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+    }
+    .scrollIndicators(.never)
+    Rectangle().fill(Palette.line).frame(height: 1)
+    navRow(
+      "设置", symbol: "gearshape", id: "agent-settings", selected: false,
+      detail: workspace.availableAgents.isEmpty ? "未启用 Agent" : "\(workspace.availableAgents.count) 个 Agent"
+    ) { workspace.page = .settings }
+    .padding(8)
+  }
+
+  // MARK: Settings
+
+  @ViewBuilder private var settingsNavigation: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      navRow("返回", symbol: "chevron.left", id: "settings-back", selected: false) {
+        workspace.page = .conversations
+      }
+      Text("设置")
+        .font(Typo.section)
+        .foregroundStyle(Palette.text3)
+        .padding(.horizontal, 8)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+      ForEach(SettingsTab.allCases, id: \.self) { tab in
+        if tab != .bot || workspace.botSupported {
+          navRow(
+            tab.title, symbol: tab.symbol, id: "settings-tab-" + tab.rawValue,
+            selected: workspace.settingsTab == tab
+          ) { workspace.settingsTab = tab }
+        }
+      }
+      Spacer()
+    }
+    .padding(.horizontal, 8)
+  }
+
+  /// One sidebar row: icon, title, optional detail and status. Every navigation row uses it.
+  private func navRow(
+    _ title: String, symbol: String, id: String, selected: Bool, detail: String? = nil,
+    state: Attention = .idle, action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 9) {
+        Image(systemName: symbol)
+          .font(.system(size: 12, weight: .medium))
+          .frame(width: 16)
+          .foregroundStyle(selected ? Palette.accent : Palette.text2)
+        Text(title)
+        Spacer(minLength: 0)
+        if let detail { Text(detail).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(1) }
+        if state != .idle { AttentionIndicator(attention: state, tint: Palette.accent) }
+      }
+    }
+    .buttonStyle(RowButtonStyle(selected: selected))
+    .accessibilityIdentifier(id)
   }
 
   @ViewBuilder private var history: some View {
@@ -154,7 +203,7 @@ struct SidebarView: View {
               Spacer(minLength: 0)
               let state = workspace.statuses[item.id]?.attention
                 ?? (workspace.active.contains(item.id) ? .running : .idle)
-              AttentionIndicator(attention: state, tint: item.agent.tint)
+              AttentionIndicator(attention: state, tint: Palette.accent)
                 .accessibilityIdentifier("sidebar-status-" + item.id)
             }
           }
@@ -164,77 +213,5 @@ struct SidebarView: View {
         }
       }
     }
-  }
-
-  /// Places you work in besides the conversation list: the resident bot and terminals.
-  private var places: some View {
-    HStack(spacing: 6) {
-      if workspace.botSupported {
-        let bot = workspace.bots.first
-        let state = bot?.conversation.flatMap { workspace.statuses[$0]?.attention } ?? .idle
-        place(
-          bot?.name ?? "Bot", id: "open-bot",
-          selected: workspace.page == .conversations && workspace.bot(for: workspace.selected) != nil,
-          help: "常驻助理：记得你的偏好，可定时做事"
-        ) {
-          workspace.openBot(bot?.id ?? Bot.defaultID)
-        } icon: {
-          AgentBadge(agent: bot?.agent ?? .loom, size: 14)
-        } trailing: {
-          if state != .idle { AttentionIndicator(attention: state, tint: Palette.accent) }
-        }
-      }
-      place("终端", id: "open-terminals", selected: workspace.page == .terminals, help: "原生终端（⌘3）") {
-        workspace.page = .terminals
-      } icon: {
-        Image(systemName: "terminal").font(.system(size: 11, weight: .semibold))
-      } trailing: {
-        EmptyView()
-      }
-    }
-  }
-
-  private func place<Icon: View, Trailing: View>(
-    _ title: String, id: String, selected: Bool, help: String, action: @escaping () -> Void,
-    @ViewBuilder icon: () -> Icon, @ViewBuilder trailing: () -> Trailing
-  ) -> some View {
-    Button(action: action) {
-      HStack(spacing: 6) {
-        icon()
-        Text(title).lineLimit(1)
-        trailing()
-      }
-      .font(Typo.uiMedium)
-      .foregroundStyle(selected ? Palette.text : Palette.text2)
-      .frame(maxWidth: .infinity)
-      .frame(height: 28)
-      .background(
-        RoundedRectangle(cornerRadius: 7).fill(selected ? Palette.selected : Palette.hover.opacity(0.6)))
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .help(help)
-    .accessibilityIdentifier(id)
-  }
-
-  private func pageRow(
-    _ title: String, symbol: String, id: String, page: Page, trailing: String? = nil
-  ) -> some View {
-    let selected = workspace.page == page
-    return Button {
-      workspace.page = page
-    } label: {
-      HStack(spacing: 9) {
-        Image(systemName: symbol)
-          .font(.system(size: 12, weight: .medium))
-          .frame(width: 16)
-          .foregroundStyle(selected ? Palette.accent : Palette.text2)
-        Text(title)
-        Spacer(minLength: 0)
-        if let trailing { Text(trailing).font(Typo.caption).foregroundStyle(Palette.text3) }
-      }
-    }
-    .buttonStyle(RowButtonStyle(selected: selected))
-    .accessibilityIdentifier(id)
   }
 }
