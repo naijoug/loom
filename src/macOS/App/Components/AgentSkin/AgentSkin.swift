@@ -66,7 +66,13 @@ struct AgentSkin {
 }
 
 extension Agent {
-  var skin: AgentSkin {
+  /// One theme for the whole app: controls, bubbles and highlights use Loom's accent whatever
+  /// the agent. Only the agent's icon keeps its own colours (`iconSkin`).
+  var skin: AgentSkin { .loom }
+  var tint: Color { Palette.accent }
+
+  /// Colours and glyph of the agent's icon tile.
+  var iconSkin: AgentSkin {
     switch self {
     case .claude: .claude
     case .codex: .codex
@@ -75,7 +81,6 @@ extension Agent {
     case .loom: .loom
     }
   }
-  var tint: Color { skin.primary }
 }
 
 private struct AgentSkinKey: EnvironmentKey {

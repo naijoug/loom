@@ -276,6 +276,8 @@ final class WorkspaceTests: XCTestCase {
     ).firstMatch
     XCTAssertTrue(verified.waitForExistence(timeout: 10))
     XCTAssertEqual(try values(temp, "SELECT count(*) FROM conversations WHERE kind='chat'"), ["0"])
+    // Settings takes over the sidebar; leave it first.
+    app.buttons["settings-back"].click()
     app.buttons["section-chat"].click()
     app.terminate()
     app.launch()

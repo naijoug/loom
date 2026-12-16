@@ -75,14 +75,14 @@ struct AgentGlyph: Shape {
 struct AgentAvatar: View {
   let agent: Agent
   var size: CGFloat = 22
-  var body: some View { SkinTile(skin: agent.skin, size: size) }
+  var body: some View { SkinTile(skin: agent.iconSkin, size: size) }
 }
 
 /// Small agent badge for rows, tabs and chips.
 struct AgentBadge: View {
   let agent: Agent
   var size: CGFloat = 14
-  var body: some View { SkinTile(skin: agent.skin, size: size, glyphScale: 0.62, flat: true) }
+  var body: some View { SkinTile(skin: agent.iconSkin, size: size, glyphScale: 0.62, flat: true) }
 }
 
 struct SkinTile: View {
@@ -153,10 +153,10 @@ struct AgentChip: View {
       Text(agent.name).lineLimit(1)
     }
     .font(Typo.caption.weight(.medium))
-    .foregroundStyle(agent.tint)
+    .foregroundStyle(Palette.text2)
     .padding(.leading, 4)
     .padding(.trailing, 7)
     .frame(height: 20)
-    .background(agent.skin.soft, in: RoundedRectangle(cornerRadius: 5))
+    .background(Palette.hover, in: RoundedRectangle(cornerRadius: 5))
   }
 }

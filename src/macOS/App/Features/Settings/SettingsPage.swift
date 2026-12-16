@@ -2,15 +2,15 @@ import AppKit
 import LoomCore
 import SwiftUI
 
-/// Settings as a page of the main window: a tab list on the left (Agent, model providers, Bot,
-/// notifications, general) and the chosen tab on the right. Editors and confirmations open inline.
+/// Settings as a page of the main window. The sidebar lists the tabs (Agent, model providers, Bot,
+/// notifications, general); this page shows the chosen one. Editors and confirmations open inline.
 struct SettingsPage: View {
   @ObservedObject var workspace: Workspace
   @State private var addingACP = false
 
   var body: some View {
     VStack(spacing: 0) {
-      PageHeader(workspace: workspace, title: "设置") {
+      PageHeader(workspace: workspace, title: workspace.settingsTab.title) {
         Text(subtitle).font(Typo.caption).foregroundStyle(Palette.text3)
       } actions: {
         if workspace.settingsTab == .agents {
@@ -30,16 +30,12 @@ struct SettingsPage: View {
           .accessibilityIdentifier("add-acp")
         }
       }
-      HStack(spacing: 0) {
-        tabs
-        Rectangle().fill(Palette.line).frame(width: 1)
-        ScrollView {
-          VStack(alignment: .leading, spacing: 14) { content }
-            .frame(maxWidth: Theme.readingWidth)
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
-            .frame(maxWidth: .infinity)
-        }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) { content }
+          .frame(maxWidth: Theme.readingWidth)
+          .padding(.horizontal, 28)
+          .padding(.vertical, 24)
+          .frame(maxWidth: .infinity)
       }
     }
     .background(Palette.canvas)
@@ -54,32 +50,6 @@ struct SettingsPage: View {
     case .notifications: "审批、完成与失败的提醒"
     case .general: "版本、后台服务与命令行工具"
     }
-  }
-
-  private var tabs: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      ForEach(SettingsTab.allCases, id: \.self) { tab in
-        if tab != .bot || workspace.botSupported {
-          Button {
-            workspace.settingsTab = tab
-          } label: {
-            HStack(spacing: 9) {
-              Image(systemName: tab.symbol)
-                .font(.system(size: 12, weight: .medium))
-                .frame(width: 16)
-                .foregroundStyle(workspace.settingsTab == tab ? Palette.accent : Palette.text2)
-              Text(tab.title)
-              Spacer(minLength: 0)
-            }
-          }
-          .buttonStyle(RowButtonStyle(selected: workspace.settingsTab == tab))
-          .accessibilityIdentifier("settings-tab-" + tab.rawValue)
-        }
-      }
-      Spacer()
-    }
-    .padding(10)
-    .frame(width: 180)
   }
 
   @ViewBuilder private var content: some View {
@@ -101,9 +71,6 @@ struct SettingsPage: View {
         withAnimation(.snappy(duration: 0.2)) { addingACP = false }
       }
     }
-    SectionLabel(text: "AGENT")
-      .padding(.leading, 4)
-      .padding(.top, 4)
     VStack(spacing: 0) {
       ForEach(Array(workspace.localAgents.enumerated()), id: \.element.id) { index, settings in
         if index > 0 { Rectangle().fill(Palette.line).frame(height: 1).padding(.leading, 64) }

@@ -31,6 +31,8 @@ final class ACPTests: XCTestCase {
     XCTAssertTrue(
       app.descendants(matching: .any).matching(identifier: "enable-acp.copilot").firstMatch
         .waitForExistence(timeout: 10))
+    // Settings takes over the sidebar; leave it first.
+    app.buttons["settings-back"].click()
     app.buttons["section-chat"].click()
     let editor = app.textViews.firstMatch
     editor.click()
