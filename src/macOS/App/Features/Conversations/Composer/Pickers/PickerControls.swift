@@ -73,7 +73,7 @@ struct PickerRow<Icon: View>: View {
         icon.frame(width: 22, height: 22)
         VStack(alignment: .leading, spacing: 2) {
           Text(title)
-            .font(mono ? .system(size: 12.5, design: .monospaced) : Typo.uiMedium)
+            .font(mono ? Typo.mono : Typo.uiMedium)
             .foregroundStyle(Palette.text)
             .lineLimit(1)
             .truncationMode(.middle)

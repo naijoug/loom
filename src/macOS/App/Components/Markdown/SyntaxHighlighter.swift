@@ -61,7 +61,7 @@ enum Highlighter {
         let upper = AttributedString.Index(range.upperBound, within: result)
       else { continue }
       result[lower..<upper].foregroundColor = color
-      if italic { result[lower..<upper].font = Font.system(size: 12.5, design: .monospaced).italic() }
+      if italic { result[lower..<upper].font = Typo.mono.italic() }
     }
     return result
   }

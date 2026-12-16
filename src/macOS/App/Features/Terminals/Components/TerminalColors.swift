@@ -12,7 +12,7 @@ enum TerminalColors {
   /// Cursor colour: Loom's accent for every agent.
   static func caret(_ agent: String) -> NSColor {
     // One accent for every agent; the agent's icon already tells them apart.
-    NSColor(srgbRed: 0x8B / 255, green: 0x8B / 255, blue: 0xF5 / 255, alpha: 1)
+    NSColor(srgbRed: 0x9D / 255, green: 0xA1 / 255, blue: 0xD6 / 255, alpha: 1)
   }
-  static let selection = NSColor(red: 0x8B / 255, green: 0x8B / 255, blue: 0xF5 / 255, alpha: 0.32)
+  static let selection = NSColor(red: 0x9D / 255, green: 0xA1 / 255, blue: 0xD6 / 255, alpha: 0.3)
 }

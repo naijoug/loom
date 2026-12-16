@@ -21,7 +21,7 @@ struct TerminalSurface: NSViewRepresentable {
     v.nativeForegroundColor = TerminalColors.foreground
     v.caretColor = caret
     v.selectedTextBackgroundColor = TerminalColors.selection
-    v.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+    v.font = FontSettings.terminalFont(12.5)
     v.terminalDelegate = context.coordinator
     context.coordinator.start(v)
     return v

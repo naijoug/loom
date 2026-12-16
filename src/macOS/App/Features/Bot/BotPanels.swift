@@ -52,7 +52,7 @@ struct BotMemoryPanel: View {
       Text(caption).font(Typo.caption).foregroundStyle(Palette.text3)
         .fixedSize(horizontal: false, vertical: true)
       TextEditor(text: $text)
-        .font(.system(size: 12.5, design: .monospaced))
+        .font(Typo.mono)
         .scrollContentBackground(.hidden)
         .padding(6)
         .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Theme.corner))

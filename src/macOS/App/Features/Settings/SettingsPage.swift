@@ -47,6 +47,7 @@ struct SettingsPage: View {
     case .agents: "本机 Agent 与 Loom Agent · 桌面与命令行共享"
     case .providers: "Loom Agent 直接调用的模型 API"
     case .bot: "常驻助理的引擎、记忆与定时任务"
+    case .appearance: "界面与代码字体、字号"
     case .notifications: "审批、完成与失败的提醒"
     case .general: "版本、后台服务与命令行工具"
     }
@@ -57,6 +58,7 @@ struct SettingsPage: View {
     case .agents: agents
     case .providers: ProviderSettings(workspace: workspace)
     case .bot: BotSettingsTab(workspace: workspace)
+    case .appearance: AppearanceSettings()
     case .notifications: NotificationSettings()
     case .general: RuntimeSettings(workspace: workspace)
     }
