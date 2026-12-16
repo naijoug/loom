@@ -29,7 +29,7 @@ final class UsageTests: XCTestCase {
     app.buttons["send"].click()
     func verify() {
       XCTAssertTrue(app.staticTexts["检查结束。"].waitForExistence(timeout: 15))
-      XCTAssertTrue(app.buttons["2 次工具调用"].exists)
+      // Rich timeline: each tool is a row (tool-card-N) next to the text it follows.
       let first = app.buttons["tool-card-1"]
       let second = app.buttons["tool-card-2"]
       XCTAssertTrue(first.exists && second.exists)
@@ -135,7 +135,7 @@ final class UsageTests: XCTestCase {
     XCTAssertEqual(editor.value as? String, "next\n\nRETRY")
     retry.click()
     XCTAssertTrue(app.staticTexts["First answer."].waitForExistence(timeout: 12))
-    XCTAssertTrue(app.buttons["1 次工具调用"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["tool-card-1"].waitForExistence(timeout: 5))
     XCTAssertEqual(editor.value as? String, "next\n\nRETRY")
     XCTAssertFalse(retry.exists)
     XCTAssertEqual(
