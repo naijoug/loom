@@ -20,7 +20,9 @@ struct ComposerDock: View {
               : "此会话的 Agent 已停用，或找不到可执行文件。",
           symbol: "info.circle.fill", tint: Palette.accent
         ) {
-          Button("打开设置") { workspace.page = .settings }.buttonStyle(.loom(small: true))
+          Button("打开设置") {
+            workspace.openSettings(workspace.selectedAgent?.agent == .loom ? .providers : .agents)
+          }.buttonStyle(.loom(small: true))
         }
       }
       if let request = workspace.currentApprovals.first {

@@ -39,7 +39,7 @@ struct EmptyState: View {
             .font(Typo.ui)
             .foregroundStyle(Palette.text)
             .fixedSize(horizontal: false, vertical: true)
-          Button("添加服务商") { workspace.page = .settings }
+          Button("添加服务商") { workspace.openSettings(.providers) }
             .buttonStyle(.loom(.primary, small: true))
             .accessibilityIdentifier("loom-add-provider")
         }

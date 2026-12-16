@@ -31,6 +31,7 @@ struct SidebarView: View {
       .padding(.horizontal, 10)
       .frame(height: 52)
       kindSwitch.padding(.horizontal, 12)
+      places.padding(.horizontal, 12).padding(.top, 6)
       SearchField(text: $query, prompt: workspace.kind == .chat ? "搜索对话" : "搜索研究")
         .padding(.horizontal, 12)
         .padding(.top, 10)
@@ -41,15 +42,11 @@ struct SidebarView: View {
       }
       .scrollIndicators(.never)
       Rectangle().fill(Palette.line).frame(height: 1)
-      VStack(spacing: 2) {
-        if workspace.botSupported { botRow }
-        pageRow("终端", symbol: "terminal", id: "open-terminals", page: .terminals)
-        pageRow(
-          "Agent 设置", symbol: "slider.horizontal.3", id: "agent-settings", page: .settings,
-          trailing: workspace.availableAgents.isEmpty
-            ? "未启用" : "\(workspace.availableAgents.count) 个可用")
-      }
-      .padding(8)
+      pageRow(
+        "设置", symbol: "gearshape", id: "agent-settings", page: .settings,
+        trailing: workspace.availableAgents.isEmpty
+          ? "未启用 Agent" : "\(workspace.availableAgents.count) 个 Agent 可用")
+        .padding(8)
     }
     .background(Palette.sidebar)
   }
@@ -169,24 +166,55 @@ struct SidebarView: View {
     }
   }
 
-  /// The resident bot: opens its conversation and shows whether it wants attention.
-  private var botRow: some View {
-    let bot = workspace.bots.first
-    let selected = workspace.page == .conversations && workspace.bot(for: workspace.selected) != nil
-    let state = bot?.conversation.flatMap { workspace.statuses[$0]?.attention } ?? .idle
-    return Button {
-      workspace.openBot(bot?.id ?? Bot.defaultID)
-    } label: {
-      HStack(spacing: 9) {
-        AgentBadge(agent: bot?.agent ?? .loom, size: 16).frame(width: 16)
-        Text(bot.map { "Bot · " + $0.name } ?? "Bot")
-        Spacer(minLength: 0)
-        AttentionIndicator(attention: state, tint: Palette.accent)
+  /// Places you work in besides the conversation list: the resident bot and terminals.
+  private var places: some View {
+    HStack(spacing: 6) {
+      if workspace.botSupported {
+        let bot = workspace.bots.first
+        let state = bot?.conversation.flatMap { workspace.statuses[$0]?.attention } ?? .idle
+        place(
+          bot?.name ?? "Bot", id: "open-bot",
+          selected: workspace.page == .conversations && workspace.bot(for: workspace.selected) != nil,
+          help: "常驻助理：记得你的偏好，可定时做事"
+        ) {
+          workspace.openBot(bot?.id ?? Bot.defaultID)
+        } icon: {
+          AgentBadge(agent: bot?.agent ?? .loom, size: 14)
+        } trailing: {
+          if state != .idle { AttentionIndicator(attention: state, tint: Palette.accent) }
+        }
+      }
+      place("终端", id: "open-terminals", selected: workspace.page == .terminals, help: "原生终端（⌘3）") {
+        workspace.page = .terminals
+      } icon: {
+        Image(systemName: "terminal").font(.system(size: 11, weight: .semibold))
+      } trailing: {
+        EmptyView()
       }
     }
-    .buttonStyle(RowButtonStyle(selected: selected))
-    .help("常驻助理：记得你的偏好，可定时做事")
-    .accessibilityIdentifier("open-bot")
+  }
+
+  private func place<Icon: View, Trailing: View>(
+    _ title: String, id: String, selected: Bool, help: String, action: @escaping () -> Void,
+    @ViewBuilder icon: () -> Icon, @ViewBuilder trailing: () -> Trailing
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 6) {
+        icon()
+        Text(title).lineLimit(1)
+        trailing()
+      }
+      .font(Typo.uiMedium)
+      .foregroundStyle(selected ? Palette.text : Palette.text2)
+      .frame(maxWidth: .infinity)
+      .frame(height: 28)
+      .background(
+        RoundedRectangle(cornerRadius: 7).fill(selected ? Palette.selected : Palette.hover.opacity(0.6)))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .help(help)
+    .accessibilityIdentifier(id)
   }
 
   private func pageRow(
