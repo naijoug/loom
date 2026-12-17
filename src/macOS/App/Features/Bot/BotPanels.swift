@@ -253,6 +253,14 @@ struct BotSettingsPanel: View {
         Text("全部授权").tag(AccessMode.full)
       }
       .pickerStyle(.segmented)
+      if access == .full {
+        Label(
+          "全部授权会持久保存：后台定时任务与后续对话将自动批准所有文件修改与终端命令，无需人工确认。",
+          systemImage: "exclamationmark.triangle.fill"
+        )
+        .font(Typo.caption).foregroundStyle(Palette.warning)
+        .fixedSize(horizontal: false, vertical: true)
+      }
       Text("换服务商或模型时沿用当前对话；换引擎会开新对话，记忆文件保留。工作区：\(bot.workspace)")
         .font(Typo.caption).foregroundStyle(Palette.text3)
         .fixedSize(horizontal: false, vertical: true)

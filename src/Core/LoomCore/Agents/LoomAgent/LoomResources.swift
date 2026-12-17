@@ -23,6 +23,8 @@ public struct AgentResource: Codable, Equatable, Sendable, Identifiable {
   /// Skills only: hidden from the model, still usable as `/skill:name`.
   public var manualOnly = false
   public var argumentHint: String? = nil
+  /// For project-scoped resources, the canonical repo/project root boundary.
+  public var boundary: String? = nil
   public var id: String { kind.rawValue + ":" + name }
 }
 
@@ -77,13 +79,36 @@ enum LoomResources {
     return [project.standardizedFileURL]
   }
 
+  /// Returns true only when `file` is not a symlink itself, resolves to a regular file, and stays
+  /// strictly inside `boundaryRoot` after resolving all symlinks along both paths.
+  static func isContainedRegularFile(_ file: URL, within boundaryRoot: URL) -> Bool {
+    guard (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true else {
+      return false
+    }
+    let boundary = boundaryRoot.standardizedFileURL.resolvingSymlinksInPath().path
+    let resolved = file.standardizedFileURL.resolvingSymlinksInPath().path
+    guard resolved == boundary || resolved.hasPrefix(boundary + "/") else { return false }
+    return (try? URL(fileURLWithPath: resolved).resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+  }
+
   static func discover(_ kind: AgentResource.Kind, profile: URL, project: URL?) -> [AgentResource] {
     var found = [AgentResource]()
     var names = Set<String>()
+    let projectBoundary = project.map { ancestors(of: $0).last ?? $0 }
     for (root, source) in roots(kind, profile: profile, project: project) {
       let files = kind == .skill ? skillFiles(in: root) : promptFiles(in: root)
       for file in files where found.count < limit {
-        guard let r = load(kind, file: file, source: source), !names.contains(r.name) else { continue }
+        var target = file
+        var boundaryPath: String? = nil
+        if source == "project" {
+          guard let projectBoundary, isContainedRegularFile(file, within: projectBoundary) else {
+            continue
+          }
+          target = file.standardizedFileURL.resolvingSymlinksInPath()
+          boundaryPath = projectBoundary.standardizedFileURL.resolvingSymlinksInPath().path
+        }
+        guard var r = load(kind, file: target, source: source), !names.contains(r.name) else { continue }
+        r.boundary = boundaryPath
         names.insert(r.name)
         found.append(r)
       }
@@ -166,8 +191,13 @@ enum LoomResources {
     let rest = input.dropFirst(head.count + 1).trimmingCharacters(in: .whitespacesAndNewlines)
     if head.hasPrefix("skill:") {
       let name = String(head.dropFirst(6))
-      guard let skill = skills.first(where: { $0.name == name }),
-        let text = try? String(contentsOfFile: skill.path, encoding: .utf8)
+      guard let skill = skills.first(where: { $0.name == name }) else { return nil }
+      if skill.source == "project" {
+        let fileURL = URL(fileURLWithPath: skill.path)
+        let boundaryURL = URL(fileURLWithPath: skill.boundary ?? fileURL.deletingLastPathComponent().path)
+        guard isContainedRegularFile(fileURL, within: boundaryURL) else { return nil }
+      }
+      guard let text = try? String(contentsOfFile: skill.path, encoding: .utf8)
       else { return nil }
       let dir = URL(fileURLWithPath: skill.path).deletingLastPathComponent().path
       var out = "<skill name=\"\(skill.name)\" location=\"\(dir)\">\n"
@@ -176,8 +206,13 @@ enum LoomResources {
       if !rest.isEmpty { out += "\n\n" + rest }
       return (out, skill)
     }
-    guard let prompt = prompts.first(where: { $0.name == String(head) }),
-      let text = try? String(contentsOfFile: prompt.path, encoding: .utf8)
+    guard let prompt = prompts.first(where: { $0.name == String(head) }) else { return nil }
+    if prompt.source == "project" {
+      let fileURL = URL(fileURLWithPath: prompt.path)
+      let boundaryURL = URL(fileURLWithPath: prompt.boundary ?? fileURL.deletingLastPathComponent().path)
+      guard isContainedRegularFile(fileURL, within: boundaryURL) else { return nil }
+    }
+    guard let text = try? String(contentsOfFile: prompt.path, encoding: .utf8)
     else { return nil }
     let body = frontmatter(text).1.trimmingCharacters(in: .whitespacesAndNewlines)
     return (substitute(body, arguments: shellWords(rest)), prompt)

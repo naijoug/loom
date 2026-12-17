@@ -199,11 +199,24 @@ extension AgentCall {
       guard tools.writable else {
         return try finish(.init(text: "\(call.name) is not available in read-only mode", isError: true))
       }
-      var details = args
-      if call.name != "Bash", let path = args["file_path"] as? String {
-        details["file_path"] = (try? tools.resolve(path)).map(\.path) ?? path
+      var input = args
+      if call.name != "Bash" {
+        guard let path = args["file_path"] as? String else {
+          return try finish(.init(text: "Missing file_path", isError: true))
+        }
+        let resolved: URL
+        do {
+          resolved = try tools.resolve(path)
+        } catch {
+          return try finish(.init(text: error.localizedDescription, isError: true))
+        }
+        input["file_path"] = resolved.path
       }
-      guard try approve(call, tool: call.name, details: details) else {
+      let approvalDetails: JSON =
+        call.name == "Bash"
+        ? ["cwd": directory.path, "command": (args["command"] as? String) ?? "", "input": input]
+        : ["cwd": directory.path, "input": input]
+      guard try approve(call, tool: call.name, details: approvalDetails) else {
         return try finish(.init(text: "The user declined this \(call.name) call.", isError: true))
       }
     }
@@ -242,6 +255,7 @@ extension AgentCall {
       """
     for name in ["AGENTS.md", "CLAUDE.md"] {
       let url = directory.appendingPathComponent(name)
+      guard LoomResources.isContainedRegularFile(url, within: directory) else { continue }
       if let data = try? Data(contentsOf: url), data.count <= 64_000 {
         text += "\n\n# Project instructions (\(name))\n" + String(decoding: data.prefix(16_000), as: UTF8.self)
         break

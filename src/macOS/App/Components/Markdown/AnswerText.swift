@@ -67,7 +67,11 @@ enum Markdown {
 
   /// Inline Markdown with styled code spans and links, cached across streaming re-renders.
   static func inline(_ value: String) -> AttributedString {
-    inlineCache.getOrInsert(value, cost: max(1, value.utf8.count)) {
+    let fontKey =
+      (UserDefaults.standard.string(forKey: FontSettings.codeKey) ?? "")
+      + "|" + (UserDefaults.standard.string(forKey: FontSettings.sizeKey) ?? "")
+    let cacheKey = fontKey + "\0" + value
+    return inlineCache.getOrInsert(cacheKey, cost: max(1, cacheKey.utf8.count)) {
       var text =
         (try? AttributedString(
           markdown: value, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))

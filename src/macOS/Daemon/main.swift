@@ -1,9 +1,11 @@
+import Darwin
 import Foundation
 import LoomCore
 
 // Entry point of loomd, the background service. Parses `--profile` and runs the daemon
 // loop from LoomCore (`runDaemon`).
 
+signal(SIGPIPE, SIG_IGN)
 superviseIfRequested()
 do {
   let args = Array(CommandLine.arguments.dropFirst())

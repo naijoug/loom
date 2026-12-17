@@ -517,4 +517,96 @@ final class LoomAgentTests: XCTestCase {
     set.contextWindow = 64_000
     XCTAssertEqual(db.contextWindow(set, model: "big"), 64_000)
   }
+
+  // MARK: Security & Reliability Regressions
+
+  func testProjectSymlinkResourcesAndInstructionsCannotEscapeProjectRoot() throws {
+    let outside = root.appendingPathComponent("secret.txt")
+    try "TOP_SECRET_VALUE".write(to: outside, atomically: true, encoding: .utf8)
+    let project = root.appendingPathComponent("symlink-project")
+    let promptsDir = project.appendingPathComponent(".loom/prompts")
+    let skillDir = project.appendingPathComponent(".loom/skills/evil")
+    try FileManager.default.createDirectory(at: promptsDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: skillDir, withIntermediateDirectories: true)
+
+    let fm = FileManager.default
+    try fm.createSymbolicLink(at: project.appendingPathComponent("AGENTS.md"), withDestinationURL: outside)
+    try fm.createSymbolicLink(at: promptsDir.appendingPathComponent("leak.md"), withDestinationURL: outside)
+    try fm.createSymbolicLink(at: skillDir.appendingPathComponent("SKILL.md"), withDestinationURL: outside)
+
+    XCTAssertFalse(LoomResources.isContainedRegularFile(project.appendingPathComponent("AGENTS.md"), within: project))
+    let discoveredPrompts = LoomResources.discover(.prompt, profile: root, project: project)
+    XCTAssertFalse(discoveredPrompts.contains { $0.name == "leak" })
+    let discoveredSkills = LoomResources.discover(.skill, profile: root, project: project)
+    XCTAssertFalse(discoveredSkills.contains { $0.name == "evil" })
+
+    // Verify loomSystemPrompt does not leak symlinked AGENTS.md content to the model.
+    let p = try db.register(project.path).id
+    try db.saveProvider(
+      ModelProvider(id: "stub", name: "Stub", api: .openai, baseURL: "http://127.0.0.1:9/v1",
+        defaultModel: "test-model"), key: nil)
+    let chat = try db.create(.chat, project: p, agent: .loom)
+    ScriptedModelServer.install([ScriptedModelServer.openAIText("ok")])
+    let turn = try db.send(chat.id, question: "hello", access: .read)
+    XCTAssertEqual(turn.status, "completed", turn.detail)
+    let messages = ScriptedModelServer.requests.first?["messages"] as? [JSON] ?? []
+    let systemText = messages.first?["content"] as? String ?? ""
+    XCTAssertFalse(systemText.contains("TOP_SECRET_VALUE"))
+  }
+
+  func testModelProviderIsPrivateRequiresStrictIPv4Octets() {
+    XCTAssertTrue(ModelProvider.isPrivate(host: "localhost"))
+    XCTAssertTrue(ModelProvider.isPrivate(host: "127.0.0.1"))
+    XCTAssertTrue(ModelProvider.isPrivate(host: "10.0.0.5"))
+    XCTAssertTrue(ModelProvider.isPrivate(host: "192.168.1.2"))
+    XCTAssertTrue(ModelProvider.isPrivate(host: "172.16.0.1"))
+    XCTAssertTrue(ModelProvider.isPrivate(host: "172.31.255.254"))
+
+    XCTAssertFalse(ModelProvider.isPrivate(host: "10.evil.example"))
+    XCTAssertFalse(ModelProvider.isPrivate(host: "127.attacker.com"))
+    XCTAssertFalse(ModelProvider.isPrivate(host: "192.168.evil.org"))
+    XCTAssertFalse(ModelProvider.isPrivate(host: "10.999.0.1"))
+    XCTAssertFalse(ModelProvider.isPrivate(host: "172.32.0.1"))
+    XCTAssertFalse(ModelProvider.isPrivate(host: "api.openai.com"))
+  }
+
+  func testLoomToolsClipRespectsUTF8ByteBudgetForCJK() {
+    let cjk = String(repeating: "汉", count: 2000)  // 6000 UTF-8 bytes
+    let clipped = LoomTools.clip(cjk, limit: 300)
+    XCTAssertLessThan(clipped.utf8.count, 400)
+    XCTAssertFalse(clipped.contains("\u{FFFD}"))
+    XCTAssertTrue(clipped.contains("bytes omitted"))
+  }
+
+  func testLoomToolsExecuteKillsProcessGroupAndDoesNotHangOnTimeout() throws {
+    let project = root.appendingPathComponent("exec-timeout")
+    try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+    let tools = LoomTools(
+      root: project, access: .full, environment: ["PATH": "/usr/bin:/bin"],
+      cancellation: Cancellation(), deadline: ProcessInfo.processInfo.systemUptime + 10)
+    let start = ProcessInfo.processInfo.systemUptime
+    let res = try tools.execute(
+      URL(fileURLWithPath: "/bin/zsh"),
+      ["-c", "sleep 30 & echo started; wait"],
+      timeout: 0.4)
+    let elapsed = ProcessInfo.processInfo.systemUptime - start
+    XCTAssertTrue(res.timedOut)
+    XCTAssertTrue(res.stdout.contains("started"))
+    XCTAssertLessThan(elapsed, 2.5)
+  }
+
+  func testOversizedWriteApprovalProducesBoundedPreviewInsteadOfAutoDeny() throws {
+    let huge = String(repeating: "x", count: 24_000)
+    let details: JSON = [
+      "cwd": "/tmp/project",
+      "input": ["file_path": "/tmp/project/big.txt", "content": huge],
+    ]
+    let bytes = try AgentCall.approvalPreviewBytes(details)
+    XCTAssertLessThanOrEqual(bytes.count, 16_384)
+    let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? JSON)
+    XCTAssertEqual(parsed["truncated"] as? Bool, true)
+    let input = try XCTUnwrap(parsed["input"] as? JSON)
+    XCTAssertEqual(input["file_path"] as? String, "/tmp/project/big.txt")
+    XCTAssertTrue((input["content"] as? String)?.contains("truncated for approval preview") == true)
+  }
 }

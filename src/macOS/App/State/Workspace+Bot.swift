@@ -38,6 +38,7 @@ extension Workspace {
       do {
         let bot = try await Task.detached { try db.openBot(id) }.value
         if let i = bots.firstIndex(where: { $0.id == bot.id }) { bots[i] = bot } else { bots.append(bot) }
+        syncBotAccess(bot)
         if kind != .chat { change(.chat) }
         reload()
         select(bot.conversation)
@@ -75,6 +76,7 @@ extension Workspace {
       do {
         let saved = try await Task.detached { try db.saveBot(bot) }.value
         if let i = bots.firstIndex(where: { $0.id == saved.id }) { bots[i] = saved }
+        syncBotAccess(saved)
         if saved.conversation == nil { openBot(saved.id) }
       } catch { self.error = error.localizedDescription }
     }
