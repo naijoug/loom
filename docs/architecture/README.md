@@ -81,7 +81,7 @@ loom/
 │   │   ├── Daemon/        loomd 入口
 │   │   ├── CLI/           loom：main.swift 路由，Commands/ 每组命令一个文件，Support/ 参数解析
 │   │   ├── UITests/       XCUITest（LoomUITests）
-│   │   ├── Packaging/     loomd 的 LaunchAgent plist
+│   │   ├── Packaging/     loomd 的 LaunchAgent plist、App 的 Sparkle 配置 Loom-Info.plist
 │   │   ├── project.yml    XcodeGen 规格
 │   │   └── LoomDesktop.xcodeproj
 │   └── TestSupport/
@@ -99,6 +99,7 @@ loom/
 | --- | --- | --- |
 | `loom`、`loomd`、`LoomCoreTests` | `swift build` / `swift test` | `.build/debug/` |
 | `Loom.app`（内含 `Contents/Library/LaunchServices/loomd`、`Contents/Helpers/loom` 与 plist） | `scripts/debug.sh build` 或 Xcode 的 Loom scheme | `.build/desktop/Build/Products/Debug/` |
+| 发布包 `Loom-<版本>.dmg`、`.zip`、`appcast.xml` | `scripts/release.sh [--notarize]`：Release 通用二进制（arm64 + x86_64），由内到外以 Developer ID 和 Hardened Runtime 签名，可选公证装订，再生成 DMG 与 Sparkle 更新源；公开配置在 `scripts/release-config.sh` | `.build/release/dist/Loom-<版本>-<构建号>/` |
 | `RuntimeHost` | 验收脚本内 `swift build --package-path src/TestSupport/RuntimeHost` | 该包自己的 `.build/` |
 
 修改 `src/macOS/project.yml` 后在 `src/macOS/` 下运行 `xcodegen generate` 重新生成工程。

@@ -13,6 +13,10 @@ packages:
     revision: 5c83a9d214e7354697624c11deb4e488bdcfabad
   NativeCore:
     path: ../..
+  # In-app updates (Release builds only; Debug has no feed). Same version as DiskHog.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.0
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -41,6 +45,7 @@ targets:
         embed: false
       - package: NativeCore
         product: LoomCore
+      - package: Sparkle
     postBuildScripts:
       - name: Embed loomd
         inputFiles: ["$(BUILT_PRODUCTS_DIR)/loomd"]
@@ -60,6 +65,9 @@ targets:
         PRODUCT_NAME: Loom
         PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native
         GENERATE_INFOPLIST_FILE: YES
+        # Sparkle keys; merged into the generated Info.plist.
+        INFOPLIST_FILE: Packaging/Loom-Info.plist
+        LOOM_UPDATE_FEED: https://github.com/naijoug/loom/releases/latest/download/appcast.xml
         # App/Resources/AppIcon.icon (Icon Composer); Xcode also derives the pre-macOS 26 icon.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
@@ -70,6 +78,8 @@ targets:
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: com.naijoug.loom.native.debug
           INFOPLIST_KEY_CFBundleDisplayName: Loom Dev
+          # No feed: Debug builds never check for or install updates.
+          LOOM_UPDATE_FEED: ""
   LoomDaemon:
     type: tool
     platform: macOS
