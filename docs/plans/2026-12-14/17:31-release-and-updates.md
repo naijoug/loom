@@ -1,6 +1,6 @@
 # 发布包与版本更新
 
-状态：方案已定（2026-12-14）：Developer ID 签名 + 公证、GitHub Releases、Sparkle 2。T1、T3、T5 已在工作树实现（2026-12-15，见第 8 节）；T2、T4、T6 待账号就绪。
+状态：方案已定（2026-12-14）：Developer ID 签名 + 公证、GitHub Releases、Sparkle 2。T1、T3、T5 已在工作树实现（2026-12-15，见第 8 节）；T2、T4 已实现并完成本机更新测试，未公证（2026-12-17，见第 9 节）；T6 未开始。
 
 ## 1. 目标与验收
 
@@ -39,12 +39,22 @@
 
 **已决定（2026-12-14）**：D1=a、D3=a。D2 未单独回答，按建议取 a（GitHub Releases）。下文标「D1=b」「D3=b」的段落作为备选保留，不实施。
 
-实施前还需要你本人准备（涉及账号，按 `/Users/guojian/Workspace/naijoug/AGENTS.md` 执行，不由 Agent 代办）：
+**签名身份（2026-12-17 决定）**：与 DiskHog 共用本机钥匙串已配置的 Developer ID Application 身份（`<Developer ID Team> (<TEAM_ID>)`，`DEVELOPMENT_TEAM` 由环境变量、`~/.config/naijoug/apple-release.env` 或钥匙串自动解析）。这是团队名义的身份，`~/Workspace/naijoug/AGENTS.md` 默认按个人项目处理账号，此处是你对本项目的明确选择，作为例外记录。
 
-1. Apple Developer Program 会员，以及 Team ID。
-2. 在本机钥匙串创建「Developer ID Application」证书；CI 用时另导出 .p12。
-3. 公证凭据：App Store Connect API key（推荐），或 Apple ID + App 专用密码，用 `xcrun notarytool store-credentials` 存进钥匙串。
+实施前还需要你本人准备（涉及账号，按 `~/Workspace/naijoug/AGENTS.md` 执行，不由 Agent 代办）：
+
+1. ~~Apple Developer Program 会员，以及 Team ID。~~ 已具备：本机钥匙串已配置对应 Developer ID Team（`<TEAM_ID>`）。
+2. ~~在本机钥匙串创建「Developer ID Application」证书~~ 本机已有；CI 用时另导出 .p12。
+3. 公证凭据：App Store Connect API key（推荐），或 Apple ID + App 专用密码，用 `xcrun notarytool store-credentials` 存进钥匙串。先确认 DiskHog 配置里的 `loom-beta-notary` 是否可用（见下）。
 4. 确认 `naijoug/loom` 是否公开。若不公开，appcast 和下载包需放到一个公开的发布仓库或 GitHub Pages，`SUFeedURL` 随之改变。
+
+**参考实现（2026-12-16 核实）**：同一作者的 DiskHog（`~/Workspace/naijoug/diskhog`）已按同一方案发布到 1.3.0。
+
+- `/Applications/DiskHog.app` 由本机钥匙串配置的 Developer ID Application 身份（`<Developer ID Team> (<TEAM_ID>)`）签名，开启 Hardened Runtime。`spctl` 结果为 Notarized Developer ID，公证票据已装订。
+- 本机钥匙串已有这张 Developer ID 证书。Loom 已决定使用同一身份，上面第 1、2 项已经具备。
+- 更新用 Sparkle：`SUFeedURL` 指向 `https://github.com/naijoug/diskhog/releases/latest/download/appcast.xml`，`SURequireSignedFeed`、`SUVerifyUpdateBeforeExtraction` 开启，每 6 小时检查一次，不自动安装（`SUAllowsAutomaticUpdates` 为 false）。EdDSA 私钥在钥匙串里，账户名 `com.diskhog.DiskHog`；Loom 需要另生成一把（建议账户 `com.naijoug.loom.native`），不与 DiskHog 共用。
+- 脚本可直接借用：`release-config.sh`（只放公开配置，凭据都在钥匙串）、`build-release.sh`（构建时关闭 Xcode 签名，之后由脚本统一签名）、`sign-sparkle.sh`（按由内到外的顺序签 Sparkle 的 XPC、Autoupdate、Updater.app，不用 `--deep`）、`notarize-and-staple.sh`（先提交再等待，保存提交 ID 以便中断后查询）、`prepare-updates.sh`（核对公钥与 feed、要求 arm64 + x86_64 通用二进制、`generate_appcast` 并校验签名）、`release-assets.py`（上传为 GitHub 草稿）。Loom 还要对内嵌的 `loomd`、`loom` 按同样方式签名。
+- DiskHog 的 `release-config.sh` 默认公证配置名为 `loom-beta-notary`，说明这个钥匙串配置可能本来就是为 Loom 建的。是否仍然有效，要运行 `xcrun notarytool history --keychain-profile loom-beta-notary` 才能确认；该命令会连接 Apple，由你执行。
 
 不依赖账号、可以先做的：T1、T3、T5 全部；T2 的脚本和 `project.yml` Release 配置（先用临时签名跑通，拿到证书后切换）；T4 的 Sparkle 集成与本机 appcast 测试（EdDSA 密钥本机生成即可）。T6 和真实公证放在账号就绪之后。
 
@@ -113,7 +123,7 @@
   - 新 workflow `release.yml`，在 `macos-15` 运行器上执行 `scripts/release.sh`。
   - 证书（.p12）、公证凭据（App Store Connect API key）、Sparkle 私钥都放 GitHub Actions secrets，运行时导入临时钥匙串，用完删除。
   - `gh release create` 上传 dmg、zip 和 `appcast.xml`，Release 说明取 tag 注释或 `CHANGELOG.md`。
-  - 这一步涉及外部账号，操作前按 `/Users/guojian/Workspace/naijoug/AGENTS.md` 执行；首次配置 secrets 由你本人在 GitHub 网页完成。
+  - 这一步涉及外部账号，操作前按 `~/Workspace/naijoug/AGENTS.md` 执行；首次配置 secrets 由你本人在 GitHub 网页完成。
 - **验证**：先推 `v0.0.1-rc1` 预发布 tag 跑通全流程，下载 Release 包在干净账号上安装并从更旧的测试版升级。
 
 ### T7 文档
@@ -142,7 +152,7 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 
 ## 8. 实施记录（2026-12-15，T1、T3、T5）
 
-已在工作树实现，未提交。
+已实现并提交。
 
 - **T1**：`VERSION`（`0.1.0`）、[LoomVersion.swift](../../../src/Core/LoomCore/Release/LoomVersion.swift)（`0.1.0 (1)`）、`project.yml` 的 `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION`；`scripts/set-version.sh VERSION [BUILD]` 一次改写三处并重新生成工程。`loom --version`、`loomd --version`；`hello` 与 `runtime.info` 返回 `version`、`build`；`loom runtime info` 加 `client` 字段。「关于 Loom」由 Info.plist 自动显示版本。
 - **T3**：`project.yml` 新增「Embed loom CLI」，把 `loom` 拷进 `Contents/Helpers/loom`。设置页「版本与命令行」可安装、移除或改指向 `~/.local/bin/loom` 符号链接（[CommandLineInstaller.swift](../../../src/Core/LoomCore/Release/CommandLineInstaller.swift)）。`startHelper` 先解析符号链接再找 `loomd`。
@@ -168,3 +178,32 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 - 有存活终端时的「关闭终端并切换」，以及 launchd（`KeepAlive`）重启路径：本机构建为临时签名，走的是 App 直接启动的回退路径。需在 T2 正式签名后验证。
 - 旧 `loomd` 的「重启后台服务」（SIGTERM）路径没有实测。
 
+
+## 9. 实施记录（2026-12-17，T2、T4）
+
+已实现并提交，未公证。
+
+- **T4**：`project.yml` 引入 Sparkle `2.10.0`（与 DiskHog 一致，`exactVersion`）。新增 [Loom-Info.plist](../../../src/macOS/Packaging/Loom-Info.plist)：`SUFeedURL` 取构建设置 `LOOM_UPDATE_FEED`（Release 为 `https://github.com/naijoug/loom/releases/latest/download/appcast.xml`，Debug 为空），`SUPublicEDKey`、`SURequireSignedFeed`、`SUVerifyUpdateBeforeExtraction`，每天自动检查，不静默安装，不上报系统信息。EdDSA 私钥在登录钥匙串（账户 `com.naijoug.loom.native`），不进仓库。[Updater.swift](../../../src/macOS/App/State/Updater.swift) 校验 Info.plist 配置（https，或本机 http；32 字节公钥），配置不全时不启动 Sparkle。菜单「Loom › 检查更新…」；设置「通用」新增「更新」行：自动检查开关、检查更新按钮、上次检查时间。
+- **T2**：[release.sh](../../../scripts/release.sh) 与 [release-config.sh](../../../scripts/release-config.sh)。检查 `VERSION`/`project.yml`/`LoomVersion.swift` 一致 → Release 通用二进制构建（不签名）→ 由内向外签名（Sparkle 的 XPC、`Autoupdate`、`Updater.app`、框架、`loomd`、`loom`、App；Hardened Runtime + 时间戳，不用 `--deep`）→ 校验团队、时间戳、runtime、无 `get-task-allow`、双架构、两个工具能输出版本 → 可选 `--notarize`（提交、保存回执、staple、校验）→ zip、DMG（签名，可选公证）→ `generate_appcast` 与 `sign_update --verify` → `SHA256SUMS`、`release-metadata.txt`。输出在 `.build/release/dist/Loom-<版本>-<构建号>/`。`--feed`、`--download-prefix`、`--bundle-id`、`--out` 仅供测试，不能与 `--notarize` 同用。
+
+与计划的差异：
+
+- 没有用 `xcodebuild archive` + `-exportArchive`：改为构建后手动由内向外签名，与 DiskHog 的做法一致，签名范围和 Sparkle 内部组件的处理更可控。
+- 签名身份沿用本机钥匙串配置的 Developer ID Application（`<TEAM_ID>`），见第 3 节「签名身份」；脚本不硬编码团队名或 Team ID，支持环境变量、`~/.config/naijoug/apple-release.env` 或钥匙串自动解析。
+- Debug 构建不配置 feed，不检查也不安装更新。
+
+验证：
+
+- `swift test` 107 项、1 项跳过、0 失败；`swift build`、`scripts/debug.sh build` 通过。
+- 测试发布（改 bundle ID 为 `com.naijoug.loom.native.updatetest`，feed 指向 `http://127.0.0.1:8765`）：`0.1.0 (1)` 与 `0.1.1 (2)` 两次 `release.sh` 都通过全部签名校验，DMG、zip、appcast 生成。之后版本已改回 `0.1.0 (1)`。
+- 真实更新：解压 `0.1.0` 运行，菜单「检查更新…」弹出「Loom 0.1.1 is now available」，安装后下载 zip、校验通过、重启。磁盘上的包为 `0.1.1 (2)`，团队 ID 与签发身份一致（`<TEAM_ID>`）；设置页显示 `0.1.1 (2)`、上次检查时间。截图在 `.designs/release-2026-12-17/`。
+- 篡改：给 zip 追加一个字节后 `sign_update --verify` 失败。
+- 未公证的测试包被 Gatekeeper 拒绝（`Unnotarized Developer ID`），符合预期，公证后才能分发。
+
+未验证：
+
+- 公证：需先确认 `xcrun notarytool history --keychain-profile loom-beta-notary` 可用，再运行 `scripts/release.sh --notarize`。这一步用你的 Apple 账号联系 Apple，未经确认没有运行。
+- 通过 Sparkle 界面安装被篡改的包（只用 `sign_update` 验证了签名会失败）。
+- 关闭「自动检查」后用网络日志确认没有请求。
+- Sparkle 重启后的 `loomd` 切换（T5）：Sparkle 重启 App 时不带启动时的环境变量，测试包丢了临时 `LOOM_DATA_DIR`，改连默认资料目录并拉起了新 `loomd`（已停掉，资料目录只有 `-shm` 被打开过）。临时目录里的旧 `loomd` 没有经历切换。需在 /Applications 里的正式签名包上验证。
+- T6（CI 与上传 GitHub Release）、launchd/SMAppService 路径。

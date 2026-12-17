@@ -62,7 +62,7 @@ src/macOS/App/
 | 位置 | 内容 |
 | --- | --- |
 | [main.swift](../../src/macOS/App/main.swift) | `LoomApp` 入口、单窗口与菜单命令 |
-| [State/Workspace.swift](../../src/macOS/App/State/Workspace.swift) | 存储状态、轮询 `loomd`、页面与会话选择；行为分在 `Workspace+Timeline`（消息流加载与跟随）、`+Sending`（发送、重试、停止、下一轮队列）、`+Attention`（审批与关注状态）、`+Agents`（Agent、环境、模型）、`+Projects`（项目、引用源码、文件索引）、`+Runtime`（`loomd` 版本、升级后切换到包内 `loomd`） |
+| [State/Workspace.swift](../../src/macOS/App/State/Workspace.swift) | 存储状态、轮询 `loomd`、页面与会话选择；行为分在 `Workspace+Timeline`（消息流加载与跟随）、`+Sending`（发送、重试、停止、下一轮队列）、`+Attention`（审批与关注状态）、`+Agents`（Agent、环境、模型）、`+Projects`（项目、引用源码、文件索引）、`+Runtime`（`loomd` 版本、升级后切换到包内 `loomd`）。[State/Updater.swift](../../src/macOS/App/State/Updater.swift) 持有唯一的 Sparkle 更新器：Release 构建每天检查一次，菜单「Loom → 检查更新…」可手动检查，安装前询问；Debug 构建的 `SUFeedURL` 为空，不启动更新器 |
 | [Window/](../../src/macOS/App/Window/) | `WorkspaceView` 页面切换与错误提示、`SidebarView`、`PageHeader` |
 | [Features/Conversations/Chat/](../../src/macOS/App/Features/Conversations/Chat/) | Chat 页：消息流、输入框停靠区、空白页 |
 | [Features/Conversations/Shared/TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
@@ -71,7 +71,7 @@ src/macOS/App/
 | [Features/Conversations/Composer/](../../src/macOS/App/Features/Conversations/Composer/) | 输入框、排队条、@ 文件弹窗，`Pickers/` 为项目、Agent、模型、权限弹出面板 |
 | [Components/Markdown/](../../src/macOS/App/Components/Markdown/) | 回答的 Markdown 分块排版：列表、表格、提示块、代码高亮、diff |
 | [Features/Terminals/](../../src/macOS/App/Features/Terminals/) | 终端启动页、会话标签、SwiftTerm 视图（`NativeTerminalView` 同时编入 UITests） |
-| [Features/Settings/](../../src/macOS/App/Features/Settings/) | Agent 设置、测试连接、添加 ACP Agent、模型服务商（`ProviderSettings`：预设、编辑、测试、删除，Key 只写不读）、通知分区；「版本与命令行」分区显示 App 与 `loomd` 版本、等待切换的原因（关闭终端可立即切换），并把包内 `Contents/Helpers/loom` 链接到 `~/.local/bin/loom`（只替换符号链接，不覆盖普通文件；PATH 里没有该目录时给出提示） |
+| [Features/Settings/](../../src/macOS/App/Features/Settings/) | Agent 设置、测试连接、添加 ACP Agent、模型服务商（`ProviderSettings`：预设、编辑、测试、删除，Key 只写不读）、通知分区；「版本与命令行」分区显示 App 与 `loomd` 版本、更新（自动检查开关、立即检查、上次检查时间）、等待切换的原因（关闭终端可立即切换），并把包内 `Contents/Helpers/loom` 链接到 `~/.local/bin/loom`（只替换符号链接，不覆盖普通文件；PATH 里没有该目录时给出提示） |
 | [Features/Attention/](../../src/macOS/App/Features/Attention/) | `AttentionCenter`：比较两次状态，发系统通知（审批带允许和拒绝按钮）、更新 Dock 角标、处理通知点击；状态点 `AttentionIndicator`；菜单栏面板 |
 | [Components/](../../src/macOS/App/Components/) | 设计系统、各 Agent 的图标与配色、运行动画、共用小控件 |
 | [Resources/AppIcon.icon](../../src/macOS/App/Resources/AppIcon.icon) | 应用图标：深色底（`#1C1D2A`）上斜向编织的 3×3 平纹，经线 `#7B7BFF`、纬线 `#5A5AE0` 上下交错，寓意 Loom（织布机）把多个 Agent 织到一起。图层是 SVG，Xcode 编译为 `Assets.car`，并为 macOS 26 之前的系统生成 `AppIcon.icns`。`project.yml` 用 `fileTypes.icon` 把 `.icon` 当作单个资源，`ASSETCATALOG_COMPILER_APPICON_NAME` 设为 `AppIcon`。生成脚本与预览在 `.designs/app-icon-2026-12-14/` |

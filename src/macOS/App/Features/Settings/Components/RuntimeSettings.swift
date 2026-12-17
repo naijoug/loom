@@ -2,9 +2,10 @@ import AppKit
 import LoomCore
 import SwiftUI
 
-/// Settings section for versions (App and loomd) and the bundled `loom` command-line tool.
+/// Settings section for versions (App and loomd), updates and the bundled `loom` command-line tool.
 struct RuntimeSettings: View {
   @ObservedObject var workspace: Workspace
+  @ObservedObject private var updater = Updater.shared
   @State private var installer = CommandLineInstaller.bundled(in: Bundle.main.bundleURL)
   @State private var state = CommandLineInstaller.State.unavailable
   @State private var failure: String?
@@ -17,6 +18,9 @@ struct RuntimeSettings: View {
           Text(LoomVersion.current.description).font(Typo.mono).foregroundStyle(Palette.text2)
             .textSelection(.enabled)
         }
+        divider
+        row("更新", detail: updateDetail) { updateAction }
+          .accessibilityIdentifier("app-updates")
         divider
         row("后台服务 loomd", detail: runtimeDetail) { runtimeAction }
           .accessibilityIdentifier("runtime-version")
@@ -38,6 +42,32 @@ struct RuntimeSettings: View {
       }
     }
     .onAppear { state = installer.state }
+  }
+
+  // MARK: Updates
+
+  private var updateDetail: String {
+    if let reason = updater.unavailableReason { return reason }
+    let last = updater.lastCheck.map {
+      "上次检查：" + $0.formatted(date: .abbreviated, time: .shortened)
+    }
+    let schedule = updater.automaticChecks ? "每天自动检查，安装前会询问" : "不自动检查"
+    return [schedule, last].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  @ViewBuilder private var updateAction: some View {
+    if updater.isAvailable {
+      HStack(spacing: 10) {
+        Toggle(
+          "自动检查",
+          isOn: Binding(get: { updater.automaticChecks }, set: { updater.setAutomaticChecks($0) })
+        )
+        .toggleStyle(.switch).controlSize(.small)
+        Button("检查更新") { updater.check() }
+          .buttonStyle(.loom(small: true))
+          .disabled(!updater.canCheck)
+      }
+    }
   }
 
   // MARK: loomd

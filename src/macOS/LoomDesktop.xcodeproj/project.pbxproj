@@ -40,6 +40,7 @@
 		442774688EEFC55E2D7172E6 /* AttentionCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8CE764341AEF771B837CAD4 /* AttentionCenter.swift */; };
 		45E8FD460999AC577D86B6B5 /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7406C265842A48D8DC410499 /* LoomCore */; };
 		4A8C147E836AE98861E9A002 /* FiraCode-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1937D1122E12A03AB4F620B6 /* FiraCode-SemiBold.ttf */; };
+		4B837376568306305FCC89AF /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 0A5F30576D0688A17BA5C5C2 /* Sparkle */; };
 		4CFF21DD64E8CF1E32C846F1 /* ButtonStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB502B3547FCBB92464E773B /* ButtonStyles.swift */; };
 		4D97FBA1317FEAF7F9F8F184 /* DiffView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8EA50BEE78BDA37F0CAD9B /* DiffView.swift */; };
 		4E3C9B219D603E24A17EBA75 /* ChatTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1594E027F9B161BA65814254 /* ChatTurn.swift */; };
@@ -106,6 +107,7 @@
 		E0E55EF954E971626316AA54 /* ProjectCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451B561FF63A8FAADE5AA93B /* ProjectCommands.swift */; };
 		E1036160D2F2A30409162FA2 /* AgentChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A7FC452D4899CD310A0383 /* AgentChoice.swift */; };
 		E48A1326B744DEB0BA86BFF3 /* UsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF91A2DE67AD3C6BAD8A40B1 /* UsageTests.swift */; };
+		E6EA5AA8F0E53E903ADCA175 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = B78665D4CB53BCCB8DD14DC7 /* Updater.swift */; };
 		E7F12205B8494AB1F203B7D5 /* LoomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3D5AB4274082ADFCE72AF9C9 /* LoomCore */; };
 		F503EA6962BD4415274AC61E /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 59C77F644720BA8883A77F2C /* SwiftTerm */; };
 		F99C62A7AE6A1CED7FCCBB26 /* com.naijoug.loom.loomd.plist in CopyFiles */ = {isa = PBXBuildFile; fileRef = 0AE16BB4502AADD473E183D4 /* com.naijoug.loom.loomd.plist */; };
@@ -222,6 +224,7 @@
 		B37C63C27335D9B7C5D896B5 /* AgentCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentCommands.swift; sourceTree = "<group>"; };
 		B3E8F56CC9FE8A29BB4FEEE1 /* NativeTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTerminalView.swift; sourceTree = "<group>"; };
 		B584C9FB076E8693087B426B /* AppIcon.icon */ = {isa = PBXFileReference; path = AppIcon.icon; sourceTree = "<group>"; };
+		B78665D4CB53BCCB8DD14DC7 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		BFEC8CC1410480136E5ED5A6 /* ApprovalCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalCard.swift; sourceTree = "<group>"; };
 		C153D531B4E23684A099F654 /* ApprovalLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalLink.swift; sourceTree = "<group>"; };
 		C3172E842AB3E1BB993469EB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -281,6 +284,7 @@
 			files = (
 				0647CA9788DC787DC0BB2357 /* SwiftTerm in Frameworks */,
 				E7F12205B8494AB1F203B7D5 /* LoomCore in Frameworks */,
+				4B837376568306305FCC89AF /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -478,6 +482,7 @@
 		8676DA6EB763AA8A5C198BDE /* State */ = {
 			isa = PBXGroup;
 			children = (
+				B78665D4CB53BCCB8DD14DC7 /* Updater.swift */,
 				EF81A43BFAC5014E8CE69FA6 /* Workspace.swift */,
 				819F5AEFD141B093FA9118B1 /* Workspace+Agents.swift */,
 				A7D1E1D9631B828498218FE0 /* Workspace+Attention.swift */,
@@ -726,6 +731,7 @@
 			packageProductDependencies = (
 				235EB78223E35AB46454F19A /* SwiftTerm */,
 				3D5AB4274082ADFCE72AF9C9 /* LoomCore */,
+				0A5F30576D0688A17BA5C5C2 /* Sparkle */,
 			);
 			productName = LoomDesktop;
 			productReference = 963C9562E58022F6638B9A90 /* Loom.app */;
@@ -785,6 +791,7 @@
 			mainGroup = 7CC0F36114125A754F7D2530;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				0EC48B632269385BB622AE92 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				05BC6B0F7DFE33C2EE7BA8E1 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 				DBC5F881F2BF33A41A13459F /* XCLocalSwiftPackageReference "../.." */,
 			);
@@ -934,6 +941,7 @@
 				10664CBEF4199808B3D3F67F /* TranscriptScroll.swift in Sources */,
 				DA8D8FD84F69D866424F998A /* TurnChanges.swift in Sources */,
 				669C6B468C8C32CB202092E3 /* TurnFooter.swift in Sources */,
+				E6EA5AA8F0E53E903ADCA175 /* Updater.swift in Sources */,
 				060CCF6C7E8161D3351C0342 /* UsageViews.swift in Sources */,
 				D9ACD68B7C54A67F2B2A7303 /* Utilities.swift in Sources */,
 				7DBD105FC15B8D065B8015A1 /* Workspace+Agents.swift in Sources */,
@@ -1032,11 +1040,13 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Packaging/Loom-Info.plist";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				LOOM_UPDATE_FEED = "https://github.com/naijoug/loom/releases/latest/download/appcast.xml";
 				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native;
 				PRODUCT_NAME = Loom;
 				SDKROOT = macosx;
@@ -1050,12 +1060,14 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Packaging/Loom-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Loom Dev";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				LOOM_UPDATE_FEED = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.naijoug.loom.native.debug;
 				PRODUCT_NAME = Loom;
 				SDKROOT = macosx;
@@ -1324,9 +1336,22 @@
 				revision = 5c83a9d214e7354697624c11deb4e488bdcfabad;
 			};
 		};
+		0EC48B632269385BB622AE92 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.10.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0A5F30576D0688A17BA5C5C2 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0EC48B632269385BB622AE92 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
 		235EB78223E35AB46454F19A /* SwiftTerm */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 05BC6B0F7DFE33C2EE7BA8E1 /* XCRemoteSwiftPackageReference "SwiftTerm" */;

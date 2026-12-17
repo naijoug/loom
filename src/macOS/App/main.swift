@@ -3,7 +3,7 @@ import SwiftUI
 
 // Entry point of Loom.app. Starts the supervisor hook, then declares the single main window
 // (Window/WorkspaceView), the menu commands (new conversation, Chat / Research / Terminal,
-// Agent settings) and the menu bar extra. App state lives in State/Workspace; the pages live
+// Agent settings, Check for Updates) and the menu bar extra. Updates run through State/Updater. App state lives in State/Workspace; the pages live
 // in Features/, and views shared by several pages live in Components/.
 
 superviseIfRequested()
@@ -13,6 +13,7 @@ LoomApp.main()
 struct LoomApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   @StateObject private var workspace = Workspace()
+  @StateObject private var updater = Updater.shared
   @AppStorage(AttentionSettings.menuBar) private var menuBar = "active"
   @AppStorage(FontSettings.interfaceKey) private var interfaceFont = FontSettings.defaultInterface.rawValue
   @AppStorage(FontSettings.codeKey) private var codeFont = FontSettings.defaultCode.rawValue
@@ -34,6 +35,11 @@ struct LoomApp: App {
     .defaultSize(width: 1280, height: 820)
     .windowStyle(.hiddenTitleBar)
     .commands {
+      CommandGroup(after: .appInfo) {
+        if updater.isAvailable {
+          Button("检查更新…") { updater.check() }.disabled(!updater.canCheck)
+        }
+      }
       CommandGroup(replacing: .newItem) {
         Button("新对话") { workspace.newConversation() }.keyboardShortcut("n")
       }
