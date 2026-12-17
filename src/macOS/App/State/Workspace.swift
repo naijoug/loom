@@ -177,6 +177,7 @@ struct SourcePreview {
       guard kind == .chat else { return .read }
       guard let selected else { return newAccess }
       if let mode = sessionAccess[selected] { return mode }
+      if let bot = bot(for: selected) { return bot.access }
       let key = "chatAccess.\(profile).\(selected)"
       return UserDefaults.standard.string(forKey: key) == AccessMode.auto.rawValue ? .auto : .ask
     }
@@ -187,6 +188,10 @@ struct SourcePreview {
       UserDefaults.standard.set(restored.rawValue, forKey: "chatAccess.\(profile).\(selected)")
       sessionAccess[selected] = newValue
     }
+  }
+  func syncBotAccess(_ bot: Bot) {
+    guard let conversation = bot.conversation else { return }
+    sessionAccess[conversation] = bot.access
   }
   /// The mode a send uses: an agent without the chosen mode falls back to ask.
   func access(for agent: Agent) -> AccessMode { agent.supports(access) ? access : .ask }

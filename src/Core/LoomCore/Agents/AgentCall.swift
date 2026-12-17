@@ -78,8 +78,7 @@ struct AgentCall {
     let key = try permissionKey(id)
     var preview: String?
     if writeAccess, c.kind == .chat, let details {
-      let bytes = try JSONSerialization.data(
-        withJSONObject: details, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+      let bytes = try Self.approvalPreviewBytes(details)
       if bytes.count <= 16_384 {
         let text = String(decoding: bytes, as: UTF8.self)
         if !text.unicodeScalars.contains(where: {
@@ -91,6 +90,50 @@ struct AgentCall {
       }
     }
     try permissions.request(key: key, tool: tool, detail: preview, reply: reply)
+  }
+
+  /// Serialize approval details within the 16 KiB preview cap; oversized payloads keep a
+  /// structured truncated summary so large Write/Edit requests can still be reviewed by the user.
+  static func approvalPreviewBytes(_ details: JSON, limit: Int = 16_384) throws -> Data {
+    let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    let full = try JSONSerialization.data(withJSONObject: details, options: options)
+    if full.count <= limit { return full }
+    func truncateString(_ s: String, maxBytes: Int) -> String {
+      let utf8 = s.utf8
+      guard utf8.count > maxBytes else { return s }
+      var end = utf8.index(utf8.startIndex, offsetBy: maxBytes)
+      while end > utf8.startIndex && (utf8[end] & 0b1100_0000) == 0b1000_0000 {
+        utf8.formIndex(before: &end)
+      }
+      return String(decoding: utf8[..<end], as: UTF8.self) + "\n… [truncated for approval preview]"
+    }
+    func bound(_ dict: JSON, maxBytes: Int) -> JSON {
+      var out = JSON()
+      for (k, v) in dict {
+        if let s = v as? String {
+          out[k] = truncateString(s, maxBytes: maxBytes)
+        } else if let nested = v as? JSON {
+          out[k] = bound(nested, maxBytes: maxBytes)
+        } else if let arr = v as? [JSON] {
+          out[k] = arr.prefix(8).map { bound($0, maxBytes: max(256, maxBytes / 4)) }
+        } else {
+          out[k] = v
+        }
+      }
+      return out
+    }
+    for cap in [3_500, 1_500, 512, 128] {
+      var bounded = bound(details, maxBytes: cap)
+      bounded["truncated"] = true
+      let data = try JSONSerialization.data(withJSONObject: bounded, options: options)
+      if data.count <= limit { return data }
+    }
+    var minimal: JSON = ["truncated": true]
+    if let cwd = details["cwd"] as? String { minimal["cwd"] = truncateString(cwd, maxBytes: 512) }
+    if let input = details["input"] as? JSON, let path = input["file_path"] as? String {
+      minimal["input"] = ["file_path": truncateString(path, maxBytes: 512)]
+    }
+    return try JSONSerialization.data(withJSONObject: minimal, options: options)
   }
   func rejectRequest(_ obj: JSON, _ pipe: Transport) throws {
     if obj["method"] != nil, let id = obj["id"] {

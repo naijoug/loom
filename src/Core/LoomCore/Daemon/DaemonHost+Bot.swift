@@ -58,6 +58,10 @@ extension DaemonHost {
     guard !isClosing, let due = try? db.claimDueBotTasks(now: now), !due.isEmpty else { return }
     for task in due {
       commands.withLock {
+        guard !isClosing else {
+          try? db.recordBotTask(task.id, run: nil, status: "skipped: daemon closing")
+          return
+        }
         do {
           _ = try startBotTaskLocked(task)
         } catch {

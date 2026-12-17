@@ -28,9 +28,15 @@ final class ModelStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
   private var received = 0
   private var session: URLSession?
   private var task: URLSessionDataTask?
+  private let initialOrigin: (scheme: String, host: String, port: Int?)?
   static let byteLimit = 32 * 1024 * 1024
 
   init(_ request: URLRequest) {
+    if let url = request.url, let scheme = url.scheme?.lowercased(), let host = url.host?.lowercased() {
+      self.initialOrigin = (scheme, host, url.port)
+    } else {
+      self.initialOrigin = nil
+    }
     super.init()
     let session = URLSession(
       configuration: Self.configuration, delegate: self, delegateQueue: nil)
@@ -60,6 +66,27 @@ final class ModelStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
   }
 
   deinit { session?.invalidateAndCancel() }
+
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+    completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    if let origin = initialOrigin, let nextURL = request.url,
+       nextURL.scheme?.lowercased() == origin.scheme,
+       nextURL.host?.lowercased() == origin.host,
+       nextURL.port == origin.port
+    {
+      completionHandler(request)
+      return
+    }
+    condition.withLock {
+      failure = LoomError("模型端点发生跨源重定向，已拒绝转发凭据。")
+      finished = true
+      condition.broadcast()
+    }
+    completionHandler(nil)
+  }
 
   func urlSession(
     _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,

@@ -75,7 +75,7 @@ struct Git {
     p.standardInput = stdin ?? FileHandle.nullDevice
     try p.run()
     if let stdin, let input {
-      stdin.fileHandleForWriting.write(input)
+      try? stdin.fileHandleForWriting.write(contentsOf: input)
       try? stdin.fileHandleForWriting.close()
     }
     let timer = DispatchWorkItem { if p.isRunning { p.terminate() } }

@@ -61,14 +61,21 @@ public struct ModelProvider: Codable, Identifiable, Equatable, Sendable {
   }
 
   static func isPrivate(host: String) -> Bool {
-    if ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) || host.hasSuffix(".local")
-      || host.hasSuffix(".localhost") || host.hasPrefix("127.") || host.hasPrefix("10.")
-      || host.hasPrefix("192.168.")
+    let clean = host.lowercased()
+    if ["localhost", "::1", "[::1]"].contains(clean) || clean.hasSuffix(".local")
+      || clean.hasSuffix(".localhost")
     {
       return true
     }
-    let parts = host.split(separator: ".").compactMap { Int($0) }
-    return parts.count == 4 && parts[0] == 172 && (16...31).contains(parts[1])
+    let rawParts = clean.split(separator: ".", omittingEmptySubsequences: false)
+    if rawParts.count == 4,
+       let a = Int(rawParts[0]), let b = Int(rawParts[1]),
+       let c = Int(rawParts[2]), let d = Int(rawParts[3]),
+       [a, b, c, d].allSatisfy({ (0...255).contains($0) })
+    {
+      return a == 127 || a == 10 || (a == 192 && b == 168) || (a == 172 && (16...31).contains(b))
+    }
+    return false
   }
 
   /// Ready-made settings for common services; the user can still edit every field.
