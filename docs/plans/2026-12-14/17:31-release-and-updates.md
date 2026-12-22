@@ -1,6 +1,6 @@
 # 发布包与版本更新
 
-状态：方案已定（2026-12-14）：Developer ID 签名 + 公证、GitHub Releases、Sparkle 2。T1、T3、T5 已在工作树实现（2026-12-15，见第 8 节）；T2、T4 已实现，本机更新测试通过，`0.1.0 (1)` 已公证（2026-12-17，见第 9 节）；T6 未开始。
+状态：方案已定（2026-12-14）：Developer ID 签名 + 公证、GitHub Releases、Sparkle 2。T1、T3、T5 已在工作树实现（2026-12-15，见第 8 节）；T2、T4 已实现，本机更新测试通过，`0.1.0 (1)` 已公证并手动发布到 GitHub Releases（2026-12-17，见第 9 节）；T6（CI 自动发布）未开始。
 
 ## 1. 目标与验收
 
@@ -181,7 +181,7 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 
 ## 9. 实施记录（2026-12-17，T2、T4）
 
-已实现并提交（`b546178`）。`0.1.0 (1)` 已签名、公证并 staple，尚未上传。
+已实现并提交（`b546178`）。`0.1.0 (1)` 已签名、公证并 staple，已手动发布为 [v0.1.0](https://github.com/naijoug/loom/releases/tag/v0.1.0)。
 
 - **T4**：`project.yml` 引入 Sparkle `2.10.0`（与 DiskHog 一致，`exactVersion`）。新增 [Loom-Info.plist](../../../src/macOS/Packaging/Loom-Info.plist)：`SUFeedURL` 取构建设置 `LOOM_UPDATE_FEED`（Release 为 `https://github.com/naijoug/loom/releases/latest/download/appcast.xml`，Debug 为空），`SUPublicEDKey`、`SURequireSignedFeed`、`SUVerifyUpdateBeforeExtraction`，每天自动检查，不静默安装，不上报系统信息。EdDSA 私钥在登录钥匙串（账户 `com.naijoug.loom.native`），不进仓库。[Updater.swift](../../../src/macOS/App/State/Updater.swift) 校验 Info.plist 配置（https，或本机 http；32 字节公钥），配置不全时不启动 Sparkle。菜单「Loom › 检查更新…」；设置「通用」新增「更新」行：自动检查开关、检查更新按钮、上次检查时间。
 - **T2**：[release.sh](../../../scripts/release.sh) 与 [release-config.sh](../../../scripts/release-config.sh)。检查 `VERSION`/`project.yml`/`LoomVersion.swift` 一致 → Release 通用二进制构建（不签名）→ 由内向外签名（Sparkle 的 XPC、`Autoupdate`、`Updater.app`、框架、`loomd`、`loom`、App；Hardened Runtime + 时间戳，不用 `--deep`）→ 校验团队、时间戳、runtime、无 `get-task-allow`、双架构、两个工具能输出版本 → 可选 `--notarize`（提交、保存回执、staple、校验）→ zip、DMG（签名，可选公证）→ `generate_appcast` 与 `sign_update --verify` → `SHA256SUMS`、`release-metadata.txt`。输出在 `.build/release/dist/Loom-<版本>-<构建号>/`。`--feed`、`--download-prefix`、`--bundle-id`、`--out` 仅供测试，不能与 `--notarize` 同用。
@@ -200,6 +200,7 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 - 篡改：给 zip 追加一个字节后 `sign_update --verify` 失败。
 - 未公证的测试包被 Gatekeeper 拒绝（`Unnotarized Developer ID`），符合预期。
 - 公证（2026-12-17）：`<NOTARY_PROFILE>` 可用（`notarytool history` 成功）。`scripts/release.sh --notarize` 退出 0，App（提交 `8337cb80-6eac-4ac4-b3a2-3d6fc9fcb4d1`）与 DMG（`7143270c-9bf8-4b79-ae09-539ac1a660aa`）均为 Accepted，回执在输出目录 `notary/`。另行核对：DMG 内与 zip 内的 `Loom.app`、DMG 本身，`spctl` 都是 `accepted`、`source=Notarized Developer ID`，`stapler validate` 通过；appcast 为 `0.1.0`/`1`，下载地址 `https://github.com/naijoug/loom/releases/download/v0.1.0/Loom-0.1.0.zip`，带 EdDSA 签名；`SHA256SUMS` 校验通过。构建开始于 `b546178` 提交前，那时这些改动还未提交，所以 `release-metadata.txt` 记的是 `commit=ff0a003`、`dirty=yes`；构建所用源码与 `b546178` 一致（之后才出现的 LoomCore 改动不在包内）。
+- 发布 v0.1.0（2026-12-17，账号 `naijoug`，仓库 `naijoug/loom`，公开）：推送 `main` 到 `6c4ce68`，附注标签 `v0.1.0` 指向 `b546178`（公证包的源码），`gh release create --latest` 上传 DMG、zip、`appcast.xml`、`SHA256SUMS`，非草稿、非预发布。经公开地址下载核对：`releases/latest/download/appcast.xml` 与本地一致，`SHA256SUMS` 全部通过，zip 的 EdDSA 签名有效，加了隔离属性的 DMG 被 Gatekeeper 接受（`Notarized Developer ID`）。按你的选择删除了旧草稿 `Loom v0.1.2`（2026-10-17，Swift 重写前的 Tauri 包，未发布、无标签）。Release 说明只在 GitHub 页面上：没有 `docs/releases/0.1.0.md`，appcast 里不带说明。以后的版本把说明写进 `docs/releases/<版本>.md`，Sparkle 窗口才会显示。
 
 未验证：
 
@@ -207,4 +208,4 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 - 通过 Sparkle 界面安装被篡改的包（只用 `sign_update` 验证了签名会失败）。
 - 关闭「自动检查」后用网络日志确认没有请求。
 - Sparkle 重启后的 `loomd` 切换（T5）：Sparkle 重启 App 时不带启动时的环境变量，测试包丢了临时 `LOOM_DATA_DIR`，改连默认资料目录并拉起了新 `loomd`（已停掉，资料目录只有 `-shm` 被打开过）。临时目录里的旧 `loomd` 没有经历切换。需在 /Applications 里的正式签名包上验证。
-- T6（CI 与上传 GitHub Release）、launchd/SMAppService 路径。
+- T6 的 CI 自动发布（本次为手动 `gh release create`）、launchd/SMAppService 路径。
