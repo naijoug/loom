@@ -31,7 +31,7 @@ struct CitationRow: View {
       }
     }
     .buttonStyle(RowButtonStyle(selected: active))
-    .help(ref.verified ? "在右侧查看源码" : "引用未通过校验")
+    .help(ref.verified ? "查看源码" : "引用未通过校验")
   }
   private var range: String {
     ref.firstLine == ref.lastLine ? "L\(ref.firstLine)" : "L\(ref.firstLine)–\(ref.lastLine)"

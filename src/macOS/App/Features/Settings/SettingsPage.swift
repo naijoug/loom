@@ -47,7 +47,7 @@ struct SettingsPage: View {
     case .agents: "本机 Agent 与 Loom Agent · 桌面与命令行共享"
     case .providers: "Loom Agent 直接调用的模型 API"
     case .bot: "常驻助理的引擎、记忆与定时任务"
-    case .appearance: "界面与代码字体、字号"
+    case .appearance: "浅色与深色、字体、字号"
     case .notifications: "审批、完成与失败的提醒"
     case .general: "版本、后台服务与命令行工具"
     }
@@ -90,7 +90,7 @@ struct SettingsPage: View {
     .card()
     HStack(spacing: 6) {
       Image(systemName: "lightbulb")
-      Text("打开开关即可在 Chat、Research 和终端中使用。Loom Agent 的模型在「模型服务商」里配置。排查启动问题时，可在终端运行 loom agent list。")
+      Text("打开开关后，就能在 Chat、Research 和终端里使用。Loom Agent 的模型在「模型服务商」里配置。")
     }
     .font(Typo.caption)
     .foregroundStyle(Palette.text3)

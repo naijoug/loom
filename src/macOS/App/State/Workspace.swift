@@ -14,6 +14,7 @@ import SwiftUI
 //   Workspace+Agents     local agents, login-shell environment and model choice
 //   Workspace+Projects   projects, research sources and the @-reference file index
 //   Workspace+Runtime    loomd version, switching to the bundled loomd after an update
+//   Workspace+Conversations  rename, pin, archive, delete and search conversations
 //   Workspace+Bot        the resident Loom Bot: open, quick ask, save
 //
 // Swift has no "type-private across files", so state the extensions touch is internal.
@@ -40,7 +41,7 @@ enum SettingsTab: String, CaseIterable, Hashable {
     case .agents: "cpu"
     case .providers: "key.horizontal"
     case .bot: "sparkles"
-    case .appearance: "textformat"
+    case .appearance: "paintbrush"
     case .notifications: "bell"
     case .general: "gearshape"
     }
@@ -83,6 +84,8 @@ struct SourcePreview {
   /// Last project chosen in each kind, restored when switching between Chat and Research.
   private var chatProject: String?
   private var researchProject: String?
+  /// Research starts on the chat's project the first time; after that "no project" is a choice.
+  private var researchVisited = false
   /// The conversation each tab showed last, restored when switching back.
   private var chatSelection: String?
   private var researchSelection: String?
@@ -92,6 +95,20 @@ struct SourcePreview {
   /// question right away instead of the empty page.
   @Published var starting = [String: String]()
   var item: Conversation? { items.first { $0.id == selected } }
+
+  // MARK: Managing conversations (see Workspace+Conversations)
+
+  /// Full-text search over titles, questions and answers; nil while the query is empty.
+  @Published var matches: [ConversationMatch]?
+  var searchTask: Task<Void, Never>?
+  /// Conversations waiting for the rename dialog or the delete confirmation.
+  @Published var renaming: Conversation?
+  @Published var deleting: Conversation?
+  /// Bumped to put the cursor in the sidebar's search field.
+  @Published var searchRequest = 0
+  /// A turn to scroll to and highlight, set when a search result opens.
+  @Published var revealedTurn: String?
+  var revealTask: Task<Void, Never>?
 
   // MARK: Transcript (see Workspace+Timeline)
 
@@ -118,10 +135,12 @@ struct SourcePreview {
   /// Resident bots (Loom Bot); empty for a loomd without `bot`.
   @Published var bots = [Bot]()
   @Published var settingsTab = SettingsTab.agents
-  /// Loom Agent is the default; it needs a model provider before its first turn.
+  /// Loom Agent is the default; `chooseDefaultAgent` prefers one that can run right now.
   @Published var agent = Agent.loom {
     didSet { if agent != oldValue { newAccess = .ask } }
   }
+  /// True once the user picked an agent, so the default never replaces that choice.
+  var agentPicked = false
   @Published var model = ""
   @Published var modelChanges = [String: ChatModelChange]()
   /// Models each agent reported, loaded when the model picker first opens.
@@ -169,7 +188,7 @@ struct SourcePreview {
   /// A new chat never inherits another conversation's authority.
   @Published var newAccess = AccessMode.ask
   @Published private var sessionAccess = [String: AccessMode]()
-  private let profile = ProcessInfo.processInfo.environment["LOOM_DATA_DIR"] ?? "default"
+  let profile = ProcessInfo.processInfo.environment["LOOM_DATA_DIR"] ?? "default"
   /// Chat permission mode of the selected conversation; Research is always read-only.
   /// Full access lasts for this window only; a restart falls back to ask.
   var access: AccessMode {
@@ -217,6 +236,18 @@ struct SourcePreview {
   /// loomd accepts `run.steer` (Loom Agent turns only).
   @Published private(set) var steerSupported = false
   @Published private(set) var botSupported = false
+  /// loomd can rename, pin, archive, delete and search conversations.
+  @Published private(set) var manageSupported = false
+  /// loomd can undo a turn's files, show and commit uncommitted changes, and run checks.
+  @Published private(set) var revertSupported = false
+  @Published private(set) var projectChangesSupported = false
+  @Published private(set) var checksSupported = false
+  /// Newest check run of each turn in the open conversation, and its project's settings.
+  @Published var checkRuns = [CheckRun]()
+  @Published var checkSettings: ProjectCheckSettings?
+  var checksTask: Task<Void, Never>?
+  /// Review comments not yet placed in the composer, by conversation.
+  @Published var reviewComments = [String: [ReviewComment]]()
   /// loomd's version: nil until read, or for a loomd too old to report one.
   @Published var runtimeVersion: LoomVersion?
   @Published var runtimeInfoLoaded = false
@@ -263,6 +294,17 @@ struct SourcePreview {
         if checkpoint != checkpointSupported { checkpointSupported = checkpoint }
         let steer = server.capabilities.contains("steer")
         if steer != steerSupported { steerSupported = steer }
+        let manage = server.capabilities.contains("conversationManage")
+        if manage != manageSupported { manageSupported = manage }
+        let revert = server.capabilities.contains("revert")
+        if revert != revertSupported { revertSupported = revert }
+        let changesSupported = server.capabilities.contains("projectChanges")
+        if changesSupported != projectChangesSupported { projectChangesSupported = changesSupported }
+        let checks = server.capabilities.contains("projectChecks")
+        if checks != checksSupported {
+          checksSupported = checks
+          refreshChecks()
+        }
         let bot = server.capabilities.contains("bot")
         if bot != botSupported {
           botSupported = bot
@@ -305,6 +347,7 @@ struct SourcePreview {
           refreshStatuses()
           if statuses != old { items = try db.conversations(kind) }
           if chatQueueSupported { refreshQueue() }
+          refreshChecks()
           revision = server.revision
         } else if server.revision != revision || capabilitiesChanged {
           reload(force: capabilitiesChanged)
@@ -327,15 +370,19 @@ struct SourcePreview {
     do {
       revision = try db.revision()
       projects = try db.projects()
-      if project == nil && kind == .chat { project = projects.first?.id }
       items = try db.conversations(kind)
+      if project == nil && kind == .chat { project = defaultProject }
+      // Deleted elsewhere, e.g. with `loom chat delete`.
+      if manageSupported, let selected, !items.contains(where: { $0.id == selected }) { forget(selected) }
       refreshStatuses()
       guard let selected else {
         queuedTurns = []
+        refreshChecks()
         refreshProjectFiles()
         return
       }
       refreshQueue()
+      refreshChecks()
       refreshProjectFiles()
       let status = statuses[selected]
       if force || !timelineSupported || recoveringTimeline || loadedConversation != selected
@@ -359,7 +406,8 @@ struct SourcePreview {
     reload()
   }
   func newConversation() {
-    if let item { project = item.project }
+    // A bot's workspace is not a project to start chats in.
+    if let item, bot(for: item.id) == nil { project = item.project }
     newAccess = .ask
     select(nil)
   }
@@ -378,15 +426,30 @@ struct SourcePreview {
       chatSelection = selected
     } else {
       researchProject = project
+      researchVisited = true
       researchSelection = selected
     }
     kind = newKind
-    project = newKind == .chat ? chatProject : researchProject
+    project = newKind == .chat || !researchVisited ? chatProject : researchProject
     newAccess = .ask
-    if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
-      agent = first.agent
-      model = ""
-    }
+    chooseDefaultAgent()
     select(newKind == .chat ? chatSelection : researchSelection)
+  }
+  /// Drops everything kept for a deleted conversation and leaves it if it is open.
+  func forget(_ id: String) {
+    drafts[id] = nil
+    unsent[id] = nil
+    reviewComments[id] = nil
+    modelChanges[id] = nil
+    sessionAccess[id] = nil
+    UserDefaults.standard.removeObject(forKey: "chatAccess.\(profile).\(id)")
+    if chatSelection == id { chatSelection = nil }
+    if researchSelection == id { researchSelection = nil }
+    items.removeAll { $0.id == id }
+    guard selected == id else { return }
+    source = nil
+    resetHistory()
+    newAccess = .ask
+    selected = nil
   }
 }

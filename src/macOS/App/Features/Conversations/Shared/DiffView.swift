@@ -57,7 +57,8 @@ struct DiffView: View {
     var lines = [String]()
     let start = max(0, head - context)
     if old.isEmpty {
-      return b.map { "+" + $0 }.joined(separator: "\n")
+      // The newline that ends a file is not a line of its own.
+      return (b.count > 1 && b.last == "" ? b.dropLast() : b[...]).map { "+" + $0 }.joined(separator: "\n")
     }
     lines += a[start..<head].map { " " + $0 }
     lines += a[head..<(a.count - tail)].map { "-" + $0 }

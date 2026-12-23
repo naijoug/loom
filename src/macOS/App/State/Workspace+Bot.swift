@@ -13,7 +13,11 @@ extension Workspace {
     }
     Task {
       let found = (try? await Task.detached { try db.bots() }.value) ?? bots
-      if found != bots { bots = found }
+      if found != bots {
+        bots = found
+        // The bot's workspace may have been picked before the bots were known.
+        if let project, !userProjects.contains(where: { $0.id == project }) { self.project = defaultProject }
+      }
     }
   }
 

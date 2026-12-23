@@ -28,11 +28,25 @@ extension Workspace {
     return projects.first { $0.id == id }?.path
   }
 
+  /// Projects the user can pick: bot workspaces are not among them.
+  var userProjects: [Project] {
+    let bots = botProjectPaths
+    return projects.filter { !bots.contains($0.path) }
+  }
+
+  /// The project of the latest chat, else the first one.
+  var defaultProject: String? {
+    let known = userProjects
+    let latest = items.filter { c in known.contains { $0.id == c.project } }
+      .max { ($0.updated ?? 0) < ($1.updated ?? 0) }
+    return latest?.project ?? known.first?.id
+  }
+
   func addProject() {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
-    panel.prompt = "Open Project"
+    panel.prompt = "打开项目"
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
       project = try db?.register(url.path).id

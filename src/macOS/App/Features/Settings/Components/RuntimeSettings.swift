@@ -9,9 +9,20 @@ struct RuntimeSettings: View {
   @State private var installer = CommandLineInstaller.bundled(in: Bundle.main.bundleURL)
   @State private var state = CommandLineInstaller.State.unavailable
   @State private var failure: String?
+  @AppStorage(SendKey.defaultsKey) private var sendKey = SendKey.enter.rawValue
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      SectionLabel(text: "输入").padding(.leading, 4)
+      row("发送快捷键", detail: "⌘↩ 始终可以发送") {
+        Picker("发送快捷键", selection: $sendKey) {
+          ForEach(SendKey.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+        }
+        .labelsHidden()
+        .frame(width: 200, alignment: .trailing)
+        .accessibilityIdentifier("send-key")
+      }
+      .card()
       SectionLabel(text: "版本与命令行").padding(.leading, 4).padding(.top, 10)
       VStack(spacing: 0) {
         row("Loom", detail: "桌面应用") {
@@ -76,6 +87,7 @@ struct RuntimeSettings: View {
     if let waiting = workspace.runtimeUpgrade {
       let parts = [
         ("turns", "个回合"), ("queued", "条排队"), ("approvals", "个审批"), ("terminals", "个终端"),
+        ("checks", "项检查"),
       ].compactMap { key, unit in waiting[key].flatMap { $0 > 0 ? "\($0) \(unit)" : nil } }
       return parts.isEmpty
         ? "正在切换到 \(LoomVersion.current)"

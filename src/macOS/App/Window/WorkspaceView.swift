@@ -30,6 +30,7 @@ struct WorkspaceView: View {
       .overlay(alignment: .top) { ErrorToast(workspace: workspace) }
     }
     .ignoresSafeArea(.container, edges: .top)
+    .modifier(ConversationDialogs(workspace: workspace))
     .tint(Palette.accent)
     .foregroundStyle(Palette.text)
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))

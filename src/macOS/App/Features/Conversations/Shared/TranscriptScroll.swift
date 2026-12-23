@@ -37,8 +37,16 @@ private struct VisibleTurnFramesKey: PreferenceKey {
 extension View {
   /// Reports this turn's vertical bounds within the enclosing scroll view so
   /// reading anchors survive session switches and `loadOlder()` prepends.
-  func trackTranscriptTurn(_ id: String) -> some View {
+  /// `revealed` tints the turn for a moment after a search result opened it.
+  func trackTranscriptTurn(_ id: String, revealed: Bool = false) -> some View {
     background {
+      RoundedRectangle(cornerRadius: Theme.cardCorner)
+        .fill(Palette.accentSoft)
+        .padding(-10)
+        .opacity(revealed ? 1 : 0)
+        .animation(.easeOut(duration: 0.4), value: revealed)
+    }
+    .background {
       GeometryReader { proxy in
         let frame = proxy.frame(in: .scrollView)
         Color.clear.preference(
@@ -100,6 +108,18 @@ struct ScrollToBottom<Content: View>: View {
       }
       .onChange(of: workspace.selected.map { workspace.active.contains($0) } ?? false) { _, sending in
         if sending { jumpToLatest(proxy) }
+      }
+      .onChange(of: workspace.revealedTurn, initial: true) { _, turn in
+        guard let turn, let session = workspace.selected else { return }
+        // Rows above are measured lazily, so aim a second time once they are laid out.
+        for delay in [0.0, 0.15] {
+          DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard workspace.selected == session else { return }
+            let directive = workspace.readingAnchors.reveal(
+              session: session, turnID: turn, loadedTurnIDs: workspace.timelines.map(\.turn.id))
+            apply(directive, proxy: proxy)
+          }
+        }
       }
       .overlay(alignment: .bottom) {
         if !following {

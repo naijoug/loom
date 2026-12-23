@@ -67,6 +67,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # Sparkle keys; merged into the generated Info.plist.
         INFOPLIST_FILE: Packaging/Loom-Info.plist
+        # The UI is Chinese only, so the system menus and dialogs should be too.
+        DEVELOPMENT_LANGUAGE: zh-Hans
         LOOM_UPDATE_FEED: https://github.com/naijoug/loom/releases/latest/download/appcast.xml
         # App/Resources/AppIcon.icon (Icon Composer); Xcode also derives the pre-macOS 26 icon.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

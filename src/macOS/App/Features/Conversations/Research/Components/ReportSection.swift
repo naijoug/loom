@@ -72,7 +72,7 @@ struct ReportSection: View {
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Theme.cardCorner))
         .overlay(RoundedRectangle(cornerRadius: Theme.cardCorner).strokeBorder(Palette.line, lineWidth: 1))
       }
-      TurnFooter(workspace: workspace, turn: turn, isLast: isLast)
+      TurnFooter(workspace: workspace, turn: turn, isLast: isLast, showsRunning: !turn.answer.isEmpty)
     }
   }
 }

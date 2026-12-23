@@ -94,6 +94,12 @@ extension View {
   func card(padding: CGFloat = 0) -> some View { modifier(Card(padding: padding)) }
 }
 
+extension View {
+  /// Opaque popover background. The negative padding also covers the popover's arrow, which
+  /// otherwise keeps the translucent system material.
+  func popoverSurface() -> some View { background(Palette.elevated.padding(-80)) }
+}
+
 /// Text field drawn on the design system's surface, used by every form.
 struct LoomFieldStyle: TextFieldStyle {
   var mono = false

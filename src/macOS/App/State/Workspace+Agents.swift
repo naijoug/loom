@@ -118,6 +118,34 @@ extension Workspace {
     return try db.agentSettings(agent)
   }
 
+  private var lastAgentKey: String { "lastAgent." + profile }
+
+  /// The user picked who works in the next conversation.
+  func pick(_ agent: Agent, model: String = "") {
+    agentPicked = true
+    self.agent = agent
+    self.model = model
+  }
+
+  /// The agent a new conversation used becomes the default for the next one.
+  func rememberAgent(_ agent: Agent) {
+    UserDefaults.standard.set(agent.rawValue, forKey: lastAgentKey)
+  }
+
+  /// Until the user picks one: the agent used last, else Loom Agent, else the first installed one,
+  /// taking only agents that can run now. With none available, the first listed one.
+  func chooseDefaultAgent() {
+    let listed = composers.contains { $0.agent == agent }
+    if agentPicked && listed { return }
+    let ready = composers.filter(\.available).map(\.agent)
+    let last = UserDefaults.standard.string(forKey: lastAgentKey).flatMap(Agent.init(rawValue:))
+    let choice = [last, .loom].compactMap { $0 }.first(where: ready.contains) ?? ready.first
+      ?? (listed ? agent : composers.first?.agent)
+    guard let choice, choice != agent else { return }
+    agent = choice
+    model = ""
+  }
+
   func refreshAgents() {
     guard connected, let db else { return }
     do {
@@ -126,10 +154,7 @@ extension Workspace {
       let found = (try? db.providers()) ?? []
       if found != providers { providers = found }
       refreshBots()
-      if !composers.contains(where: { $0.agent == agent }), let first = composers.first {
-        agent = first.agent
-        model = ""
-      }
+      chooseDefaultAgent()
     } catch { self.error = error.localizedDescription }
   }
 }

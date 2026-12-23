@@ -34,7 +34,7 @@ struct LocalAgentRow: View {
         Spacer(minLength: 8)
         if checking { ProgressView().controlSize(.small) }
         if settings.resolvedPath == nil && settings.agent == .loom {
-          EmptyView()
+          Button("添加服务商") { workspace.openSettings(.providers) }.buttonStyle(.loom(small: true))
         } else if settings.resolvedPath == nil {
           Button("选择程序…") { chooseProgram() }.buttonStyle(.loom(small: true))
         } else {
@@ -150,7 +150,7 @@ struct LocalAgentRow: View {
 
   private var summary: String {
     if settings.agent == .loom {
-      if settings.resolvedPath == nil { return "Loom 自带的 Agent，在下方添加模型服务商后可用。" }
+      if settings.resolvedPath == nil { return "Loom 自带的 Agent，添加模型服务商后可用。" }
       return "Loom 自带 · " + (settings.model.map { "默认模型 " + $0 } ?? "使用第一个服务商的默认模型")
     }
     if settings.resolvedPath == nil { return "未检测到可执行文件，可手动选择程序。" }

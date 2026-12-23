@@ -7,7 +7,7 @@ import SwiftUI
 struct SidebarView: View {
   @ObservedObject var workspace: Workspace
   @State private var query = ""
-  @State private var collapsed = Set<String>()
+  @FocusState private var searching: Bool
 
   var body: some View {
     VStack(spacing: 0) {
@@ -20,21 +20,16 @@ struct SidebarView: View {
         }
         .buttonStyle(.icon)
         .help("隐藏侧栏（⌃⌘S）")
-        Button {
-          if workspace.page == .settings || workspace.page == .terminals { workspace.change(.chat) }
-          workspace.newConversation()
-        } label: {
-          Image(systemName: "square.and.pencil")
-        }
-        .buttonStyle(.icon)
-        .help("新对话（⌘N）")
-        .accessibilityLabel("新对话")
+        .accessibilityLabel("隐藏侧栏")
       }
       .padding(.horizontal, 10)
       .frame(height: 52)
       if workspace.page == .settings { settingsNavigation } else { mainNavigation }
     }
     .background(Palette.sidebar)
+    .onChange(of: workspace.searchRequest, initial: true) { _, request in
+      if request > 0 { searching = true }
+    }
   }
 
   // MARK: Main
@@ -42,6 +37,22 @@ struct SidebarView: View {
   private var isBot: Bool { workspace.bot(for: workspace.selected) != nil }
 
   @ViewBuilder private var mainNavigation: some View {
+    Button { workspace.newConversation() } label: {
+      HStack(spacing: 9) {
+        Image(systemName: "square.and.pencil").font(.system(size: 12, weight: .medium)).frame(width: 16)
+          .foregroundStyle(Palette.accent)
+        Text(workspace.kind.newTitle).font(Typo.uiMedium)
+        Spacer(minLength: 0)
+        Text("⌘N").font(Typo.caption).foregroundStyle(Palette.text3)
+      }
+      .frame(height: 32)
+    }
+    .buttonStyle(RowButtonStyle())
+    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 7))
+    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.line, lineWidth: 1))
+    .accessibilityIdentifier("new-conversation")
+    .padding(.horizontal, 8)
+    .padding(.bottom, 8)
     VStack(spacing: 1) {
       navRow(
         Kind.chat.title, symbol: "bubble.left.and.text.bubble.right", id: "section-chat",
@@ -64,17 +75,17 @@ struct SidebarView: View {
       }
     }
     .padding(.horizontal, 8)
-    HStack {
-      Text("最近").font(Typo.section).foregroundStyle(Palette.text3)
-      Spacer()
-    }
-    .padding(.horizontal, 16)
-    .padding(.top, 16)
-    SearchField(text: $query, prompt: workspace.kind == .chat ? "搜索对话" : "搜索研究")
-      .padding(.horizontal, 12)
-      .padding(.top, 6)
+    SearchField(
+      text: $query,
+      prompt: workspace.manageSupported ? "搜索标题与内容" : workspace.kind == .chat ? "搜索对话" : "搜索研究"
+    )
+    .focused($searching)
+    .onExitCommand { query = "" }
+    .onChange(of: query) { _, text in workspace.search(text) }
+    .padding(.horizontal, 12)
+    .padding(.top, 14)
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 1) { history }
+      ConversationList(workspace: workspace, query: query)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
     }
@@ -132,86 +143,5 @@ struct SidebarView: View {
     }
     .buttonStyle(RowButtonStyle(selected: selected))
     .accessibilityIdentifier(id)
-  }
-
-  @ViewBuilder private var history: some View {
-    // Conversations that need the user come first; within a state, latest activity first.
-    let states = workspace.statuses
-    // Bot conversations (in bot workspaces) open from the Bot row, not the conversation list.
-    let botPaths = workspace.botProjectPaths
-    let botProjects = Set(workspace.projects.filter { botPaths.contains($0.path) }.map(\.id))
-    let items = workspace.items.enumerated().filter {
-      !botProjects.contains($0.element.project ?? "")
-        && (query.isEmpty || $0.element.title.localizedCaseInsensitiveContains(query))
-    }
-    .sorted {
-      let a = states[$0.element.id], b = states[$1.element.id]
-      return (a?.attention ?? .idle, -(a?.activity ?? 0), $0.offset)
-        < (b?.attention ?? .idle, -(b?.activity ?? 0), $1.offset)
-    }
-    .map(\.element)
-    let groups =
-      workspace.projects.map { p in (key: p.id, name: p.name, items: items.filter { $0.project == p.id }) }
-      + [(key: "-", name: "无项目", items: items.filter { $0.project == nil })]
-    if items.isEmpty {
-      VStack(spacing: 6) {
-        Image(systemName: query.isEmpty ? "tray" : "magnifyingglass")
-          .font(.system(size: 18))
-          .foregroundStyle(Palette.text3)
-        Text(query.isEmpty ? (workspace.kind == .chat ? "还没有对话" : "还没有研究") : "没有匹配的记录")
-          .font(Typo.caption)
-          .foregroundStyle(Palette.text3)
-      }
-      .frame(maxWidth: .infinity)
-      .padding(.top, 36)
-    }
-    ForEach(groups.filter { !$0.items.isEmpty }, id: \.key) { group in
-      let open = !collapsed.contains(group.key) || !query.isEmpty
-      Button {
-        withAnimation(.snappy(duration: 0.2)) {
-          if collapsed.contains(group.key) { collapsed.remove(group.key) } else { collapsed.insert(group.key) }
-        }
-      } label: {
-        HStack(spacing: 6) {
-          Image(systemName: "chevron.right")
-            .font(.system(size: 8.5, weight: .bold))
-            .rotationEffect(.degrees(open ? 90 : 0))
-            .frame(width: 10)
-          Text(group.name).lineLimit(1).truncationMode(.middle)
-          Spacer(minLength: 4)
-          Text("\(group.items.count)").monospacedDigit()
-        }
-        .font(Typo.section)
-        .foregroundStyle(Palette.text3)
-        .padding(.horizontal, 8)
-        .frame(height: 26)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .padding(.top, 6)
-      .help(group.name)
-      if open {
-        ForEach(group.items) { item in
-          Button {
-            workspace.select(item.id)
-          } label: {
-            HStack(spacing: 8) {
-              AgentBadge(agent: item.agent, size: 14)
-              Text(item.title.isEmpty ? "未命名" : item.title)
-                .lineLimit(1)
-                .truncationMode(.tail)
-              Spacer(minLength: 0)
-              let state = workspace.statuses[item.id]?.attention
-                ?? (workspace.active.contains(item.id) ? .running : .idle)
-              AttentionIndicator(attention: state, tint: Palette.accent)
-                .accessibilityIdentifier("sidebar-status-" + item.id)
-            }
-          }
-          .buttonStyle(RowButtonStyle(selected: item.id == workspace.selected && workspace.page == .conversations))
-          .help(item.title)
-          .accessibilityIdentifier("conversation-" + item.id)
-        }
-      }
-    }
   }
 }

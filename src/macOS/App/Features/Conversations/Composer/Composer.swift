@@ -1,5 +1,15 @@
+import AppKit
 import LoomCore
 import SwiftUI
+
+/// Which key sends a message; ⌘↩ always does. With Return sending, ⇧↩ starts a new line.
+enum SendKey: String, CaseIterable {
+  static let defaultsKey = "composer.sendKey"
+  case enter = "return"
+  case command
+  var symbol: String { self == .enter ? "↩" : "⌘↩" }
+  var title: String { self == .enter ? "↩ 发送，⇧↩ 换行" : "⌘↩ 发送，↩ 换行" }
+}
 
 /// Message input. A new conversation also chooses project, agent and model here; every
 /// chat picks who decides approvals: ask, automatic review or full access.
@@ -8,6 +18,9 @@ struct Composer: View {
   @FocusState private var focused: Bool
   @Environment(\.agentSkin) private var skin
   @State private var dismissedAtDraft: String?
+  /// The suggested file that Return picks.
+  @State private var fileIndex = 0
+  @AppStorage(SendKey.defaultsKey) private var sendKey = SendKey.enter.rawValue
 
   private var running: Bool { workspace.turns.last?.status == "running" }
   private var hasDraft: Bool {
@@ -49,12 +62,8 @@ struct Composer: View {
           query: query,
           candidates: fileCandidates,
           truncated: workspace.projectFiles?.truncated == true,
-          onSelect: { candidate in
-            workspace.draft = ProjectFileIndex.insert(
-              candidate.relativePath, into: workspace.draft, replacing: query)
-            dismissedAtDraft = nil
-            focused = true
-          },
+          highlighted: fileIndex,
+          onSelect: { insert($0, for: query) },
           onDismiss: { dismissedAtDraft = workspace.draft }
         )
         .task(id: workspace.projectPath) { workspace.refreshProjectFiles() }
@@ -121,12 +130,51 @@ struct Composer: View {
       .shadow(color: .black.opacity(focused ? 0.08 : 0.04), radius: focused ? 14 : 8, y: 3)
       .animation(.easeOut(duration: 0.15), value: focused)
     }
+    .onChange(of: activeFileQuery?.query) { fileIndex = 0 }
     .onChange(of: workspace.draft) { _, newValue in
       if dismissedAtDraft != nil && dismissedAtDraft != newValue {
         dismissedAtDraft = nil
       }
     }
     .onChange(of: workspace.projectPath) { workspace.refreshProjectFiles() }
+  }
+
+  private func insert(_ file: ProjectFileCandidate, for query: FileReferenceQuery) {
+    workspace.draft = ProjectFileIndex.insert(
+      file.relativePath, into: workspace.draft, replacing: query)
+    dismissedAtDraft = nil
+    focused = true
+  }
+
+  /// Return sends (or picks the highlighted file), arrows move through the file suggestions.
+  /// Everything else, and every key while an input method is composing, stays with the editor.
+  private func handle(_ press: KeyPress) -> KeyPress.Result {
+    if (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true { return .ignored }
+    guard press.modifiers.isDisjoint(with: [.command, .shift, .option, .control]) else { return .ignored }
+    if let query = activeFileQuery {
+      let files = fileCandidates
+      switch press.key {
+      case .downArrow where !files.isEmpty: fileIndex = min(fileIndex + 1, files.count - 1)
+      case .upArrow where !files.isEmpty: fileIndex = max(fileIndex - 1, 0)
+      case .return where !files.isEmpty, .tab where !files.isEmpty:
+        insert(files[min(fileIndex, files.count - 1)], for: query)
+      case .escape: dismissedAtDraft = workspace.draft
+      default: return press.key == .return ? submit() : .ignored
+      }
+      return .handled
+    }
+    return press.key == .return ? submit() : .ignored
+  }
+
+  private func submit() -> KeyPress.Result {
+    guard sendKey == SendKey.enter.rawValue else { return .ignored }
+    if running {
+      guard canEnqueue else { return hasDraft ? .ignored : .handled }
+      workspace.enqueue()
+    } else if canSend {
+      workspace.send()
+    }
+    return .handled
   }
 
   private func insertAtTrigger() {
@@ -164,6 +212,7 @@ struct Composer: View {
         .scrollContentBackground(.hidden)
         .focused($focused)
         .onChange(of: workspace.focusRequest) { focused = true }
+        .onKeyPress(keys: [.return, .tab, .escape, .upArrow, .downArrow], action: handle)
         .accessibilityLabel("Message")
     }
     .frame(minHeight: 42, maxHeight: 220)
@@ -172,14 +221,15 @@ struct Composer: View {
 
   private var placeholder: String {
     let name = workspace.selectedAgent?.agent.name ?? "Agent"
+    let key = SendKey(rawValue: sendKey)?.symbol ?? "↩"
     if running && workspace.chatQueueSupported && workspace.selected != nil {
       return workspace.canSteer
-        ? "运行中：⇧⌘↩ 引导这一轮，⌘↩ 排到下一轮"
-        : "运行中：输入下一条消息加入队列，⌘↩ 排队，输入 @ 引用项目文件"
+        ? "运行中：⇧⌘↩ 引导这一轮，\(key) 排到下一轮"
+        : "运行中：输入下一条消息，\(key) 加入队列"
     }
     return workspace.kind == .chat
-      ? "给 \(name) 发消息，⌘↩ 发送，输入 @ 引用项目文件"
-      : "向 \(name) 提出研究问题，⌘↩ 发送"
+      ? "给 \(name) 发消息，\(key) 发送，@ 引用项目文件"
+      : "向 \(name) 提出研究问题，\(key) 发送"
   }
 
   @ViewBuilder private var access: some View {

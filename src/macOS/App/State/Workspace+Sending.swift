@@ -186,7 +186,10 @@ extension Workspace {
       let submittedDraft = drafts[oldKey]
       let editAtSubmission = draftEdits[id, default: 0]
       if retry == nil { drafts[oldKey] = "" }
-      if creating { resetHistory() }
+      if creating {
+        resetHistory()
+        rememberAgent(c.agent)
+      }
       selected = id
       if creating {
         if c.kind == .chat { access = mode }

@@ -14,17 +14,17 @@ struct BotHeaderActions: View {
     HStack(spacing: 6) {
       Button { memory = true } label: { Label("记忆", systemImage: "brain") }
         .buttonStyle(.loom(.ghost, small: true))
-        .popover(isPresented: $memory, arrowEdge: .bottom) { BotMemoryPanel(workspace: workspace, bot: bot) }
+        .popover(isPresented: $memory, arrowEdge: .bottom) { BotMemoryPanel(workspace: workspace, bot: bot).popoverSurface() }
         .accessibilityIdentifier("bot-memory")
       Button { tasks = true } label: { Label("定时任务", systemImage: "clock") }
         .buttonStyle(.loom(.ghost, small: true))
-        .popover(isPresented: $tasks, arrowEdge: .bottom) { BotTasksPanel(workspace: workspace, bot: bot) }
+        .popover(isPresented: $tasks, arrowEdge: .bottom) { BotTasksPanel(workspace: workspace, bot: bot).popoverSurface() }
         .accessibilityIdentifier("bot-tasks")
       Button { settings = true } label: { Image(systemName: "slider.horizontal.3") }
         .buttonStyle(.icon)
-        .help("Bot 设置")
+        .help("Bot 设置").accessibilityLabel("Bot 设置")
         .popover(isPresented: $settings, arrowEdge: .bottom) {
-          BotSettingsPanel(workspace: workspace, bot: bot) { settings = false }
+          BotSettingsPanel(workspace: workspace, bot: bot) { settings = false }.popoverSurface()
         }
         .accessibilityIdentifier("bot-settings")
     }
@@ -111,7 +111,9 @@ struct BotTasksPanel: View {
   @State private var title = ""
   @State private var prompt = ""
   @State private var kind = "daily"
-  @State private var value = "09:00"
+  @State private var time = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: .now) ?? .now
+  @State private var interval = "1h"
+  @State private var removing: BotTask?
   @State private var note = ""
 
   var body: some View {
@@ -132,8 +134,8 @@ struct BotTasksPanel: View {
           }
           Spacer(minLength: 4)
           Button("运行") { run(t) }.buttonStyle(.loom(.ghost, small: true))
-          Button { remove(t) } label: { Image(systemName: "trash") }.buttonStyle(.icon)
-            .help("删除任务")
+          Button { removing = t } label: { Image(systemName: "trash") }.buttonStyle(.icon)
+            .help("删除任务").accessibilityLabel("删除任务")
         }
         .padding(8)
         .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Theme.corner))
@@ -151,7 +153,22 @@ struct BotTasksPanel: View {
         }
         .labelsHidden()
         .frame(width: 90)
-        TextField(kind == "every" ? "30m、2h" : "09:00", text: $value).textFieldStyle(.loomMono).frame(width: 80)
+        if kind == "every" {
+          Picker("间隔", selection: $interval) {
+            Text("15 分钟").tag("15m")
+            Text("30 分钟").tag("30m")
+            Text("1 小时").tag("1h")
+            Text("2 小时").tag("2h")
+            Text("4 小时").tag("4h")
+            Text("12 小时").tag("12h")
+          }
+          .labelsHidden()
+          .frame(width: 100)
+        } else {
+          DatePicker("时间", selection: $time, displayedComponents: .hourAndMinute)
+            .labelsHidden()
+            .environment(\.locale, Locale(identifier: "zh-Hans_CN"))
+        }
         Spacer()
         Button("添加") { add() }
           .buttonStyle(.loom(.primary, small: true))
@@ -159,22 +176,47 @@ struct BotTasksPanel: View {
           .accessibilityIdentifier("bot-task-add")
       }
       if !note.isEmpty { Text(note).font(Typo.caption).foregroundStyle(Palette.text2) }
-      Text("无人值守时用 \(bot.name) 的权限档（\(bot.access.rawValue)）。「问我」档遇到写操作会等你在 Loom 里批准。")
+      Text("无人值守时用 \(bot.name) 的权限档（\(bot.access.title)）。「问我」档遇到写操作会等你在 Loom 里批准。")
         .font(Typo.caption).foregroundStyle(Palette.text3)
         .fixedSize(horizontal: false, vertical: true)
     }
     .padding(14)
     .frame(width: width)
     .task { await load() }
-    .onChange(of: kind) { value = kind == "every" ? "1h" : "09:00" }
+    .confirmationDialog(
+      "删除任务「\(removing?.title ?? "")」？",
+      isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+      presenting: removing
+    ) { task in
+      Button("删除", role: .destructive) { remove(task) }
+      Button("取消", role: .cancel) {}
+    } message: { _ in Text("之后不会再按时执行。已有的对话内容保留。") }
+  }
+
+  /// loomd records "started", "queued", or "failed: reason" and "skipped: reason".
+  private static func status(_ text: String) -> String {
+    let parts = text.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+    let names = ["started": "已启动", "queued": "已排队", "failed": "失败", "skipped": "已跳过"]
+    guard let key = parts.first, let name = names[key] else { return text }
+    return parts.count > 1 ? name + "（\(parts[1])）" : name
+  }
+  /// "daily 09:00" → 每天 09:00; anything else stays as written.
+  private static func schedule(_ text: String) -> String {
+    let parts = text.split(separator: " ", maxSplits: 1).map(String.init)
+    let names = ["daily": "每天", "weekdays": "工作日", "every": "每隔"]
+    guard parts.count == 2, let name = names[parts[0]] else { return text }
+    let time = parts[0] == "every"
+      ? parts[1].replacingOccurrences(of: "m", with: " 分钟").replacingOccurrences(of: "h", with: " 小时")
+      : parts[1]
+    return name + " " + time
   }
 
   private func detail(_ t: BotTask) -> String {
     let format = DateFormatter()
     format.dateFormat = "M月d日 HH:mm"
     let next = t.next.map { "下次 " + format.string(from: Date(timeIntervalSince1970: $0)) } ?? "已停用"
-    let last = t.lastStatus.map { " · 上次 \($0)" } ?? ""
-    return t.schedule + " · " + next + last
+    let last = t.lastStatus.map { " · 上次" + Self.status($0) } ?? ""
+    return Self.schedule(t.schedule) + " · " + next + last
   }
 
   private func load() async {
@@ -182,22 +224,30 @@ struct BotTasksPanel: View {
     tasks = (try? await Task.detached { try db.botTasks(bot.id) }.value) ?? []
   }
 
-  private func perform(_ work: @escaping @Sendable (DaemonClient) throws -> Void, done: String = "") {
+  private func perform(
+    _ work: @escaping @Sendable (DaemonClient) throws -> Void, done: String = "",
+    then: @escaping () -> Void = {}
+  ) {
     guard let db = workspace.db else { return }
     Task {
       do {
         try await Task.detached { try work(db) }.value
         note = done
+        then()
         await load()
       } catch { note = error.localizedDescription }
     }
   }
 
   private func add() {
-    let task = BotTask(bot: bot.id, title: title, prompt: prompt, schedule: kind + " " + value)
-    perform({ try $0.saveBotTask(task) }, done: "已添加")
-    title = ""
-    prompt = ""
+    let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
+    let when = kind == "every" ? interval : String(format: "%02d:%02d", clock.hour ?? 9, clock.minute ?? 0)
+    let task = BotTask(bot: bot.id, title: title, prompt: prompt, schedule: kind + " " + when)
+    // The text stays when the task could not be saved.
+    perform({ try $0.saveBotTask(task) }, done: "已添加") {
+      title = ""
+      prompt = ""
+    }
   }
   private func toggle(_ t: BotTask, _ on: Bool) {
     var changed = t
@@ -237,8 +287,21 @@ struct BotSettingsPanel: View {
     for s in workspace.composers where s.agent != .loom && !s.agent.isCustomACP {
       list.append((s.agent.rawValue, s.agent.name))
     }
+    // What the bot uses now is always a choice, also when it is not set up yet.
+    if !list.contains(where: { $0.id == current }) {
+      let title =
+        bot.agent != .loom
+        ? bot.agent.name + "（现在不能使用）"
+        : "Loom Agent · " + (bot.model ?? (workspace.providers.isEmpty ? "还没有模型服务商" : "默认模型"))
+      list.insert((current, title), at: 0)
+    }
     return list
   }
+  private var current: String {
+    bot.agent == .loom ? "loom|" + (bot.model ?? "") : bot.agent.rawValue
+  }
+  private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+  private var changed: Bool { trimmedName != bot.name || engine != current || access != bot.access }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -246,6 +309,12 @@ struct BotSettingsPanel: View {
       TextField("名称", text: $name).textFieldStyle(.loom)
       Picker("引擎", selection: $engine) {
         ForEach(engines, id: \.id) { Text($0.title).tag($0.id) }
+      }
+      if agent == .loom && workspace.providers.isEmpty {
+        Button("添加模型服务商") {
+          close()
+          workspace.openSettings(.providers)
+        }.buttonStyle(.loom(small: true))
       }
       Picker("权限", selection: $access) {
         Text("问我").tag(AccessMode.ask)
@@ -269,6 +338,7 @@ struct BotSettingsPanel: View {
         Spacer()
         if !inline { Button("取消", action: close).buttonStyle(.loom(.ghost, small: true)) }
         Button("保存") { save() }.buttonStyle(.loom(.primary, small: true))
+          .disabled(!changed || trimmedName.isEmpty)
           .accessibilityIdentifier("bot-settings-save")
       }
     }
@@ -277,7 +347,7 @@ struct BotSettingsPanel: View {
     .onAppear {
       name = bot.name
       access = bot.access
-      engine = bot.agent == .loom ? "loom|" + (bot.model ?? engines.first?.id.dropFirst(5).description ?? "") : bot.agent.rawValue
+      engine = current
     }
   }
 
@@ -285,9 +355,9 @@ struct BotSettingsPanel: View {
 
   private func save() {
     var b = bot
-    b.name = name
+    b.name = trimmedName
     b.agent = agent
-    b.model = agent == .loom ? String(engine.dropFirst(5)) : nil
+    b.model = agent == .loom && engine != "loom|" ? String(engine.dropFirst(5)) : nil
     b.access = agent.supports(access) ? access : .ask
     workspace.saveBot(b)
     close()

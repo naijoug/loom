@@ -1,33 +1,53 @@
 import LoomCore
 import SwiftUI
 
-/// Title bar of an open conversation: name, agent chip and project, shared by Chat and Research.
-
-/// Title and metadata of the open conversation.
+/// Title bar of an open conversation, shared by Chat and Research: name, one quiet line with the
+/// project, agent and model, then usage and the conversation's menu.
 struct ConversationHeader: View {
   @ObservedObject var workspace: Workspace
   var body: some View {
     PageHeader(workspace: workspace, title: workspace.item?.title.nilIfEmpty ?? workspace.kind.newTitle) {
       if let item = workspace.item {
-        HStack(spacing: 6) {
-          AgentChip(agent: item.agent)
-          MetaChip(text: workspace.projectName ?? "无项目", symbol: "folder")
-          if let model = item.model { MetaChip(text: workspace.displayModel(model, agent: item.agent), symbol: "cpu") }
-          if item.kind == .research { MetaChip(text: "只读", symbol: "lock") }
-          UsageSummary(turns: workspace.turns, earlier: workspace.earlierMetrics)
+        HStack(spacing: 5) {
+          AgentBadge(agent: item.agent, size: 13)
+          Text(details(item)).lineLimit(1).truncationMode(.middle)
         }
-      } else {
-        Text(
-          workspace.kind == .chat
-            ? "选择项目与 Agent，在下方输入第一条消息" : "研究只读运行，报告中的引用可与源码对照阅读"
-        )
         .font(Typo.caption)
         .foregroundStyle(Palette.text2)
+        .help(workspace.projectPath ?? "")
+        .accessibilityElement(children: .combine)
+      } else {
+        Text(workspace.kind == .chat ? "和 Agent 一起改代码、查问题" : "只读研究，每处引用都能对照源码")
+          .font(Typo.caption)
+          .foregroundStyle(Palette.text2)
       }
     } actions: {
-      if let bot = workspace.bot(for: workspace.item?.id) {
-        BotHeaderActions(workspace: workspace, bot: bot)
+      HStack(spacing: 6) {
+        if let bot = workspace.bot(for: workspace.item?.id) {
+          BotHeaderActions(workspace: workspace, bot: bot)
+        }
+        ProjectChangesButton(workspace: workspace)
+        if let item = workspace.item {
+          UsageSummary(turns: workspace.turns, earlier: workspace.earlierMetrics).id(item.id)
+          if workspace.canManage(item) {
+            Menu { ConversationMenu(workspace: workspace, item: item) } label: {
+              Image(systemName: "ellipsis")
+            }
+            .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).fixedSize()
+            .help("重命名、置顶、归档或删除")
+            .accessibilityLabel("管理对话")
+            .accessibilityIdentifier("conversation-menu")
+          }
+        }
       }
     }
+  }
+
+  private func details(_ item: Conversation) -> String {
+    [
+      item.agent.name, workspace.bot(for: item.id) == nil ? workspace.projectName ?? "无项目" : nil,
+      item.model.map { workspace.displayModel($0, agent: item.agent) },
+      item.archived == true ? "已归档" : nil,
+    ].compactMap { $0 }.joined(separator: " · ")
   }
 }

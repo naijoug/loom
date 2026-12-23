@@ -31,10 +31,8 @@ struct AgentChoice: View {
               selected: settings.agent == workspace.agent,
               id: "agent-option-\(settings.agent.rawValue)"
             ) {
-              if workspace.agent != settings.agent {
-                workspace.agent = settings.agent
-                workspace.model = ""
-              }
+              workspace.pick(
+                settings.agent, model: workspace.agent == settings.agent ? workspace.model : "")
               close()
             } icon: {
               AgentBadge(agent: settings.agent, size: 22)
@@ -51,8 +49,8 @@ struct AgentChoice: View {
               selected: workspace.agent == .loom && workspace.loomProvider?.id == provider.id,
               id: "agent-provider-\(provider.id)"
             ) {
-              workspace.agent = .loom
-              workspace.model = model.map { ProviderModel(provider: provider.id, model: $0).value } ?? ""
+              workspace.pick(
+                .loom, model: model.map { ProviderModel(provider: provider.id, model: $0).value } ?? "")
               close()
             } icon: {
               AgentBadge(agent: .loom, size: 22)
@@ -64,8 +62,7 @@ struct AgentChoice: View {
               title: "添加服务商…", detail: "DeepSeek、OpenAI、Gemini 的 API Key，或本机中转地址",
               selected: false, id: "agent-add-provider"
             ) {
-              workspace.agent = .loom
-              workspace.model = ""
+              workspace.pick(.loom)
               workspace.openSettings(.providers)
               close()
             } icon: {

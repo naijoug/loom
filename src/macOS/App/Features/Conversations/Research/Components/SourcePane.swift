@@ -33,7 +33,7 @@ struct SplitHandle: View {
   }
 }
 
-/// Right-hand pane: the selected reference's lines, or an index of every reference.
+/// The selected reference's lines, with steps to the previous and next one.
 struct SourcePane: View {
   @ObservedObject var workspace: Workspace
   let citations: [String: [Citation]]
@@ -58,46 +58,40 @@ struct SourcePane: View {
           .padding(12)
         }
         code(source)
-      } else {
-        HStack {
-          VStack(alignment: .leading, spacing: 3) {
-            Text("源码对照").font(Typo.uiMedium)
-            Text("点击报告中的引用，在这里查看校验后的源码行").font(Typo.caption).foregroundStyle(Palette.text2)
-          }
-          Spacer()
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 56)
-        .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
-        if all.isEmpty {
-          VStack(spacing: 8) {
-            Image(systemName: "text.page.badge.magnifyingglass").font(.system(size: 24))
-              .foregroundStyle(Palette.text3)
-            Text("这份报告还没有源码引用").font(Typo.ui).foregroundStyle(Palette.text2)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-          index
-        }
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .background(Palette.surface)
   }
 
-  private var index: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 2) {
-        SectionLabel(text: "全部引用 · \(all.count)").padding(.horizontal, 10).padding(.bottom, 4)
-        ForEach(all, id: \.number) { entry in
-          CitationRow(number: entry.number, ref: entry.ref, active: false) {
-            workspace.openSource(entry.turn, entry.ref)
-          }
-          .accessibilityLabel("查看 " + entry.ref.id)
-        }
+  /// Steps through every reference of the conversation in reading order.
+  @ViewBuilder private func stepper(_ source: SourcePreview) -> some View {
+    let all = all
+    if let at = all.firstIndex(where: { $0.turn.id == source.turn && $0.ref.id == source.title }),
+      all.count > 1
+    {
+      HStack(spacing: 0) {
+        step("chevron.left", "上一处引用", at > 0 ? all[at - 1] : nil)
+        Text("\(at + 1) / \(all.count)").font(Typo.caption).monospacedDigit()
+          .foregroundStyle(Palette.text2).fixedSize()
+        step("chevron.right", "下一处引用", at + 1 < all.count ? all[at + 1] : nil)
       }
-      .padding(12)
     }
+  }
+
+  private func step(
+    _ symbol: String, _ title: String, _ target: (turn: Turn, ref: Citation, number: Int)?
+  ) -> some View {
+    Button {
+      if let target { workspace.openSource(target.turn, target.ref) }
+    } label: {
+      Image(systemName: symbol)
+    }
+    .buttonStyle(.icon)
+    .disabled(target == nil)
+    .opacity(target == nil ? 0.35 : 1)
+    .help(title)
+    .accessibilityLabel(title)
   }
 
   private func header(_ source: SourcePreview) -> some View {
@@ -119,13 +113,16 @@ struct SourcePane: View {
           Text(folder).font(Typo.caption).foregroundStyle(Palette.text3).lineLimit(1).truncationMode(.head)
         }
       }
-      Spacer(minLength: 8)
+      .layoutPriority(1)
+      Spacer(minLength: 4)
       if let ref = source.citation, !source.failed {
-        MetaChip(
-          text: ref.verified ? "已校验" : "未校验",
-          symbol: ref.verified ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
-          tint: ref.verified ? Palette.success : Palette.warning)
+        Image(systemName: ref.verified ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+          .font(.system(size: 12))
+          .foregroundStyle(ref.verified ? Palette.success : Palette.warning)
+          .help(ref.verified ? "文件和行号已校验" : "这条引用未通过校验")
+          .accessibilityLabel(ref.verified ? "已校验" : "未校验")
       }
+      stepper(source)
       if let ref = source.citation, let root = workspace.projectPath {
         Button {
           NSWorkspace.shared.open(URL(fileURLWithPath: root).appendingPathComponent(ref.path))
@@ -148,7 +145,7 @@ struct SourcePane: View {
         Image(systemName: "xmark")
       }
       .buttonStyle(.icon)
-      .help("关闭，返回引用索引")
+      .help("关闭源码")
       .accessibilityLabel("关闭源码")
       .accessibilityIdentifier("source-done")
     }

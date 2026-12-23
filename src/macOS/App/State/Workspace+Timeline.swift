@@ -19,6 +19,8 @@ extension Workspace {
     loadingOlder = false
     recoveringTimeline = false
     timelines = []
+    checkRuns = []
+    checksTask?.cancel()
     queueTask?.cancel()
     queueTask = nil
     queuedTurns = []
@@ -84,20 +86,26 @@ extension Workspace {
   }
 
   func loadOlder() {
-    guard !loadingOlder, let before = olderBoundary, let id = selected, let db else { return }
+    Task { await loadOlderPage() }
+  }
+
+  /// Prepends one older page; false when nothing was added.
+  @discardableResult
+  func loadOlderPage() async -> Bool {
+    guard !loadingOlder, let before = olderBoundary, let id = selected, let db else { return false }
     let generation = historyGeneration
     loadingOlder = true
-    Task {
-      defer { if generation == historyGeneration { loadingOlder = false } }
-      do {
-        let page = try await Task.detached { try db.recent(id, before: before) }.value
-        guard generation == historyGeneration, selected == id, olderBoundary == before else { return }
-        timelines.insert(contentsOf: page.snapshots, at: 0)
-        earlierMetrics = page.earlier
-        olderBoundary = page.older
-      } catch {
-        if generation == historyGeneration { self.error = error.localizedDescription }
-      }
+    defer { if generation == historyGeneration { loadingOlder = false } }
+    do {
+      let page = try await Task.detached { try db.recent(id, before: before) }.value
+      guard generation == historyGeneration, selected == id, olderBoundary == before else { return false }
+      timelines.insert(contentsOf: page.snapshots, at: 0)
+      earlierMetrics = page.earlier
+      olderBoundary = page.older
+      return true
+    } catch {
+      if generation == historyGeneration { self.error = error.localizedDescription }
+      return false
     }
   }
 

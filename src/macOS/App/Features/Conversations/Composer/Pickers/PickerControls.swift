@@ -53,6 +53,7 @@ struct PickerPanel<Content: View>: View {
     }
     .padding(.bottom, 10)
     .frame(width: width, alignment: .leading)
+    .popoverSurface()
   }
 }
 

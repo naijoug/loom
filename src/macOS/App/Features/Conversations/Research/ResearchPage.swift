@@ -2,8 +2,8 @@ import AppKit
 import LoomCore
 import SwiftUI
 
-/// Research reads like a report next to its sources: questions and reports on the left,
-/// the verified source lines of the selected reference on the right.
+/// Research reads like a report. Opening a reference puts its verified source lines next to the
+/// report, or over it when the window is too narrow for both.
 struct ResearchPage: View {
   @ObservedObject var workspace: Workspace
   @State private var citations = [String: [Citation]]()
@@ -27,16 +27,33 @@ struct ResearchPage: View {
         ComposerDock(workspace: workspace, width: Theme.reportWidth)
       } else {
         GeometryReader { geo in
+          let open = workspace.source != nil
+          let wide = geo.size.width >= 780
           HStack(spacing: 0) {
             VStack(spacing: 0) {
               report
               ComposerDock(workspace: workspace, width: Theme.reportWidth)
             }
-            .frame(width: max(420, min(geo.size.width - 320, geo.size.width * ratio)))
-            SplitHandle(ratio: $ratio, total: geo.size.width)
-            SourcePane(workspace: workspace, citations: citations)
-              .frame(maxWidth: .infinity)
+            .frame(
+              width: open && wide
+                ? max(420, min(geo.size.width - 320, geo.size.width * ratio)) : geo.size.width)
+            if open && wide {
+              SplitHandle(ratio: $ratio, total: geo.size.width)
+              SourcePane(workspace: workspace, citations: citations)
+                .frame(maxWidth: .infinity)
+            }
           }
+          .overlay(alignment: .trailing) {
+            if open && !wide {
+              SourcePane(workspace: workspace, citations: citations)
+                .frame(width: max(340, geo.size.width - 72))
+                .overlay(alignment: .leading) { Rectangle().fill(Palette.line).frame(width: 1) }
+                .shadow(color: .black.opacity(0.18), radius: 18, x: -4)
+                .transition(.move(edge: .trailing))
+            }
+          }
+          .clipped()
+          .animation(.snappy(duration: 0.2), value: open)
         }
       }
     }
@@ -54,6 +71,13 @@ struct ResearchPage: View {
   private var report: some View {
     ScrollToBottom(workspace: workspace) {
       LazyVStack(alignment: .leading, spacing: 0) {
+        if workspace.olderBoundary != nil {
+          Button(workspace.loadingOlder ? "正在加载…" : "加载更早的研究") { workspace.loadOlder() }
+            .buttonStyle(.loom(small: true))
+            .disabled(workspace.loadingOlder)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 28)
+        }
         ForEach(Array(workspace.turns.enumerated()), id: \.element.id) { index, turn in
           if index > 0 {
             Rectangle().fill(Palette.line).frame(height: 1).padding(.vertical, 28)
@@ -64,7 +88,7 @@ struct ResearchPage: View {
             firstNumber: workspace.turns.prefix(index).reduce(1) { $0 + (citations[$1.id]?.count ?? 0) },
             isLast: index == workspace.turns.count - 1)
           .id(turn.id)
-          .trackTranscriptTurn(turn.id)
+          .trackTranscriptTurn(turn.id, revealed: workspace.revealedTurn == turn.id)
         }
       }
       .frame(maxWidth: Theme.reportWidth)

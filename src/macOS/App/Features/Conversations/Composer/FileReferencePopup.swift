@@ -8,6 +8,8 @@ struct FileReferencePopup: View {
   let query: FileReferenceQuery
   let candidates: [ProjectFileCandidate]
   let truncated: Bool
+  /// Row that Return picks.
+  let highlighted: Int
   let onSelect: (ProjectFileCandidate) -> Void
   let onDismiss: () -> Void
 
@@ -26,6 +28,7 @@ struct FileReferencePopup: View {
             .foregroundStyle(Palette.text3)
         }
         Spacer(minLength: 8)
+        Text("↑↓ 选择 · ↩ 插入 · esc 关闭").font(Typo.caption).foregroundStyle(Palette.text3)
         Button(action: onDismiss) {
           Image(systemName: "xmark")
         }
@@ -44,7 +47,7 @@ struct FileReferencePopup: View {
           .padding(.vertical, 6)
       } else {
         VStack(spacing: 2) {
-          ForEach(candidates) { candidate in
+          ForEach(Array(candidates.enumerated()), id: \.element.id) { index, candidate in
             Button {
               onSelect(candidate)
             } label: {
@@ -67,7 +70,7 @@ struct FileReferencePopup: View {
                 Spacer(minLength: 6)
               }
             }
-            .buttonStyle(RowButtonStyle())
+            .buttonStyle(RowButtonStyle(selected: index == highlighted))
             .accessibilityIdentifier("file-ref-\(candidate.relativePath)")
           }
         }

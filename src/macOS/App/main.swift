@@ -18,6 +18,7 @@ struct LoomApp: App {
   @AppStorage(FontSettings.interfaceKey) private var interfaceFont = FontSettings.defaultInterface.rawValue
   @AppStorage(FontSettings.codeKey) private var codeFont = FontSettings.defaultCode.rawValue
   @AppStorage(FontSettings.sizeKey) private var textSize = TextSize.standard.rawValue
+  @AppStorage(AppearanceMode.key) private var appearance = AppearanceMode.system.rawValue
   init() { FontSettings.registerBundledFonts() }
   private var showsMenuBar: Binding<Bool> {
     Binding(
@@ -31,6 +32,9 @@ struct LoomApp: App {
       // Typo reads the font settings when views are built; rebuild them when one changes.
       WorkspaceView(workspace: workspace).frame(minWidth: 900, minHeight: 560)
         .id(interfaceFont + "|" + codeFont + "|" + textSize)
+        .onChange(of: appearance, initial: true) {
+          (AppearanceMode(rawValue: appearance) ?? .system).apply()
+        }
     }
     .defaultSize(width: 1280, height: 820)
     .windowStyle(.hiddenTitleBar)
@@ -41,7 +45,12 @@ struct LoomApp: App {
         }
       }
       CommandGroup(replacing: .newItem) {
-        Button("新对话") { workspace.newConversation() }.keyboardShortcut("n")
+        Button(workspace.kind.newTitle) { workspace.newConversation() }.keyboardShortcut("n")
+        Button("搜索对话…") {
+          if workspace.page == .settings { workspace.page = .conversations }
+          workspace.sidebarVisible = true
+          workspace.searchRequest += 1
+        }.keyboardShortcut("f", modifiers: [.command, .shift])
       }
       CommandGroup(replacing: .appSettings) {
         Button("设置…") { workspace.page = .settings }.keyboardShortcut(",")

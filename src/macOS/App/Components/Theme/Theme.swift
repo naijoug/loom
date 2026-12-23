@@ -64,6 +64,28 @@ enum Theme {
   static let control: CGFloat = 28
 }
 
+/// Light, dark, or whatever the Mac uses.
+enum AppearanceMode: String, CaseIterable {
+  case system, light, dark
+  // No dots, for the same reason as the font keys.
+  static let key = "appearanceMode"
+  var title: String {
+    switch self {
+    case .system: "跟随系统"
+    case .light: "浅色"
+    case .dark: "深色"
+    }
+  }
+  @MainActor func apply() {
+    NSApp.appearance =
+      switch self {
+      case .system: nil
+      case .light: NSAppearance(named: .aqua)
+      case .dark: NSAppearance(named: .darkAqua)
+      }
+  }
+}
+
 // MARK: - Domain styling
 
 extension Kind {

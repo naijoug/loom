@@ -16,6 +16,8 @@ struct TerminalPage: View {
   @State private var starting = false
   @State private var hook = false
   @State private var directoryQuery = ""
+  /// The session waiting for the "end process" confirmation.
+  @State private var ending: TerminalInfo?
 
   private var running: Int { sessions.filter { $0.exitCode == nil }.count }
 
@@ -24,8 +26,8 @@ struct TerminalPage: View {
       PageHeader(workspace: workspace, title: "终端") {
         Text(
           sessions.isEmpty
-            ? "在 loomd 中运行 Agent 的原生交互界面"
-            : "\(running) 个运行中 · 共 \(sessions.count) 个会话 · 离开页面后继续运行"
+            ? "直接使用 Agent 自己的命令行界面"
+            : "\(running) 个运行中 · 共 \(sessions.count) 个会话 · 离开此页也会继续运行"
         )
         .font(Typo.caption)
         .foregroundStyle(Palette.text3)
@@ -63,11 +65,13 @@ struct TerminalPage: View {
     }
     .task {
       if !workspace.terminalAgents.contains(where: { $0.agent == agent }),
-        let first = workspace.terminalAgents.first
+        let first = workspace.terminalAgents.first(where: { $0.agent == workspace.agent })
+          ?? workspace.terminalAgents.first
       {
         agent = first.agent
       }
-      project = workspace.project
+      project = workspace.userProjects.first { $0.id == (workspace.item?.project ?? workspace.project) }?.id
+        ?? workspace.defaultProject
       if let login = workspace.loginAgent {
         // Sent here by a failure card: run that agent's login command at once.
         workspace.loginAgent = nil
@@ -88,6 +92,17 @@ struct TerminalPage: View {
         }
         do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
       }
+    }
+    .confirmationDialog(
+      "结束这个终端里的进程？",
+      isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), presenting: ending
+    ) { s in
+      Button("结束", role: .destructive) {
+        do { try workspace.db?.stopTerminal(s.id) } catch { message = error.localizedDescription }
+      }
+      Button("取消", role: .cancel) {}
+    } message: { _ in
+      Text("正在进行的工作会中断。只想离开的话，点「断开」，进程会继续运行。")
     }
     .onChange(of: workspace.terminalAgents.map(\.agent)) { _, agents in
       if !agents.contains(agent), let first = agents.first { agent = first }
@@ -139,7 +154,7 @@ struct TerminalPage: View {
       VStack(spacing: 14) {
         LauncherIcon()
         Text("请先启用本机 Agent").font(Typo.heading).foregroundStyle(Palette.text)
-        Text("终端会在 loomd 中运行所选 Agent 的交互界面。")
+        Text("启用后，就能在这里直接使用它的命令行界面。")
           .font(Typo.ui)
           .foregroundStyle(Palette.text2)
         Button("打开 Agent 设置") { workspace.openSettings(.agents) }.buttonStyle(.loom(small: true))
@@ -176,9 +191,7 @@ struct TerminalPage: View {
         .help("断开显示，进程继续在后台运行")
         .accessibilityIdentifier("terminal-detach")
         if s.exitCode == nil {
-          Button("结束进程", role: .destructive) {
-            do { try db.stopTerminal(s.id) } catch { message = error.localizedDescription }
-          }
+          Button("结束进程", role: .destructive) { ending = s }
           .buttonStyle(.loom(.danger, small: true))
         }
       }
@@ -207,7 +220,11 @@ struct TerminalPage: View {
   private var launcher: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
-        hero
+        VStack(alignment: .leading, spacing: 5) {
+          Text("新建终端").font(Typo.title).foregroundStyle(Palette.text)
+          Text("选择 Agent 和工作目录。离开此页后终端继续运行，随时可以从上方标签回来。")
+            .font(Typo.ui).foregroundStyle(Palette.text2)
+        }
         VStack(alignment: .leading, spacing: 8) {
           SectionLabel(text: "Agent")
           LazyVGrid(
@@ -229,7 +246,11 @@ struct TerminalPage: View {
         }
         directories
         if agent == .claude { hookOption.transition(.opacity) }
-        actionBar
+        VStack(alignment: .leading, spacing: 8) {
+          actionBar
+          Label("终端里的操作按 \(agent.name) 自己的权限设置执行，不经过 Loom 的审批。", systemImage: "info.circle")
+            .font(Typo.caption).foregroundStyle(Palette.text3).padding(.leading, 4)
+        }
       }
       .frame(minWidth: 0, maxWidth: 700, alignment: .leading)
       .padding(.horizontal, 28)
@@ -239,58 +260,10 @@ struct TerminalPage: View {
     .environment(\.agentSkin, agent.skin)
   }
 
-  /// Agent-coloured header with a small live preview of the command about to run.
-  /// The command preview drops out first when the window is narrow.
-  private var hero: some View {
-    ViewThatFits(in: .horizontal) {
-      heroRow(preview: true)
-      heroRow(preview: false)
-    }
-    .padding(20)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background {
-      ZStack {
-        Palette.surface
-        LinearGradient(
-          colors: [agent.tint.opacity(0.16), agent.tint.opacity(0.03)],
-          startPoint: .topLeading, endPoint: .bottomTrailing)
-      }
-    }
-    .clipShape(RoundedRectangle(cornerRadius: 16))
-    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(agent.tint.opacity(0.22), lineWidth: 1))
-    .animation(.snappy(duration: 0.25), value: agent)
-  }
-
-  private func heroRow(preview: Bool) -> some View {
-    HStack(alignment: .center, spacing: 18) {
-      AgentAvatar(agent: agent, size: 58)
-        .shadow(color: agent.tint.opacity(0.35), radius: 14, y: 5)
-        .id(agent)
-        .transition(.scale(scale: 0.85).combined(with: .opacity))
-      VStack(alignment: .leading, spacing: 5) {
-        Text("新建终端")
-          .font(Typo.caption.weight(.semibold))
-          .foregroundStyle(agent.tint)
-        Text(agent.name)
-          .font(.system(size: 22, weight: .semibold))
-          .foregroundStyle(Palette.text)
-        Text("运行 \(agent.name) 的原生交互界面。终端由 loomd 托管，离开页面后继续运行，可从标签重新接入。")
-          .font(Typo.ui)
-          .foregroundStyle(Palette.text2)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      .frame(minWidth: preview ? 260 : 0, maxWidth: .infinity, alignment: .leading)
-      .layoutPriority(1)
-      if preview {
-        TerminalPreview(agent: agent, command: commandName, directory: directoryName)
-      }
-    }
-  }
-
   private var filteredProjects: [Project] {
     let q = directoryQuery.trimmingCharacters(in: .whitespaces).lowercased()
-    guard !q.isEmpty else { return workspace.projects }
-    return workspace.projects.filter {
+    guard !q.isEmpty else { return workspace.userProjects }
+    return workspace.userProjects.filter {
       $0.name.lowercased().contains(q) || $0.path.lowercased().contains(q)
     }
   }
@@ -300,7 +273,7 @@ struct TerminalPage: View {
       HStack {
         SectionLabel(text: "工作目录")
         Spacer(minLength: 8)
-        if workspace.projects.count > 5 {
+        if workspace.userProjects.count > 5 {
           SearchField(text: $directoryQuery, prompt: "搜索项目").frame(width: 200)
         }
       }
@@ -308,7 +281,7 @@ struct TerminalPage: View {
         VStack(spacing: 2) {
           if directoryQuery.isEmpty {
             DirectoryRow(
-              name: "独立目录", detail: "Loom 管理的临时工作目录", symbol: "tray",
+              name: "独立目录", detail: "不用已有项目，由 Loom 新建一个空目录", symbol: "tray",
               selected: project == nil, tint: agent.tint
             ) { project = nil }
           }
@@ -342,14 +315,14 @@ struct TerminalPage: View {
         .frame(width: 30, height: 30)
         .background(agent.skin.soft, in: RoundedRectangle(cornerRadius: 8))
       VStack(alignment: .leading, spacing: 2) {
-        Text("Claude Code 状态钩子").font(Typo.uiMedium).foregroundStyle(Palette.text)
-        Text("在会话标签上显示工作中、等待输入和已完成。")
+        Text("显示 Claude Code 的状态").font(Typo.uiMedium).foregroundStyle(Palette.text)
+        Text("在标签上显示工作中、等待输入和已完成（通过 Claude Code 的钩子）。")
           .font(Typo.caption)
           .foregroundStyle(Palette.text3)
       }
       Spacer(minLength: 8)
       Toggle(
-        "Claude Code 状态钩子",
+        "显示 Claude Code 的状态",
         isOn: Binding(
           get: { hook },
           set: { enabled in
@@ -386,7 +359,7 @@ struct TerminalPage: View {
       }
       .frame(minWidth: 0, alignment: .leading)
       Spacer(minLength: 8)
-      Button("登录") { start(login: true) }
+      Button("登录账号") { start(login: true) }
         .buttonStyle(.loom(.ghost))
         .help("运行 " + loginCommand)
         .accessibilityIdentifier("terminal-login")
@@ -399,7 +372,7 @@ struct TerminalPage: View {
           } else {
             Image(systemName: "terminal")
           }
-          Text(starting ? "正在启动" : "新建终端")
+          Text(starting ? "正在启动" : "启动终端")
           Text("↩").font(Typo.caption).opacity(0.7)
         }
         .padding(.horizontal, 8)

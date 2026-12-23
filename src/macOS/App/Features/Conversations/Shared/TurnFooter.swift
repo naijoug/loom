@@ -13,16 +13,21 @@ struct TurnFooter: View {
       "Agent ended with an unresolved approval": "Agent 结束时仍有未处理的审批",
       "Agent returned an empty answer": "Agent 没有返回内容",
       "Answer exceeded output budget": "回答超出了输出上限",
+      "Host exited before completion": "后台服务退出，这一回合被中断",
       "Tool event budget exceeded": "工具调用次数超出上限",
     ][text] ?? text
   }
   @ObservedObject var workspace: Workspace
   let turn: Turn
   let isLast: Bool
+  /// Older turns keep usage out of sight until the pointer is over them.
+  var showsUsage = true
+  /// False while the turn already shows a live "thinking" or "waiting" line.
+  var showsRunning = true
   @State private var copied = false
   var body: some View {
     let failure = turn.status == "failed" ? turn.errorKind : nil
-    let showStatus = turn.status != "completed" && failure == nil
+    let showStatus = turn.status == "running" ? showsRunning : turn.status != "completed" && failure == nil
     let ended = isLast && turn.status != "running" && turn.status != "completed"
     let chat = workspace.kind == .chat
     let retry = ended && (chat ? workspace.chatRetrySupported : failure == nil)
@@ -45,7 +50,7 @@ struct TurnFooter: View {
       if turn.status != "running", let line = turn.metrics?.summary, !line.isEmpty {
         Text(line)
           .font(Typo.caption)
-          .foregroundStyle(Palette.text3)
+          .foregroundStyle(showsUsage ? Palette.text3 : .clear)
           .monospacedDigit()
           .lineLimit(1)
           .help(turn.metrics?.usage.context.map { "上下文 " + TurnUsage.count($0) } ?? "")

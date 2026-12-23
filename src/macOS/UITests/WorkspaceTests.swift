@@ -374,6 +374,7 @@ final class WorkspaceTests: XCTestCase {
       XCTAssertTrue(decision.waitForExistence(timeout: 8), app.debugDescription)
       decision.click()
       XCTAssertTrue(app.staticTexts[allow ? "approved" : "denied"].waitForExistence(timeout: 8))
+      XCTAssertTrue(app.staticTexts[allow ? "已允许" : "已拒绝"].waitForExistence(timeout: 8))
       XCTAssertEqual(try values(temp, "SELECT status FROM turns ORDER BY rowid").last, "completed")
       let events = try values(temp, "SELECT value FROM events WHERE type='approval' ORDER BY rowid")
       XCTAssertTrue(

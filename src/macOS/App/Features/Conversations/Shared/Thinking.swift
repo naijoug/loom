@@ -34,23 +34,29 @@ struct Thinking: View {
   var activity: String? = nil
   /// When the daemon started the turn, so the timer survives reopening the conversation.
   var since: Double? = nil
+  /// The agent asked for permission and does nothing until the user answers.
+  var waiting = false
   @State private var appeared = Date()
+  private var label: String {
+    waiting ? "等待你批准" : activity.map { "正在执行 · " + $0 } ?? "正在思考"
+  }
   private var started: Date { since.map { Date(timeIntervalSince1970: $0) } ?? appeared }
 
   var body: some View {
     HStack(spacing: 10) {
       RunningDots(tint: agent.tint, size: 5.5)
       ShimmerText(
-        text: activity.map { "正在执行 · " + $0 } ?? "正在思考", base: Palette.text3,
-        highlight: agent.tint
+        text: label, base: Palette.text3, highlight: agent.tint
       )
       .lineLimit(1)
       .truncationMode(.middle)
-      TimelineView(.periodic(from: started, by: 1)) { context in
-        Text(elapsed(context.date))
-          .font(Typo.monoSmall)
-          .foregroundStyle(Palette.text3)
-          .monospacedDigit()
+      if !waiting {
+        TimelineView(.periodic(from: started, by: 1)) { context in
+          Text(elapsed(context.date))
+            .font(Typo.monoSmall)
+            .foregroundStyle(Palette.text3)
+            .monospacedDigit()
+        }
       }
     }
     .padding(.horizontal, 12)
@@ -59,7 +65,7 @@ struct Thinking: View {
     .overlay(Capsule().strokeBorder(agent.tint.opacity(0.16), lineWidth: 1))
     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(activity.map { "正在执行 " + $0 } ?? "正在思考")
+    .accessibilityLabel(label)
   }
 
   private func elapsed(_ now: Date) -> String {

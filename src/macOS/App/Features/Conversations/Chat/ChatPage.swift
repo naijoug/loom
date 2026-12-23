@@ -29,7 +29,8 @@ struct ChatPage: View {
             ForEach(workspace.timelines, id: \.turn.id) { snapshot in
               ChatTurn(workspace: workspace, snapshot: snapshot)
                 .id(snapshot.turn.id)
-                .trackTranscriptTurn(snapshot.turn.id)
+                .trackTranscriptTurn(
+                  snapshot.turn.id, revealed: workspace.revealedTurn == snapshot.turn.id)
             }
             if workspace.recoveringTimeline {
               Label("正在重新连接…", systemImage: "arrow.triangle.2.circlepath")

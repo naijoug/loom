@@ -19,6 +19,7 @@ struct PageHeader<Subtitle: View, Actions: View>: View {
         }
         .buttonStyle(.icon)
         .help("显示侧栏（⌃⌘S）")
+        .accessibilityLabel("显示侧栏")
         .padding(.leading, 70)
       }
       VStack(alignment: .leading, spacing: 3) {

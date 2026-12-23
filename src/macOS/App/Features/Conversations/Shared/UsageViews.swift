@@ -122,58 +122,92 @@ struct FailureCard: View {
   }
 }
 
-/// Totals for the whole conversation, shown in its header.
+/// Totals for the whole conversation: a header button showing how full the context is, with the
+/// token, cost and time details in a panel.
 struct UsageSummary: View {
   let turns: [Turn]
   var earlier: TurnMetrics? = nil
+  @State private var open = false
+
   var body: some View {
     let measured = [earlier].compactMap { $0 } + turns.compactMap(\.metrics)
+    let latest = measured.last { $0.usage.context != nil && $0.usage.contextWindow != nil }?.usage
+    let share = latest.flatMap { u in
+      u.context.flatMap { used in u.contextWindow.flatMap { $0 > 0 ? min(1, Double(used) / Double($0)) : nil } }
+    }
+    if !measured.isEmpty {
+      Button { open.toggle() } label: {
+        HStack(spacing: 6) {
+          if let share { ContextRing(share: share) } else { Image(systemName: "gauge.with.dots.needle.33percent") }
+          Text(share.map { "\(Int(($0 * 100).rounded()))%" } ?? "用量").monospacedDigit()
+        }
+      }
+      .buttonStyle(.loom(.ghost, small: true))
+      .help("上下文与用量")
+      .accessibilityLabel(share.map { "用量，上下文已用 \(Int(($0 * 100).rounded()))%" } ?? "用量")
+      .accessibilityIdentifier("usage-summary")
+      .popover(isPresented: $open, arrowEdge: .bottom) {
+        details(measured, latest: latest, share: share).popoverSurface()
+      }
+    }
+  }
+
+  private func details(_ measured: [TurnMetrics], latest: TurnUsage?, share: Double?) -> some View {
     let usage = measured.map(\.usage).reduce(TurnUsage(), +)
     let seconds = measured.compactMap(\.duration).reduce(0, +)
-    let latest = measured.last { $0.usage.context != nil && $0.usage.contextWindow != nil }?.usage
-    if !measured.isEmpty {
-      HStack(spacing: 6) {
-        if let latest, let used = latest.context, let window = latest.contextWindow, window > 0 {
-          ContextMeter(used: used, window: window)
+    return VStack(alignment: .leading, spacing: 8) {
+      Text("这个对话的用量").font(Typo.uiMedium)
+      if let share, let used = latest?.context, let window = latest?.contextWindow {
+        VStack(alignment: .leading, spacing: 5) {
+          row("上下文", "\(TurnUsage.count(used)) / \(TurnUsage.count(window))")
+          Capsule().fill(Palette.text2.opacity(0.15)).frame(height: 5)
+            .overlay(alignment: .leading) {
+              GeometryReader { geo in
+                Capsule().fill(ContextRing.tint(share)).frame(width: max(4, geo.size.width * share))
+              }
+            }
+          if share > 0.85 {
+            Text("上下文快满了，较早的内容可能被压缩。换一个新对话会更稳。")
+              .font(Typo.caption).foregroundStyle(Palette.text2)
+              .fixedSize(horizontal: false, vertical: true)
+          }
         }
-        let tokens = (usage.input ?? 0) + (usage.output ?? 0)
-        if tokens > 0 {
-          MetaChip(text: TurnUsage.count(tokens) + " tokens", symbol: "number")
-            .help(usage.summary)
-        }
-        if let cost = usage.costMicros, cost > 0 {
-          MetaChip(text: TurnUsage.cost(cost), symbol: "dollarsign")
-        }
-        if seconds > 0 { MetaChip(text: TurnMetrics.duration(seconds), symbol: "clock") }
+        .padding(.bottom, 4)
       }
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier("usage-summary")
+      if let input = usage.input { row("输入", TurnUsage.count(input)) }
+      if let cached = usage.cached, cached > 0 { row("其中缓存", TurnUsage.count(cached)) }
+      if let output = usage.output { row("输出", TurnUsage.count(output)) }
+      if let reasoning = usage.reasoning, reasoning > 0 { row("其中推理", TurnUsage.count(reasoning)) }
+      if let cost = usage.costMicros, cost > 0 { row("费用", TurnUsage.cost(cost)) }
+      if seconds > 0 { row("运行时间", TurnMetrics.duration(seconds)) }
     }
+    .padding(14)
+    .frame(width: 260)
+  }
+
+  private func row(_ name: String, _ value: String) -> some View {
+    HStack {
+      Text(name).foregroundStyle(Palette.text2)
+      Spacer()
+      Text(value).monospacedDigit().foregroundStyle(Palette.text).textSelection(.enabled)
+    }
+    .font(Typo.caption)
   }
 }
 
 /// How full the agent's context window was at the last model request.
-struct ContextMeter: View {
-  let used: Int
-  let window: Int
+private struct ContextRing: View {
+  let share: Double
+  static func tint(_ share: Double) -> Color {
+    share > 0.85 ? Palette.danger : share > 0.6 ? Palette.warning : Palette.accent
+  }
   var body: some View {
-    let share = min(1, Double(used) / Double(window))
-    let tint =
-      share > 0.85 ? Palette.danger : share > 0.6 ? Palette.warning : Palette.text2
-    HStack(spacing: 5) {
-      Capsule().fill(Palette.text2.opacity(0.15))
-        .frame(width: 36, height: 4)
-        .overlay(alignment: .leading) {
-          Capsule().fill(tint).frame(width: max(2, 36 * share), height: 4)
-        }
-      Text("\(Int((share * 100).rounded()))%").monospacedDigit()
-    }
-    .font(Typo.caption)
-    .foregroundStyle(tint)
-    .padding(.horizontal, 7)
-    .frame(height: 20)
-    .background(Palette.text2.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
-    .help("上下文 \(TurnUsage.count(used)) / \(TurnUsage.count(window))")
-    .accessibilityLabel("上下文已用 \(Int((share * 100).rounded()))%")
+    Circle().stroke(Palette.text2.opacity(0.2), lineWidth: 2.5)
+      .overlay {
+        Circle().trim(from: 0, to: max(0.03, share))
+          .stroke(Self.tint(share), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+      }
+      .frame(width: 12, height: 12)
   }
 }

@@ -9,20 +9,16 @@ struct ChatTurn: View {
   let snapshot: TurnSnapshot
   private var turn: Turn { snapshot.turn }
   @State private var showTools = false
-  @Environment(\.agentSkin) private var skin
+  @State private var hovering = false
   private var agent: Agent { workspace.item?.agent ?? workspace.agent }
   var body: some View {
     let tools = ToolActivitySummary(snapshot)
+    let running = turn.status == "running"
+    let waiting = running && turn.id == workspace.turns.last?.id && !workspace.currentApprovals.isEmpty
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Spacer(minLength: 96)
-        Text(turn.question)
-          .font(Typo.body)
-          .lineSpacing(3)
-          .textSelection(.enabled)
-          .padding(.horizontal, 14)
-          .padding(.vertical, 9)
-          .background(skin.bubble, in: RoundedRectangle(cornerRadius: 14))
+        QuestionBubble(turn: turn)
       }
       VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 8) {
@@ -31,7 +27,8 @@ struct ChatTurn: View {
           if snapshot.legacy && !tools.entries.isEmpty { ToolActivity(tools: tools, open: $showTools) }
           Spacer(minLength: 0)
         }
-        if let attempt = turn.attempt {
+        // The header names the model; a turn repeats it only when something differs.
+        if let attempt = turn.attempt, attempt.modelChanged || differs(attempt) {
           let requested = attempt.requestedModel ?? "Agent 默认"
           let report = attempt.reportedModel.flatMap { $0 == requested ? nil : $0 }
           HStack(spacing: 6) {
@@ -52,23 +49,36 @@ struct ChatTurn: View {
           switch segment {
           case .text(_, let text): AnswerText(text: text)
           case .tools(_, let items): ToolGroup(items: items)
+          // The line below already says so while the approval is open.
+          case .notice(_, "等待审批") where waiting: EmptyView()
           case .notice(_, let notice):
             Text(notice).font(Typo.caption).foregroundStyle(Palette.text2)
               .textSelection(.enabled).padding(.leading, 8)
               .overlay(alignment: .leading) { Rectangle().fill(Palette.lineStrong).frame(width: 2) }
           }
         }
-        if let changes = turn.changes, changes.files > 0 || turn.status != "running" {
-          TurnChangesRow(workspace: workspace, turn: turn, summary: changes)
+        if let changes = turn.changes, changes.files > 0 || changes.overlap {
+          TurnReviewRow(workspace: workspace, turn: turn, summary: changes)
         }
-        if turn.answer.isEmpty && turn.status == "running" {
+        if running && (turn.answer.isEmpty || waiting) {
           Thinking(agent: agent, activity: snapshot.tools.last(where: { $0.state == .running }).map {
             [$0.title, $0.target].compactMap { $0 }.joined(separator: " ")
           },
-            since: turn.metrics?.started)
+            since: turn.metrics?.started, waiting: waiting)
         }
-        TurnFooter(workspace: workspace, turn: turn, isLast: turn.id == workspace.turns.last?.id)
+        let last = turn.id == workspace.turns.last?.id
+        TurnFooter(workspace: workspace, turn: turn, isLast: last, showsUsage: last || hovering,
+          showsRunning: !turn.answer.isEmpty && !waiting)
       }
     }
+    .contentShape(Rectangle())
+    .onHover { hovering = $0 }
+  }
+
+  /// The agent answered with another model than the one asked for.
+  private func differs(_ attempt: TurnAttempt) -> Bool {
+    guard let asked = attempt.requestedModel, let got = attempt.reportedModel else { return false }
+    // "sonnet" answered by "claude-sonnet-5" is the same choice.
+    return !got.localizedCaseInsensitiveContains(asked) && !asked.localizedCaseInsensitiveContains(got)
   }
 }

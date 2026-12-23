@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Settings › Appearance: interface font, code font and text size, with a live preview.
+/// Settings › Appearance: light or dark, interface font, code font and text size, with a live preview.
 /// Fira Code ships with Loom and is the default for both.
 struct AppearanceSettings: View {
+  @AppStorage(AppearanceMode.key) private var appearance = AppearanceMode.system.rawValue
   @AppStorage(FontSettings.interfaceKey) private var interface = FontSettings.defaultInterface.rawValue
   @AppStorage(FontSettings.codeKey) private var code = FontSettings.defaultCode.rawValue
   @AppStorage(FontSettings.sizeKey) private var size = TextSize.standard.rawValue
@@ -10,6 +11,16 @@ struct AppearanceSettings: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       VStack(spacing: 0) {
+        row("外观", detail: "Loom 窗口的浅色或深色。") {
+          Picker("外观", selection: $appearance) {
+            ForEach(AppearanceMode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+          }
+          .labelsHidden()
+          .pickerStyle(.segmented)
+          .frame(width: 220, alignment: .trailing)
+          .accessibilityIdentifier("appearance-mode")
+        }
+        divider
         row("界面字体", detail: "侧栏、标题、对话正文。中文自动使用苹方。") {
           Picker("界面字体", selection: $interface) {
             ForEach(InterfaceFont.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }

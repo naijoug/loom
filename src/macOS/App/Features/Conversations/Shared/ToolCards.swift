@@ -72,19 +72,20 @@ extension ToolEvent {
 
 /// How the user answered an approval for this tool, folded in from the timeline notice.
 struct ApprovalNote: Equatable {
-  /// Nil while waiting or when the request expired unanswered.
   let allowed: Bool?
   let label: String
 
-  init?(_ notice: String) {
-    let parts = notice.components(separatedBy: " · ")
-    guard parts.count == 2 else { return nil }
-    switch parts[0] {
-    case "允许": allowed = true
-    case "拒绝": allowed = false
-    default: allowed = nil
+  init(_ notice: String) {
+    switch notice {
+    // Snapshots from an older daemon use the two-part labels.
+    case "已允许", "允许 · 已送达": (allowed, label) = (true, "已允许")
+    case "已拒绝", "拒绝 · 已送达": (allowed, label) = (false, "已拒绝")
+    case _ where notice.hasPrefix("允许 · "): (allowed, label) = (true, notice)
+    case _ where notice.hasPrefix("拒绝 · "): (allowed, label) = (false, notice)
+    case "审批 · 等待审批": (allowed, label) = (nil, "等待审批")
+    case "审批 · 已过期": (allowed, label) = (nil, "审批未处理，已失效")
+    default: (allowed, label) = (nil, notice)
     }
-    label = parts[0] == "审批" ? parts[1] : notice
   }
 }
 
@@ -94,6 +95,7 @@ struct ToolItem: Identifiable {
   var approval: ApprovalNote?
 
   var denied: Bool { approval?.allowed == false && tool.state != .succeeded }
+  var running: Bool { tool.state == .running && !denied }
 }
 
 /// One answer piece: text, a run of tools, or a notice such as a plan.
@@ -127,7 +129,8 @@ enum TurnSegment: Identifiable {
           result.append(.tools(marker.id, [item]))
         }
       } else if let marker = block.marker, let notice = marker.notice {
-        if marker.isApproval, let note = ApprovalNote(notice) {
+        if marker.isApproval {
+          let note = ApprovalNote(notice)
           if case .tools(let id, var items)? = result.last, !items.isEmpty {
             items[items.count - 1].approval = note
             result[result.count - 1] = .tools(id, items)
@@ -149,7 +152,7 @@ enum TurnSegment: Identifiable {
 struct ToolGroup: View {
   let items: [ToolItem]
   @State private var override: Bool?
-  private var running: Bool { items.contains { $0.tool.state == .running } }
+  private var running: Bool { items.contains(where: \.running) }
   private var expanded: Bool { override ?? running }
 
   private var summary: String {
@@ -203,7 +206,7 @@ private struct GroupStatus: View {
     let denied = items.filter(\.denied).count
     let total = items.compactMap(\.tool.duration).reduce(0, +)
     HStack(spacing: 6) {
-      if items.contains(where: { $0.tool.state == .running }) {
+      if items.contains(where: \.running) {
         RunningDots(tint: Palette.text2, size: 3)
         Text("进行中")
       } else {
@@ -262,7 +265,7 @@ struct ToolRow: View {
     VStack(alignment: .leading, spacing: 6) {
       Button { expanded.toggle() } label: {
         HStack(spacing: 8) {
-          if tool.state == .running && !item.denied {
+          if item.running {
             RunningDots(tint: Palette.warning, size: 3).frame(width: 14)
           } else {
             Image(systemName: icon.0).font(.system(size: 11)).foregroundStyle(icon.1)

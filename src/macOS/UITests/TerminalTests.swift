@@ -99,5 +99,11 @@ final class TerminalTests: XCTestCase {
     XCTAssertTrue(awaitFile("terminal-input.txt", "reconnected"))
     XCTAssertEqual(contents("terminal.pid"), pid)
     window.buttons["结束进程"].click()
+    let confirm = app.buttons["结束"].firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+    confirm.click()
+    let ended = NSPredicate { _, _ in kill(pid_t(pid ?? "") ?? 0, 0) != 0 }
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ended, object: nil)], timeout: 8), .completed)
   }
 }
