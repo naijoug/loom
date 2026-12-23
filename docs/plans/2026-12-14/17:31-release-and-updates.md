@@ -209,3 +209,18 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 - 关闭「自动检查」后用网络日志确认没有请求。
 - Sparkle 重启后的 `loomd` 切换（T5）：Sparkle 重启 App 时不带启动时的环境变量，测试包丢了临时 `LOOM_DATA_DIR`，改连默认资料目录并拉起了新 `loomd`（已停掉，资料目录只有 `-shm` 被打开过）。临时目录里的旧 `loomd` 没有经历切换。需在 /Applications 里的正式签名包上验证。
 - T6 的 CI 自动发布（本次为手动 `gh release create`）、launchd/SMAppService 路径。
+
+## 10. 实施记录（2026-12-23，发布 v0.1.1）
+
+`0.1.1 (2)` 已公证并发布为 [v0.1.1](https://github.com/naijoug/loom/releases/tag/v0.1.1)，包含 v0.1.0 之后的安全与稳定性修复（`6c4ce68`）。发布说明在 [docs/releases/0.1.1.md](../../releases/0.1.1.md)，已写入 appcast，Sparkle 更新窗口会显示。
+
+- 发布前：`swift test` 112 项、1 项跳过、0 失败；`scripts/smoke.py` 与 P1–P4 离线验收通过。
+- 公证：从干净的提交 `f0410d0` 运行 `scripts/release.sh --notarize`，App（提交 `111d3caa-0a41-4d48-bb64-bfd05c224209`）与 DMG（`04e15e7a-7f83-48c9-9e1e-8a587139fe9d`）均通过，`release-metadata.txt` 记为 `dirty=no`。签名团队与 Sparkle 公钥和 v0.1.0 一致。
+- 发布：账号 `naijoug`，推送 `main` 与附注标签 `v0.1.1`（均为 `f0410d0`），手动 `gh release create --latest`。
+- 经公开地址下载核对：appcast 与本地一致，`SHA256SUMS`、appcast 与 zip 的 EdDSA 签名、加了隔离属性的 DMG（`Notarized Developer ID`）均通过。
+
+升级实测（2026-12-23，发布之后）：把官方 `0.1.0` 装进 /Applications，用「检查更新…」升级到 `0.1.1`（下载 15.9 MB，自动重启）。升级后 App 为 `0.1.1 (2)`，`codesign` 有效，`spctl` 为 `Notarized Developer ID`；`loomd` 随之切换到 0.1.1 build 2；数据库完整性检查通过，项目、会话、回合、bot 与任务数量不变。
+
+实测发现的问题：`SMAppService` 的状态为 `.notFound` 时没有注册 LaunchAgent，安装版因此一直走 App 直接启动 `loomd` 的回退路径。`DaemonWire.swift` 已改为在 `.notRegistered` 与 `.notFound` 时都注册，随下一版发布。
+
+未验证：修复后的 launchd/SMAppService 路径（需要签名安装版）；有回合或终端在运行时的 `loomd` 切换；第 9 节其余未验证项不变。

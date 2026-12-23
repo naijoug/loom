@@ -1,6 +1,6 @@
 # Loom 技术架构
 
-本目录描述 2026-12-14 时的代码结构与运行方式，以源码为准；发现文档与代码不一致时，先改代码或文档中错误的一方，再更新这里。
+本目录描述 2026-12-23 时的代码结构与运行方式，以源码为准；发现文档与代码不一致时，先改代码或文档中错误的一方，再更新这里。
 
 | 文档 | 内容 |
 | --- | --- |
@@ -63,18 +63,19 @@ loom/
 │   │   ├── LoomSystem/    C 系统封装
 │   │   ├── LoomCore/      共享引擎，按领域分目录：
 │   │   │   ├── Models/        跨层数据类型：Agent、Conversation/Turn、AccessMode、QueuedTurn
-│   │   │   ├── Storage/       SQLite Store、运行日志 RunJournal
-│   │   │   ├── Agents/        AgentCall 与各适配器（Codex、Claude、OpenCode、ACP）、Agent 设置、登录 shell 环境；Process/ 为子进程管道；LoomAgent/ 为自带 Agent 的循环与工具
+│   │   │   ├── Storage/       SQLite Store、运行日志 RunJournal、回合快照与撤销
+│   │   │   ├── Agents/        AgentCall 与各适配器（Codex、Claude、OpenCode、ACP）、Agent 设置、登录 shell 环境；Process/ 为子进程管道与一次性命令 `Command`；LoomAgent/ 为自带 Agent 的循环与工具
 │   │   │   ├── Providers/     模型服务商：设置与密钥、OpenAI / Anthropic 两种流式协议
 │   │   │   ├── Bot/           Loom Bot：身份与记忆文件、定时任务
-│   │   │   ├── Runtime/       回合执行：Service、AgentRuntime、审批、重试记录、下一轮队列、用量
+│   │   │   ├── Runtime/       回合执行：Service、AgentRuntime、审批、重试记录、下一轮队列、用量、回合时限
 │   │   │   ├── Timeline/      工具事件、单轮快照、分页读取
-│   │   │   ├── Conversations/ 关注状态、阅读锚点、项目文件索引
+│   │   │   ├── Conversations/ 关注状态、改名 / 置顶 / 归档 / 删除 / 搜索、阅读锚点、项目文件索引
+│   │   │   ├── Projects/      审阅闭环：未提交改动与提交、项目检查、diff 行与评论
 │   │   │   ├── Research/      Research 提示词与引用校验
 │   │   │   ├── Markdown/      Markdown 解析与解析缓存
 │   │   │   ├── Terminals/     loomd 持有的原生终端
 │   │   │   ├── Release/       版本号 LoomVersion、命令行工具链接 CommandLineInstaller
-│   │   │   └── Daemon/        本机协议：DaemonWire、DaemonClient、DaemonHost（+Dispatch）、DaemonServer、DaemonProfile
+│   │   │   └── Daemon/        本机协议：DaemonWire、DaemonClient、DaemonHost（+Dispatch、+Conversations、+Projects、+Checks、+Bot、+Restart）、DaemonServer、DaemonProfile
 │   │   └── Tests/         LoomCoreTests（swift test）
 │   ├── macOS/
 │   │   ├── App/           SwiftUI 客户端：State/、Window/、Features/、Components/（见 macos-app.md）

@@ -25,12 +25,13 @@
 
 ## SQLite 表
 
-定义在 [Store.swift](../../src/Core/LoomCore/Storage/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/Storage/RunJournal.swift)、[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/Terminals/NativeTerminals.swift)。
+定义在 [Store.swift](../../src/Core/LoomCore/Storage/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/Storage/RunJournal.swift)、[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)、[ConversationManagement.swift](../../src/Core/LoomCore/Conversations/ConversationManagement.swift)、[ProjectChecks.swift](../../src/Core/LoomCore/Projects/ProjectChecks.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/Terminals/NativeTerminals.swift)。
 
 | 表 | 内容 |
 | --- | --- |
 | `projects` | 已登记的项目路径 |
 | `conversations` | Chat / Research 会话：所属项目、Agent、模型、Agent 原生会话 ID（`native`） |
+| `conversation_meta` | 会话的置顶与归档标记；没有这一行表示都未设置 |
 | `turns` | 每回合的问题、回答、状态与说明；`(conversation, request)` 唯一，保证重试幂等 |
 | `turn_attempts` | 以回合 ID 为主键，记录重试来源、请求模型、可选的 Agent 上报模型和是否换模。旧回合无记录时不推断模型。新回合请求模型为空表示由 Agent 决定 |
 | `events` | 开始、工具、运行时、审批、上下文重建与结束等事件。模型信息单独存入 `turn_attempts` |
@@ -45,7 +46,9 @@
 | `bots` | Loom Bot：名称、引擎、模型、权限档、当前会话（[Bot.swift](../../src/Core/LoomCore/Bot/Bot.swift)） |
 | `bot_tasks` | Bot 定时任务：标题、提示词、计划、启用、下次时间、上次运行与结果（[BotTasks.swift](../../src/Core/LoomCore/Bot/BotTasks.swift)） |
 | `model_providers` | Loom Agent 的模型服务商设置（JSON 正文与排序），不含 Key（[ModelProvider.swift](../../src/Core/LoomCore/Providers/ModelProvider.swift)） |
-| `checkpoints` | 可写 Chat 回合的快照：私有仓库路径、前后树 ID、文件数、增删行数、`overlap`（[Checkpoints.swift](../../src/Core/LoomCore/Storage/Checkpoints.swift)） |
+| `checkpoints` | 可写 Chat 回合的快照：私有仓库路径、前后树 ID、文件数、增删行数、`overlap`、已撤销的文件数 `undone`（[Checkpoints.swift](../../src/Core/LoomCore/Storage/Checkpoints.swift)） |
+| `project_checks` | 每个项目的检查命令、是否自动运行、最多修复轮数 |
+| `check_runs` | 检查结果：所属项目、会话与回合、状态、开始时间、各步骤的退出码与输出末尾；每个项目最多 200 条，随会话删除 |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |
 | `terminal_launches` `terminal_hooks` | 终端受理回执与 Claude 状态钩子开关 |

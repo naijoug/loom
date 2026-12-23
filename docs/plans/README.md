@@ -2,6 +2,10 @@
 
 每份计划按 `<YYYY-MM-DD>/<HH:MM>-<主题>.md` 存放，最新在前。2026-12-10 目录重整之前的记录使用旧路径：`Sources/LoomCore` → `src/Core/LoomCore`，`App/` → `src/macOS/App`，`Tests/Fixtures` → `src/TestSupport/Fixtures`，完整对照见[目录重整](2026-12-10/08:56-project-restructure.md)第 3 节。当前架构见 [docs/architecture](../architecture/README.md)。
 
+## 2026-12-23
+
+- [09:53-self-development-loop.md](2026-12-23/09:53-self-development-loop.md) — 已在工作树实现，未提交：让 Loom 能用来开发 Loom。撤销回合、diff 行评论、提交所选文件、项目检查与自动修复，回合时限从 5 分钟改为 1 小时，Claude Code 收到项目规则；同时整理各页 UI。验证结果与未验证项见第 5 节。
+
 ## 2026-12-15
 
 - [08:30-loom-bot.md](2026-12-15/08:30-loom-bot.md) — MVP 已实现：参照 Grok Bot 与个人 Agent 调研的常驻助理。引擎可选 Loom Agent 或本机 Agent，SOUL / USER / MEMORY 合成为 AGENTS.md、CLAUDE.md，`loomd` 定时任务，CLI `loom bot …`，App 侧栏 Bot、记忆与任务面板、菜单栏「问 Bot」。
@@ -9,7 +13,7 @@
 
 ## 2026-12-14
 
-- [17:31-release-and-updates.md](2026-12-14/17:31-release-and-updates.md) — 草案：统一版本号、Release 签名公证与 DMG、随包 CLI、Sparkle 更新、升级后安全切换 `loomd`、CI 发布。已定 Developer ID + GitHub Releases + Sparkle。T1（统一版本号）、T3（随包 CLI）、T5（升级后切换 `loomd`）已在工作树实现（2026-12-15，见[实施记录](2026-12-14/17:31-release-and-updates.md#8-实施记录2026-12-15t1t3t5)）；T2（签名打包脚本）、T4（Sparkle 更新）已实现，本机更新测试通过，`0.1.0 (1)` 已公证并发布为 GitHub Release v0.1.0（2026-12-17，见[实施记录](2026-12-14/17:31-release-and-updates.md#9-实施记录2026-12-17t2t4)）；T6（CI 自动发布）未开始。
+- [17:31-release-and-updates.md](2026-12-14/17:31-release-and-updates.md) — 草案：统一版本号、Release 签名公证与 DMG、随包 CLI、Sparkle 更新、升级后安全切换 `loomd`、CI 发布。已定 Developer ID + GitHub Releases + Sparkle。T1（统一版本号）、T3（随包 CLI）、T5（升级后切换 `loomd`）已在工作树实现（2026-12-15，见[实施记录](2026-12-14/17:31-release-and-updates.md#8-实施记录2026-12-15t1t3t5)）；T2（签名打包脚本）、T4（Sparkle 更新）已实现，本机更新测试通过，`0.1.0 (1)` 已公证并发布为 GitHub Release v0.1.0（2026-12-17，见[实施记录](2026-12-14/17:31-release-and-updates.md#9-实施记录2026-12-17t2t4)）；`0.1.1 (2)` 已发布为 v0.1.1，并实测从 0.1.0 升级（2026-12-23，见[实施记录](2026-12-14/17:31-release-and-updates.md#10-实施记录2026-12-23发布-v011)）；T6（CI 自动发布）未开始。
 - [UI 评审与优化](../../.designs/review-2026-12-14/README.md) — 截图、自测和 P0–P3 建议。P0（已确认问题）与 P1（工具分组、可读审批卡、会话级允许、回合改动）已提交 `3c87ad5`，应用图标已提交 `156f58c`，P2–P3 待确认。
 
 ## 2026-12-12
@@ -18,11 +22,11 @@
 
 ## 2026-12-11
 
-- [23:39-chat-core-experience.md](2026-12-11/23:39-chat-core-experience.md) — 第一阶段详细计划，[实施记录](2026-12-11/23:39-chat-core-experience.md#8-实施记录)。1a、1b 已提交（`0c317c9`、`0c28f6e`），同时完成了旧工具标签去重和基础滚动跟随。任务 2–6 已实现换模、工具卡片、历史分页和流式增量更新。阅读位置、Markdown 缓存及真实 Agent 验收待做。
+- [23:39-chat-core-experience.md](2026-12-11/23:39-chat-core-experience.md) — 第一阶段详细计划，[实施记录](2026-12-11/23:39-chat-core-experience.md#8-实施记录)。1a、1b 已提交（`0c317c9`、`0c28f6e`），同时完成了旧工具标签去重和基础滚动跟随。任务 2–6 已实现换模、工具卡片、历史分页和流式增量更新。阅读位置与 Markdown 缓存已提交（`3bca405`），真实 Agent 验收待做。
 
 ## 2026-12-10
 
-- [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 路线图 3.1–3.3。只读部分已提交 `3c87ad5`（2026-12-14，见[实施记录](2026-12-10/09:23-turn-changes-undo.md#7-实施记录2026-12-14只读部分)）：私有 git 快照、`turn.changes`、改动面板；按文件撤销与 diff 行评论待做。
+- [09:23-turn-changes-undo.md](2026-12-10/09:23-turn-changes-undo.md) — 路线图 3.1–3.3。只读部分已提交 `3c87ad5`（2026-12-14，见[实施记录](2026-12-10/09:23-turn-changes-undo.md#7-实施记录2026-12-14只读部分)）：私有 git 快照、`turn.changes`、改动面板；按文件撤销与 diff 行评论于 2026-12-23 在工作树实现，见[自我迭代计划](2026-12-23/09:53-self-development-loop.md)。
 - [09:23-usage-and-errors.md](2026-12-10/09:23-usage-and-errors.md) — 已实施：路线图 1.4–1.5。`turn_metrics` 表记录耗时、token 与费用，错误归为固定类别并给出处理按钮。
 - [09:23-attention-notifications.md](2026-12-10/09:23-attention-notifications.md) — 已实施（00fb067）：路线图 1.1–1.3。`loomd` 计算每个对话的「需要我」状态，App 据此发系统通知、显示 Dock 角标、排序侧栏，可选菜单栏。
 - [08:56-project-restructure.md](2026-12-10/08:56-project-restructure.md) — 已在工作树完成：清理根目录遗留，代码移入 `src/Core`、`src/macOS`、`src/TestSupport`，文档收拢到 `docs/` 并新增架构文档与 iOS 规划。

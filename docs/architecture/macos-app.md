@@ -10,12 +10,13 @@
 - [TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。尚未记录跨会话滚动偏移。
 - 从 `revision` 同一次握手读取 `chatRetry`、`chatModel`、`chatTimeline` 和 `attention`。临时状态读取失败保留旧状态并重试。旧后台缺少 `chatRetry` 时可取回原文编辑，隐藏 Chat 重试按钮。
 - 现有 Chat 的待选模型按会话 ID 暂存，可撤销。受理成功后只清除原会话的选择。输入框和模型错误卡片共用模型面板，运行中禁用。旧后台不显示入口，自定义 ACP 暂不提供会话换模。历史回合读取各自的 `TurnAttempt`，展示请求模型、不同的上报模型和换模后的上下文重建提示。
-- 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。
+- 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。默认回车发送、⇧↩ 换行，可在设置「通用」改为 ⌘↩ 发送。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。
 - Chat 的 Ask、Auto 按资料目录与会话分别记忆。Full 仅保存在内存，同时把该会话的恢复值写成 Ask。切换新建页的项目或 Agent 时重置为 Ask。旧全局权限偏好不再读取。
 - 待审批列表按会话和运行 ID 过滤，当前对话只显示第一项可操作请求。其他会话和终端页提供跳转，菜单栏与通知按请求 ID 作答。
 - 审批卡（`Shared/ApprovalCard.swift`）按请求内容排版：命令完整换行显示并附原因、工作目录和联网提示；Claude `Edit`/`MultiEdit`/`Write`、Codex 文件改动与 ACP diff 以 `DiffView` 显示将写入的差异；无法识别的请求回退为格式化 JSON。按钮：拒绝 ⌘D、允许 ⌘Y；后台支持 `approveSession` 且请求带 `sessionScope` 时另有「本会话允许所有编辑 / 本会话始终允许此命令」⇧⌘Y。
 - 回合正文中连续的工具合并为一组（`ToolGroup`），标题按类型汇总（读取 N 个文件 · 运行 N 条命令 · 编辑 N 个文件），组内每行显示动词与真实命令或路径，有运行中的工具时自动展开。审批提示并入它所答复的工具行；被拒绝的工具显示「已拒绝」而非失败。旧回合仍用工具次数开关。
-- 有检查点的 Chat 回合在正文后显示「改动 N 个文件 +x −y」，点开 `TurnChangesPanel` 浏览文件列表和单文件 diff（只读）。
+- 有检查点的 Chat 回合在正文后显示「改动 N 个文件 +x −y」，点开改动面板（`Review/ChangesPanel.swift`）。「本回合」可按文件或整体撤销与恢复；「未提交」列出项目相对上次提交的全部改动，可勾选文件填写说明后提交。点行号写评论，所有评论汇成一条消息放进输入框，由用户检查后发送。页头的「未提交的改动」可随时打开同一面板。
+- 回合下方显示项目检查的状态：运行检查、查看输出、把失败交给 Agent。检查命令、自动运行与修复轮数在 `CheckSettingsSheet` 设置。Loom 自动发出的修复消息标为「Loom 自动发送 · 第 N 次修复」，默认折叠。以上入口按后台能力 `revert`、`projectChanges`、`projectChecks` 显示。
 - 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
 - 主按钮、运行中的点和状态标签统一用 Loom 的强调色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
@@ -43,6 +44,7 @@ src/macOS/App/
 │   ├── Conversations/       会话（Chat 与 Research 两个 tab）
 │   │   ├── Chat/            Chat 页与单轮 ChatTurn
 │   │   ├── Research/        Research 页；Components/ 为报告、引用、源码面板
+│   │   ├── Review/          改动面板、diff 行评论、提交、项目检查
 │   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限
 │   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
@@ -62,7 +64,7 @@ src/macOS/App/
 | 位置 | 内容 |
 | --- | --- |
 | [main.swift](../../src/macOS/App/main.swift) | `LoomApp` 入口、单窗口与菜单命令 |
-| [State/Workspace.swift](../../src/macOS/App/State/Workspace.swift) | 存储状态、轮询 `loomd`、页面与会话选择；行为分在 `Workspace+Timeline`（消息流加载与跟随）、`+Sending`（发送、重试、停止、下一轮队列）、`+Attention`（审批与关注状态）、`+Agents`（Agent、环境、模型）、`+Projects`（项目、引用源码、文件索引）、`+Runtime`（`loomd` 版本、升级后切换到包内 `loomd`）。[State/Updater.swift](../../src/macOS/App/State/Updater.swift) 持有唯一的 Sparkle 更新器：Release 构建每天检查一次，菜单「Loom → 检查更新…」可手动检查，安装前询问；Debug 构建的 `SUFeedURL` 为空，不启动更新器 |
+| [State/Workspace.swift](../../src/macOS/App/State/Workspace.swift) | 存储状态、轮询 `loomd`、页面与会话选择；行为分在 `Workspace+Timeline`（消息流加载与跟随）、`+Sending`（发送、重试、停止、下一轮队列）、`+Attention`（审批与关注状态）、`+Agents`（Agent、环境、模型）、`+Projects`（项目、引用源码、文件索引）、`+Conversations`（改名、置顶、归档、删除、搜索）、`+Review`（撤销、检查、评论）、`+Runtime`（`loomd` 版本、升级后切换到包内 `loomd`）。[State/Updater.swift](../../src/macOS/App/State/Updater.swift) 持有唯一的 Sparkle 更新器：Release 构建每天检查一次，菜单「Loom → 检查更新…」可手动检查，安装前询问；Debug 构建的 `SUFeedURL` 为空，不启动更新器 |
 | [Window/](../../src/macOS/App/Window/) | `WorkspaceView` 页面切换与错误提示、`SidebarView`、`PageHeader` |
 | [Features/Conversations/Chat/](../../src/macOS/App/Features/Conversations/Chat/) | Chat 页：消息流、输入框停靠区、空白页 |
 | [Features/Conversations/Shared/TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) | Chat 和 Research 共享滚动跟随。上翻离开底部暂停，回到 48 pt 范围内、主动发送或点「回到最新」恢复 |
@@ -81,7 +83,7 @@ src/macOS/App/
 ## 通知、角标与菜单栏
 
 - 通知由 App 发出：`AttentionCenter` 比较前后两次 `statuses`，第一次只记基线。新审批、`running` 变为 `unread`（完成）或 `failed` 时提醒；窗口在前台时正在看的会话不提醒。通知只携带会话和审批 ID，问题与命令不进通知中心。
-- 设置页「外观」分区：界面字体（Fira Code / 系统字体）、代码字体（Fira Code / SF Mono / Menlo）与字号（小 / 标准 / 大），默认都是 Fira Code。Fira Code 的五个字重放在 `Resources/Fonts/`（附 SIL OFL 1.1 许可 `OFL.txt`），启动时按进程注册。`Typo` 每次读取这些偏好；偏好变化时 `LoomApp` 给窗口根视图换 `id` 整体重建，终端新建时用代码字体。偏好键不能带点号：`@AppStorage` 以键值观察监听 UserDefaults，点号会被当成键路径，导致 App 主体不停重算。中文字形由系统回退到苹方。
+- 设置页「外观」分区：显示模式（跟随系统 / 浅色 / 深色）、界面字体（Fira Code / 系统字体）、代码字体（Fira Code / SF Mono / Menlo）与字号（小 / 标准 / 大），默认都是 Fira Code。Fira Code 的五个字重放在 `Resources/Fonts/`（附 SIL OFL 1.1 许可 `OFL.txt`），启动时按进程注册。`Typo` 每次读取这些偏好；偏好变化时 `LoomApp` 给窗口根视图换 `id` 整体重建，终端新建时用代码字体。偏好键不能带点号：`@AppStorage` 以键值观察监听 UserDefaults，点号会被当成键路径，导致 App 主体不停重算。中文字形由系统回退到苹方。
 - 主题色是一种偏灰的长春花蓝（`Palette.accent` 浅色 `#5A5FA6`、深色 `#9DA1D6`），Loom 图标渐变与终端光标、选区同色系。
 - 设置页「通知」分区：审批和失败默认开，完成默认关。第一次打开开关时向系统申请权限。退出 Loom 后不再提醒，后台任务照常运行。
 - Dock 角标是待答审批数。菜单栏图标默认在有待处理会话（含运行中）时出现，也可设为始终显示或不显示。

@@ -2,7 +2,7 @@
 
 Loom 是一个 macOS 原生 Agent 工作台。SwiftUI 桌面与 `loom` 命令行通过本机 Unix socket 连接 Swift 后台服务 `loomd`。后台服务运行 Agent 并写入 SQLite。Chat 按项目保存对话，支持流式输出、工具活动、停止和跨入口续聊。Research 只读运行，保存各轮报告，校验源码引用并支持查看对应行。
 
-桌面只有一个主窗口：侧栏切换 Chat、Research、终端与 Agent 设置，可按 ⌃⌘S 收起；工具审批、写入确认、模型编辑和源码查看都在页面内展开，不另开弹窗。每个 Agent 有自己的图标和配色（Claude Code 橙色、Codex 蓝紫、OpenCode 石墨、ACP 青绿），会话和输入框随所用 Agent 换色。Research 左侧为报告，右侧为源码面板，点引用即在右侧显示校验后的源码行，中间分隔条可拖动调整比例。
+桌面只有一个主窗口：侧栏切换 Chat、Research、Bot、终端与设置，可按 ⌃⌘S 收起；工具审批、写入确认、模型编辑和源码查看都在页面内展开，不另开弹窗。每个 Agent 有自己的图标和配色（Claude Code 橙色、Codex 蓝紫、OpenCode 石墨、ACP 青绿），会话和输入框随所用 Agent 换色。Research 左侧为报告，右侧为源码面板，点引用即在右侧显示校验后的源码行，中间分隔条可拖动调整比例。
 
 ## 项目结构
 
@@ -32,6 +32,12 @@ scripts/debug.sh stop
 预览脚本通过 Launch Services 启动 App，默认将预览资料保存在 `.build/desktop/preview-data/`，可用 `LOOM_DATA_DIR` 显式覆盖。
 
 在 Xcode 中可打开 `src/macOS/LoomDesktop.xcodeproj` 运行 Loom scheme。也可执行 `scripts/debug.sh build`，从 Finder 打开 `.build/desktop/Build/Products/Debug/Loom.app`。该目录下的 `loom` 是同一次构建的命令行工具。
+
+## Loom Agent、Bot 与更新
+
+- **Loom Agent** 是自带的 Agent，直接调用模型服务商。在「设置 → 模型服务商」添加 DeepSeek、OpenAI、Gemini、Anthropic、OpenRouter 或本机 Ollama 等服务商。Key 只保存在本机资料目录。
+- **Bot** 是常驻助理，有自己的记忆和定时任务，可选 Loom Agent 或本机 Agent 作为引擎。命令行入口为 `loom bot`。
+- **更新**：正式版每天检查一次，也可用菜单「Loom → 检查更新…」，安装前会询问。
 
 ## 配置本机 Agent
 
@@ -74,7 +80,7 @@ OpenCode 已验证只读 Research，并支持新旧协议切换。在设置页 O
 
 最后一轮失败、取消、超时或中断时，可按当前权限重试，或点「编辑后发送」把原问题放回输入框。重试会新增一轮，原记录和草稿保留，之前对文件的修改也会保留。旧版后台没有 Chat 重试能力时只能取回原文。
 
-新对话的输入框上方可选择项目（菜单中「打开项目文件夹…」登记新项目）、Agent 和模型，输入消息后按 ⌘↩ 发送。输入框左下角的权限菜单决定 Agent 遇到需要审批的操作时由谁决定：「问我」（默认，逐项审批）、「自动审核」（Codex `approvalsReviewer: auto_review`，Claude Code `--permission-mode auto`；OpenCode 与通用 ACP 不提供）、「全部授权」（Codex `danger-full-access` + `never`，Claude Code `bypassPermissions`，OpenCode 放开编辑、shell 与联网工具，通用 ACP 由 Loom 自动允许其审批请求）。权限按会话独立保存，新对话默认「问我」。在新建页更换项目或 Agent 会重置权限。「全部授权」只对本次启动中的当前会话生效，重启后恢复为「问我」。命令行使用 `--access ask|auto|full`，`--allow-write` 等同 `--access ask`。
+新对话的输入框上方可选择项目（菜单中「打开项目文件夹…」登记新项目）、Agent 和模型，输入消息后按 ↩ 发送，⇧↩ 换行（可在「设置 → 通用」改为 ⌘↩ 发送）。输入框左下角的权限菜单决定 Agent 遇到需要审批的操作时由谁决定：「问我」（默认，逐项审批）、「自动审核」（Codex `approvalsReviewer: auto_review`，Claude Code `--permission-mode auto`；OpenCode 与通用 ACP 不提供）、「全部授权」（Codex `danger-full-access` + `never`，Claude Code `bypassPermissions`，OpenCode 放开编辑、shell 与联网工具，通用 ACP 由 Loom 自动允许其审批请求）。权限按会话独立保存，新对话默认「问我」。在新建页更换项目或 Agent 会重置权限。「全部授权」只对本次启动中的当前会话生效，重启后恢复为「问我」。命令行使用 `--access ask|auto|full`，`--allow-write` 等同 `--access ask`。
 
 ```sh
 LOOM_BIN="$(swift build --show-bin-path)/loom"
@@ -92,7 +98,22 @@ Chat 按执行顺序显示正文和工具卡片。点击卡片查看或复制可
 
 已有 Chat 可在输入框左下角选择下一轮模型。选择后可撤销，发送或重试被后台受理时才更改这个会话。选择「默认」会读取当时的 Agent 默认设置，没有指定默认模型时由 Agent 决定。模型变更后用最近 8 轮以内的成功问答重建上下文，原记录和其他会话不变。模型不可用时，也可从最后一轮失败卡片选择模型再重试。此功能适用于 Codex、Claude Code 和 OpenCode，需后台支持 `chatModel`。Research 和自定义 ACP 会话保持原模型。
 
-桌面与 CLI 可交替使用同一个会话，同时写入会返回 busy。Ctrl-C 停止当前 CLI 发起的回合。退出窗口或关闭 CLI 后，daemon 继续执行。Agent 断线或 daemon 强退后，Loom 保留已提交的正文，恢复时标为 interrupted。以相同的 `--request-id` 重试 `research new` 时，CLI 复用研究 ID 和首轮执行，同时检查项目、Agent、模型和问题是否一致。用 `--timeout-seconds` 设定时间上限。运行状态的退出码为成功 0、执行失败 1、用法错误 2、Agent 断连或运行已中断 3、超时 124、用户停止 130。
+桌面与 CLI 可交替使用同一个会话，同时写入会返回 busy。Ctrl-C 停止当前 CLI 发起的回合。退出窗口或关闭 CLI 后，daemon 继续执行。Agent 断线或 daemon 强退后，Loom 保留已提交的正文，恢复时标为 interrupted。以相同的 `--request-id` 重试 `research new` 时，CLI 复用研究 ID 和首轮执行，同时检查项目、Agent、模型和问题是否一致。回合默认最长 1 小时，可用 `--timeout-seconds` 改为至多 4 小时。运行状态的退出码为成功 0、执行失败 1、用法错误 2、Agent 断连或运行已中断 3、超时 124、用户停止 130。
+
+### 审阅、检查与提交
+
+Git 项目里的可写回合结束后，回答下方显示改动的文件数。打开后可以查看差异、撤销或恢复这一回合（之后又被改过的文件不会动）、点行号写评论并汇总到输入框，也可以切到「未提交」勾选文件提交。Loom 不推送。
+
+为项目设置检查命令（例如 `swift build`、`swift test`）后，可手动运行，或在每个改了文件的回合之后自动运行。检查失败时，Loom 可把输出交回同一对话继续修复，到设定次数为止。检查命令以你的用户权限运行，不在 Agent 的沙箱里。
+
+```sh
+loom chat revert CHAT_ID --yes            # 撤销最近一回合的改动；--redo 恢复
+loom project changes                       # 相对上次提交的改动
+loom project checks add "swift build" --name 构建
+loom project checks --auto on --rounds 3
+loom project check                         # 立即运行
+loom project commit --message "说明" FILE…
+```
 
 ### 会话复用与审批
 
@@ -153,7 +174,7 @@ loom terminal stop TERMINAL_ID
 - 默认数据目录为 `~/Library/Application Support/Loom Native/`。`LOOM_DATA_DIR` 可指定测试目录。旧版源码和架构保存在 tag `archive/pre-swift-rewrite-2026-12-02`。
 - `LOOM_CODEX_PATH`、`LOOM_CLAUDE_PATH`、`LOOM_OPENCODE_PATH` 可指定可执行文件绝对路径。doctor 输出发现来源、环境来源、协议、认证及模型访问状态。
 - Codex 每次验证项目沙箱，并关闭 hooks、插件、apps 和配置的 MCP。Claude 使用受限工具集合，Research 仅启用 Read/Glob/Grep。Claude 受限模式跳过用户 settings；若所选可信环境没有定义连接信息，Loom 从用户 settings 的 env 中筛选 Anthropic 模型和连接变量，仅传给本次 Claude 子进程。诊断记录执行模式、工具类型和终态，省略原始 stderr 与凭据。
-- `swift test` 检查资料库、恢复和源码边界。`python3 scripts/smoke.py "$(swift build --show-bin-path)/loom"` 使用测试协议进程验证停止、进程树回收、跨进程续聊、研究与引用。
+- `swift test` 检查资料库、恢复和源码边界。`python3 scripts/smoke.py "$(swift build --show-bin-path)/loom"` 使用测试协议进程验证停止、进程树回收、跨进程续聊、研究与引用，以及撤销、提交、检查和自动修复。
 - `xcodebuild -project src/macOS/LoomDesktop.xcodeproj -scheme Loom -destination 'platform=macOS' -parallel-testing-enabled NO test` 验证原生窗口。可选真实桌面用例读取 `TEST_RUNNER_LOOM_UI_ACCEPTANCE_DATA`、`TEST_RUNNER_LOOM_UI_ACCEPTANCE_CHAT`、`TEST_RUNNER_LOOM_UI_ACCEPTANCE_RESEARCH`，分别指定下面真实测试创建的数据目录、Codex 会话与研究 ID。
 - `python3 scripts/acceptance.py "$(swift build --show-bin-path)/loom" codex` 在临时项目上执行真实模型回合，会消耗账户额度。可替换成 `claude` 或 `opencode`。使用 `LOOM_TEST_CODEX_MODEL`、`LOOM_TEST_CLAUDE_MODEL` 或 `LOOM_TEST_OPENCODE_MODEL` 指定对应的测试模型。
 

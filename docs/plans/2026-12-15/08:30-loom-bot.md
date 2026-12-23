@@ -66,7 +66,7 @@ Bot 的一次对话就是一个普通的 Loom Chat 会话，项目目录是 bot 
 
 ## 5. 风险
 
-- Claude Code 的 `--safe-mode` 等参数可能影响 `CLAUDE.md` 读取，需实测；不读时退化为在新会话的首条消息里附上记忆。
+- Claude Code 的受限参数会使它不读 `CLAUDE.md`。2026-12-23 起由适配器以 `--append-system-prompt` 显式传入（见[运行时 · 项目规则](../../architecture/runtime.md#项目规则)），假 Claude 验证内容到达进程，真实 Claude Code 未验证。
 - 定时任务用 bot 的权限档。`full` 下无人值守执行命令，设置页需明确提示。
 - Bot 工作区默认只允许在自己的目录内写；要它整理别处的文件，需要「全部授权」或在对话里指明路径后批准。
 
@@ -86,4 +86,4 @@ Bot 的一次对话就是一个普通的 Loom Chat 会话，项目目录是 bot 
 
 **实施中修正**：`bot.task.run` 起初在写请求的 SQLite 事务里启动回合，回合自身的写入等待该事务，测试卡死；改为与 `run.start` 一样在事务外执行。bot 换引擎后旧会话仍出现在普通列表，改为按工作区项目整体隐藏。
 
-**未验证**：菜单栏「问 Bot」（菜单栏面板在预览中没有驱动）；Claude Code 与 Codex 作为 bot 引擎时是否读取生成的 `CLAUDE.md` / `AGENTS.md`（第 5 节风险，单测用假 Claude 只验证了回合能跑通）；XCUITest 未运行（会接管桌面输入）。
+**未验证**：菜单栏「问 Bot」（菜单栏面板在预览中没有驱动）；真实 Claude Code 与 Codex 作为 bot 引擎时是否按生成的 `CLAUDE.md` / `AGENTS.md` 行事（传入方式见第 5 节）；XCUITest 未运行（会接管桌面输入）。
