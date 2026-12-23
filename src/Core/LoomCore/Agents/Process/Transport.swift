@@ -27,9 +27,23 @@ public final class Cancellation: @unchecked Sendable {
 enum Stop: Error { case cancelled, agentCancelled, timeout, disconnected }
 typealias JSON = [String: Any]
 
+/// Waits for a child from any thread. `Process.waitUntilExit()` can wait forever when another
+/// thread started the process, and an Agent kept from the last turn is closed by the next one.
+final class ChildExit: @unchecked Sendable {
+  private let done = DispatchGroup()
+  /// Call before the process runs.
+  init(of process: Process) {
+    done.enter()
+    process.terminationHandler = { [done] _ in done.leave() }
+  }
+  /// For a process that started; one that never ran does not exit.
+  func wait() { done.wait() }
+}
+
 /// The worker thread exclusively owns the pipes. poll keeps cancellation responsive even when the CLI is silent.
 final class Transport {
   private let process = Process(), input = Pipe(), output = Pipe(), errors = Pipe()
+  private let exit: ChildExit
   private var buffer = Data()
   private var protocolBytes = 0
   private var inbox: PipeInbox!
@@ -43,6 +57,7 @@ final class Transport {
     snapshot: LaunchEnvironment, environment: [String: String] = [:]
   ) throws {
     signal(SIGPIPE, SIG_IGN)
+    exit = ChildExit(of: process)
     process.executableURL =
       Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
     process.arguments =
@@ -85,7 +100,7 @@ final class Transport {
     inbox.close()
     try? input.fileHandleForWriting.close()
     if process.isRunning { process.terminate() }
-    process.waitUntilExit()
+    exit.wait()
   }
   func send(_ object: JSON) throws {
     var data = try JSONSerialization.data(withJSONObject: object)
