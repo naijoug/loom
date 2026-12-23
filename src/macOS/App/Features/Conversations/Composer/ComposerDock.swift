@@ -45,6 +45,7 @@ struct ComposerDock: View {
       } else if let other = workspace.pending.first {
         ApprovalLink(workspace: workspace, request: other)
       }
+      if let task = workspace.draftTask { TaskDraftBanner(workspace: workspace, task: task) }
       Composer(workspace: workspace)
     }
     .frame(maxWidth: width + 16)

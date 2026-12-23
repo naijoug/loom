@@ -22,7 +22,7 @@ import SwiftUI
 // Views must not write those bookkeeping properties; only Workspace and its extensions do.
 
 /// Top-level destinations of the single Loom window.
-enum Page: Hashable { case conversations, library, terminals, settings }
+enum Page: Hashable { case conversations, plan, library, terminals, settings }
 
 /// Source lines selected from a research report, shown in the source pane.
 struct SourcePreview {
@@ -49,6 +49,11 @@ struct SourcePreview {
   @Published var error: String?
   /// The product libraries and where the user is in them.
   let library = LibraryModel()
+  let plan = PlanModel()
+  /// The user's task list (see Workspace+Plan).
+  @Published var tasks = [PlanTask]()
+  /// The task an unsent new conversation will work on, by draft.
+  @Published var taskDrafts = [String: String]()
 
   // MARK: Projects and conversations
 
@@ -226,6 +231,7 @@ struct SourcePreview {
   @Published private(set) var checksSupported = false
   @Published private(set) var worktreesSupported = false
   @Published private(set) var librarySupported = false
+  @Published private(set) var tasksSupported = false
   /// The branch each project folder is on, by path (see Workspace+Worktrees).
   @Published var heads = [String: GitHead]()
   @Published var worktreeDialog: WorktreeDialog?
@@ -301,6 +307,8 @@ struct SourcePreview {
         if worktrees != worktreesSupported { worktreesSupported = worktrees }
         let library = server.capabilities.contains("library")
         if library != librarySupported { librarySupported = library }
+        let tasks = server.capabilities.contains("tasks")
+        if tasks != tasksSupported { tasksSupported = tasks }
         let bot = server.capabilities.contains("bot")
         if bot != botSupported {
           botSupported = bot
@@ -371,6 +379,7 @@ struct SourcePreview {
       // Deleted elsewhere, e.g. with `loom chat delete`.
       if manageSupported, let selected, !items.contains(where: { $0.id == selected }) { forget(selected) }
       refreshStatuses()
+      refreshTasks()
       guard let selected else {
         queuedTurns = []
         refreshChecks()

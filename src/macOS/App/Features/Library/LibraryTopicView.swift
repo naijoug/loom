@@ -99,6 +99,10 @@ struct LibraryTopicView: View {
     }
     .padding(.horizontal, 16)
     .frame(height: 46)
+    .onChange(of: model.query) { model.keepSelectionListed() }
+    .onChange(of: model.tag) { model.keepSelectionListed() }
+    .onChange(of: model.gapsOnly) { model.keepSelectionListed() }
+    .onChange(of: model.place.tab) { model.keepSelectionListed() }
     .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
   }
 }

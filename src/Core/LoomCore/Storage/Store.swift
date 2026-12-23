@@ -122,6 +122,7 @@ public final class Store {
     try migrateConversationMeta()
     try migrateProjectChecks()
     try migrateWorktrees()
+    try migrateTasks()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,

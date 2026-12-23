@@ -72,18 +72,20 @@ final class MetricsTests: XCTestCase {
       output: output.fileHandleForReading.fileDescriptor,
       errors: errors.fileHandleForReading.fileDescriptor)
     defer { inbox.close() }
-    func write(_ text: String) {
-      errors.fileHandleForWriting.write(Data(text.utf8))
-      let end = Date().addingTimeInterval(2)
-      while inbox.lastDiagnostic.isEmpty && Date() < end { usleep(10_000) }
-      usleep(100_000)
+    func write(_ text: String) { errors.fileHandleForWriting.write(Data(text.utf8)) }
+    /// Waits for the reader thread, which can be late on a busy machine.
+    func expect(_ diagnostic: String, line: UInt = #line) {
+      let end = Date().addingTimeInterval(5)
+      while inbox.lastDiagnostic != diagnostic && Date() < end { usleep(10_000) }
+      XCTAssertEqual(inbox.lastDiagnostic, diagnostic, line: line)
     }
     write("Not logged in · Please run /login")
-    XCTAssertEqual(inbox.lastDiagnostic, Diagnostic.notLoggedIn)
+    expect(Diagnostic.notLoggedIn)
     write("Error: process exited")
-    XCTAssertEqual(inbox.lastDiagnostic, Diagnostic.notLoggedIn)
+    usleep(200_000)
+    expect(Diagnostic.notLoggedIn)
     write("upstream returned 503")
-    XCTAssertEqual(inbox.lastDiagnostic, Diagnostic.network)
+    expect(Diagnostic.network)
   }
 }
 

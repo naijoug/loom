@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`、`steer`、`bot`、`conversationManage`、`revert`、`projectChanges`、`projectChecks`、`worktrees`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`，对话管理与搜索需要 `conversationManage`，`turn.revert` 需要 `revert`，`project.changes`、`project.commit` 需要 `projectChanges`，`project.checks*`、`check.*` 需要 `projectChecks`，`worktree.*` 需要 `worktrees`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`、`steer`、`bot`、`conversationManage`、`revert`、`projectChanges`、`projectChecks`、`worktrees`、`library`、`tasks`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`，对话管理与搜索需要 `conversationManage`，`turn.revert` 需要 `revert`，`project.changes`、`project.commit` 需要 `projectChanges`，`project.checks*`、`check.*` 需要 `projectChecks`，`worktree.*` 需要 `worktrees`，`library.*` 需要 `library`，`task.*`、`plan.*` 需要 `tasks`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -23,6 +23,7 @@
 | 审批 | `permit.list` `permit.answer` |
 | Research | `research.citations` `research.source` |
 | 资料库 | `library.list` `library.get` `library.note`（能力 `library`，只读） |
+| 计划 | `task.list` `task.add` `task.update` `task.link` `task.unlink` `task.delete` `plan.list` `plan.read`（能力 `tasks`） |
 | Agent 设置 | `agent.list` `agent.save` `agent.doctor` `agent.testModel` `agent.models` `acp.discover` `acp.register` `acp.models` `acp.backend` |
 | 模型服务商 | `provider.list` `provider.save` `provider.delete` `provider.test` `provider.models`（能力 `providers`） |
 | Skill 与模板 | `resource.list` `resource.create` `resource.import` `resource.remove`（能力 `agentResources`） |
@@ -48,6 +49,11 @@
 - **资料库格式**（[Library.swift](../../src/Core/LoomCore/Research/Library.swift)，说明见[调研报告](../research/research-tools-report.md#5-资料库格式)）：`loom-library/1` JSON，含产品、标签、功能分组，以及每个产品对每个功能的状态、做法和出处。
 - **两个来源**（[LibraryStore.swift](../../src/Core/LoomCore/Research/LibraryStore.swift)）：项目 `docs/`、`research/` 下的 `*.library.json`，以及 Research 回答里的 `loom-library` 代码块。后者按回合读取，不复制一份。格式有误的文件仍会列出并说明原因。
 - **读取范围**：笔记与报告只能是同一项目里的 Markdown，路径由 [ProjectFiles.swift](../../src/Core/LoomCore/Projects/ProjectFiles.swift) 按目录句柄逐级打开，不跟随符号链接，也不能离开项目。
+
+### 计划
+
+- **任务**（[PlanTask.swift](../../src/Core/LoomCore/Planning/PlanTask.swift)）：库里只存 `todo`、`doing`、`done`。关联的对话都已结束且至少有一个回合时，读取时显示为 `review`；再次运行会回到 `doing`。关联第一个对话时自动从 `todo` 变为 `doing`，标为完成只由用户或 CLI 操作。
+- **计划文档**（[PlanDocument.swift](../../src/Core/LoomCore/Planning/PlanDocument.swift)）：只读项目内的 Markdown，不缓存、不改写。进度来自 `- [ ]` 复选项，跳过代码块。
 
 ## 一次回合
 

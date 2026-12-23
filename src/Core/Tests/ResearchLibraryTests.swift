@@ -166,6 +166,9 @@ final class MarkdownOutlineTests: XCTestCase {
 final class ConversationTitleTests: XCTestCase {
   func testTitleIsOneLineWithoutTheBrief() {
     let sent = ResearchBrief(planFirst: true, form: .library).apply(to: "对比 A 和 B\n\n我最关心：价格")
-    XCTAssertEqual(ConversationTitle.from(sent), "对比 A 和 B 我最关心：价格")
+    XCTAssertEqual(ConversationTitle.from(sent), "对比 A 和 B")
+    XCTAssertEqual(ConversationTitle.from("\n提交、推送与 PR\n\n- 甲\n- 乙"), "提交、推送与 PR")
+    XCTAssertEqual(ConversationTitle.from("帮我看看：\nerror: x\n第三行"), "帮我看看： error: x")
+    XCTAssertEqual(ConversationTitle.from("你好"), "你好")
   }
 }

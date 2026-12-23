@@ -72,10 +72,11 @@ loom/
 │   │   │   ├── Conversations/ 关注状态、改名 / 置顶 / 归档 / 删除 / 搜索、阅读锚点、项目文件索引
 │   │   │   ├── Projects/      审阅闭环：未提交改动与提交、项目检查、diff 行与评论；Worktree；项目内安全读文件
 │   │   │   ├── Research/      Research 提示词、研究方式、引用校验、产品资料库
+│   │   │   ├── Planning/      任务与项目计划文档
 │   │   │   ├── Markdown/      Markdown 解析与解析缓存、标题目录与网页链接
 │   │   │   ├── Terminals/     loomd 持有的原生终端
 │   │   │   ├── Release/       版本号 LoomVersion、命令行工具链接 CommandLineInstaller
-│   │   │   └── Daemon/        本机协议：DaemonWire、DaemonClient、DaemonHost（+Dispatch、+Conversations、+Projects、+Checks、+Worktrees、+Library、+Bot、+Restart）、DaemonServer、DaemonProfile
+│   │   │   └── Daemon/        本机协议：DaemonWire、DaemonClient、DaemonHost（+Dispatch、+Conversations、+Projects、+Checks、+Worktrees、+Library、+Plan、+Bot、+Restart）、DaemonServer、DaemonProfile
 │   │   └── Tests/         LoomCoreTests（swift test）
 │   ├── macOS/
 │   │   ├── App/           SwiftUI 客户端：State/、Window/、Features/、Components/（见 macos-app.md）

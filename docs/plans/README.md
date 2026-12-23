@@ -4,7 +4,7 @@
 
 ## 2026-12-23
 
-- [09:53-self-development-loop.md](2026-12-23/09:53-self-development-loop.md) — 已在工作树实现，未提交：让 Loom 能用来开发 Loom。撤销回合、diff 行评论、提交所选文件、项目检查与自动修复，回合时限从 5 分钟改为 1 小时，Claude Code 收到项目规则；同时整理各页 UI。验证结果与未验证项见第 5 节。
+- [09:53-self-development-loop.md](2026-12-23/09:53-self-development-loop.md) — 已提交（`571edb8`）：让 Loom 能用来开发 Loom。撤销回合、diff 行评论、提交所选文件、项目检查与自动修复，回合时限从 5 分钟改为 1 小时，Claude Code 收到项目规则；同时整理各页 UI。验证结果与未验证项见第 5 节。
 
 ## 2026-12-15
 

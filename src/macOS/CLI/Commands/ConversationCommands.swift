@@ -103,13 +103,13 @@ extension CLI {
       question = kind == .research ? try a.researchQuestion() : ""
       if kind == .chat {
         c = try db.create(
-          kind, project: a.options["--project"], agent: agent, model: a.options["--model"],
+          kind, project: projectOption(), agent: agent, model: a.options["--model"],
           request: request)
         writeLine(machine ? try json(c) : c.id)
         return 0
       }
       c = try db.researchForRequest(
-        request, question: question, project: a.options["--project"], agent: agent,
+        request, question: question, project: projectOption(), agent: agent,
         model: a.options["--model"])
       writeLine(
         machine ? try json(["type": "researchCreated", "id": c.id]) : c.id,

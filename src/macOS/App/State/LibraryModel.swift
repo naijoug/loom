@@ -76,20 +76,29 @@ import SwiftUI
   }
 
   /// Opens an answer's library; an earlier answer of a conversation is not in the list itself.
-  func show(id: String, conversation: String?, _ db: DaemonClient?) { show(id: id, info: nil, conversation: conversation, db) }
+  func show(id: String, conversation: String?, feature: String? = nil, _ db: DaemonClient?) {
+    show(id: id, info: topics?.first { $0.id == id }, conversation: conversation, feature: feature, db)
+  }
 
-  private func show(id: String, info: LibraryInfo?, conversation: String? = nil, _ db: DaemonClient?) {
+  private func show(id: String, info: LibraryInfo?, conversation: String? = nil, feature: String? = nil, _ db: DaemonClient?) {
     guard let db else { return }
     opening?.cancel()
     opening = Task {
       do {
-        let next = try await Task.detached(priority: .userInitiated) { try db.library(id) }.value
+        let (next, listed) = try await Task.detached(priority: .userInitiated) {
+          // Opened from a task or an answer, the list may not have been read yet.
+          (try db.library(id), try info ?? db.libraries().first { $0.id == id })
+        }.value
         guard !Task.isCancelled else { return }
         reset()
         library = next
-        open = info ?? LibraryInfo(id: id, library: next, conversation: conversation)
+        open = listed ?? LibraryInfo(id: id, library: next, conversation: conversation)
         place.product = next.others.first?.id
         place.feature = next.sections.first?.features.first?.id
+        if let feature, next.features.contains(where: { $0.id == feature }) {
+          place.tab = .features
+          place.feature = feature
+        }
         failure = nil
       } catch {
         if !Task.isCancelled { failure = error.localizedDescription }
@@ -151,6 +160,19 @@ import SwiftUI
   }
 
   // MARK: Filters
+
+  /// After a filter changes, the detail shows something that is still in the list.
+  func keepSelectionListed() {
+    switch place.tab {
+    case .products:
+      let shown = products
+      if !shown.contains(where: { $0.id == place.product }), let first = shown.first { place.product = first.id }
+    case .features:
+      let shown = sections.flatMap(\.features)
+      if !shown.contains(where: { $0.id == place.feature }), let first = shown.first { place.feature = first.id }
+    case .table: break
+    }
+  }
 
   var products: [ResearchLibrary.Product] {
     guard let library else { return [] }

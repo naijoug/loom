@@ -16,6 +16,7 @@ struct ConversationHeader: View {
           .help(workspace.projectPath ?? "")
           .accessibilityElement(children: .combine)
           if workspace.bot(for: item.id) == nil { CheckoutChip(workspace: workspace, project: item.project) }
+          if let task = workspace.task(of: item.id) { TaskChip(workspace: workspace, task: task, conversation: item.id) }
         }
         .font(Typo.caption)
         .foregroundStyle(Palette.text2)

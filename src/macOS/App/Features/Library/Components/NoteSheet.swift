@@ -21,33 +21,9 @@ struct NoteSheet: View {
       }
       .padding(16)
       Divider()
-      if let note = model.notes.last { NoteBody(note: note) { model.follow($0, workspace.db) }.id(note.id) }
+      if let note = model.notes.last { DocumentView(text: note.text) { model.follow($0, workspace.db) }.id(note.id) }
     }
     .frame(width: 780, height: 600)
     .background(Palette.canvas)
-  }
-}
-
-private struct NoteBody: View {
-  let note: LibraryModel.Note
-  let follow: (URL) -> Void
-  var body: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        AnswerText(
-          text: note.text, anchor: "note",
-          onLink: { url in
-            guard url.path().isEmpty else { return follow(url) }
-            let slug = url.fragment()?.removingPercentEncoding
-            guard let heading = MarkdownOutline.headings(Markdown.parse(note.text)).first(where: { $0.slug == slug })
-            else { return }
-            withAnimation(.snappy(duration: 0.25)) {
-              proxy.scrollTo(AnswerText.headingID("note", heading.id), anchor: .top)
-            }
-          }
-        )
-        .padding(24)
-      }
-    }
   }
 }

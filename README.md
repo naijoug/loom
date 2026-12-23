@@ -170,13 +170,32 @@ loom terminal stop TERMINAL_ID
 
 无项目时运行于 Loom 管理的独立工作目录。Research 支持指定模型、读取历史和重试最近一次未完成的问题。项目引用显示为可点击的文件和行号；打开时重新校验路径、范围和内容指纹。文件行能定位只说明引用有效，结论是否得到支持仍可对照原文判断。聊天或报告在系统浏览器打开 HTTP(S) 链接。
 
-新研究可以先列计划、限定来源（全部、只看项目、只看网页或指定网站），结果可以是报告或产品对比。产品对比会在报告后附一份资料库：产品、标签、功能，以及每个产品怎样实现。侧栏「资料库」（⌘3）汇总所有项目的 `docs/`、`research/` 中的 `*.library.json` 和 Research 里的资料库，可按产品、功能或对照表浏览。
+新研究可以先列计划、限定来源（全部、只看项目、只看网页或指定网站），结果可以是报告或产品对比。产品对比会在报告后附一份资料库：产品、标签、功能，以及每个产品怎样实现。侧栏「资料库」（⌘4）汇总所有项目的 `docs/`、`research/` 中的 `*.library.json` 和 Research 里的资料库，可按产品、功能或对照表浏览。
 
 ```sh
 "$LOOM_BIN" library list
 "$LOOM_BIN" library show "ADE" --feature A01
 "$LOOM_BIN" library check docs/research/ade.library.json
 ```
+
+## 计划
+
+侧栏「计划」（⌘3）有两部分：
+
+- **任务**：记下要做的事，点「开始」会新建对话并填好任务内容，由你发送。对话结束后任务变为「待检查」，确认后标为完成。一个任务可以有多个对话。
+- **计划文档**：阅读项目 `docs/plans/`、`plans/` 中的 Markdown 和 `TODO.md`、`ROADMAP.md`，可以把整份计划或其中未完成的项加入任务，也可以直接交给 Agent。
+
+资料库里的功能也能「加入计划」，说明里会附上几个产品的做法。Agent 可以用命令行记下后续工作：
+
+```sh
+"$LOOM_BIN" task add "补上导出测试" --note "空列表也要能导出"
+"$LOOM_BIN" task list
+"$LOOM_BIN" task done <任务ID的前几位>
+"$LOOM_BIN" plan list
+"$LOOM_BIN" plan show docs/plans/README.md
+```
+
+`--project` 可以写项目 ID、目录名或路径；不写时使用当前目录所在的项目。
 
 ## 运行环境与验证
 

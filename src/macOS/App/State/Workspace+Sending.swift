@@ -204,6 +204,7 @@ extension Workspace {
       if creating {
         resetHistory()
         rememberAgent(c.agent)
+        if fromDraft, let task = taskDrafts.removeValue(forKey: oldKey) { linkTask(task, conversation: id) }
       }
       selected = id
       if creating {

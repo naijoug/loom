@@ -69,6 +69,7 @@ extension Workspace {
   func chooseProject(_ id: String?) {
     let old = draftKey, text = draft
     project = id
+    if selected == nil, draftKey != old, let task = taskDrafts.removeValue(forKey: old) { taskDrafts[draftKey] = task }
     guard selected == nil, draftKey != old, !text.isEmpty, draft.isEmpty else { return }
     drafts[old] = nil
     draft = text
@@ -92,7 +93,7 @@ extension Workspace {
 
   func removeWorktree(_ tree: Project, force: Bool, deleteBranch: Bool) async throws {
     let id = tree.id
-    try await background { try $0.removeWorktree(id, force: force, deleteBranch: deleteBranch) }
+    _ = try await background { try $0.removeWorktree(id, force: force, deleteBranch: deleteBranch) }
     if project == id { chooseProject(tree.worktree?.parent) }
     reload()
     refreshHeads()
@@ -101,7 +102,7 @@ extension Workspace {
   func restoreWorktree(_ id: String) {
     Task {
       do {
-        try await background { try $0.restoreWorktree(id) }
+        _ = try await background { try $0.restoreWorktree(id) }
         reload()
         refreshHeads()
       } catch { self.error = error.localizedDescription }

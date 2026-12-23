@@ -25,7 +25,7 @@
 
 ## SQLite 表
 
-定义在 [Store.swift](../../src/Core/LoomCore/Storage/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/Storage/RunJournal.swift)、[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)、[ConversationManagement.swift](../../src/Core/LoomCore/Conversations/ConversationManagement.swift)、[ProjectChecks.swift](../../src/Core/LoomCore/Projects/ProjectChecks.swift)、[Worktrees.swift](../../src/Core/LoomCore/Projects/Worktrees.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/Terminals/NativeTerminals.swift)。
+定义在 [Store.swift](../../src/Core/LoomCore/Storage/Store.swift)、[Metrics.swift](../../src/Core/LoomCore/Runtime/Metrics.swift)、[RunJournal.swift](../../src/Core/LoomCore/Storage/RunJournal.swift)、[TurnQueue.swift](../../src/Core/LoomCore/Runtime/TurnQueue.swift)、[ConversationManagement.swift](../../src/Core/LoomCore/Conversations/ConversationManagement.swift)、[ProjectChecks.swift](../../src/Core/LoomCore/Projects/ProjectChecks.swift)、[Worktrees.swift](../../src/Core/LoomCore/Projects/Worktrees.swift)、[PlanTask.swift](../../src/Core/LoomCore/Planning/PlanTask.swift) 和 [NativeTerminals.swift](../../src/Core/LoomCore/Terminals/NativeTerminals.swift)。
 
 | 表 | 内容 |
 | --- | --- |
@@ -49,6 +49,8 @@
 | `checkpoints` | 可写 Chat 回合的快照：私有仓库路径、前后树 ID、文件数、增删行数、`overlap`、已撤销的文件数 `undone`（[Checkpoints.swift](../../src/Core/LoomCore/Storage/Checkpoints.swift)） |
 | `project_checks` | 每个项目的检查命令、是否自动运行、最多修复轮数 |
 | `worktrees` | Worktree 与来源项目的对应：目录、名称、分支、起点分支、是否由 Loom 新建、是否已移除；移除且分支为空表示分支也已删除 |
+| `tasks` | 任务：标题、说明、所属项目、阶段（`todo`、`doing`、`done`）、顺序、来源（计划文档或资料库功能）。「待检查」不落库，由关联对话的状态推出 |
+| `task_conversations` | 对话属于哪个任务；一个对话最多属于一个任务，删除对话时一并删除 |
 | `check_runs` | 检查结果：所属项目、会话与回合、状态、开始时间、各步骤的退出码与输出末尾；每个项目最多 200 条，随会话删除 |
 | `citations` | Research 引用的文件、行范围与内容指纹 |
 | `local_agents` `acp_agents` `agent_backends` | Agent 启用状态、路径、模型、ACP 启动器、OpenCode 后端选择 |

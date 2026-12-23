@@ -355,6 +355,9 @@ struct ConversationMenu: View {
     Button(archived ? "取消归档" : "归档", systemImage: archived ? "tray.and.arrow.up" : "archivebox") {
       workspace.archive(item, !archived)
     }
+    if workspace.tasksSupported, workspace.bot(for: item.id) == nil, workspace.task(of: item.id) == nil {
+      TaskLinkMenu(workspace: workspace, item: item)
+    }
     Divider()
     Button("删除…", systemImage: "trash", role: .destructive) { workspace.deleting = item }
   }

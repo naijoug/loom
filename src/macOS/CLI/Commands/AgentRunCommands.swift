@@ -22,7 +22,7 @@ extension CLI {
     // Check options before anything is created.
     let access = try accessMode(a, default: .ask)
     let project: String
-    if let id = a.options["--project"] {
+    if let id = try projectOption() {
       project = id
     } else {
       project = try db.register(FileManager.default.currentDirectoryPath).id
@@ -53,7 +53,7 @@ extension CLI {
     let kind: AgentResource.Kind = w[0] == "skill" ? .skill : .prompt
     switch (w[1], w.count) {
     case ("list", 2):
-      var project = a.options["--project"]
+      var project = try projectOption()
       if project == nil, let here = try? db.projects().first(where: {
         $0.path == URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
           .standardizedFileURL.resolvingSymlinksInPath().path

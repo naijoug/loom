@@ -4,7 +4,7 @@
 
 ## 状态与数据流
 
-- [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、资料库、终端、设置）、所选项目、Agent、模型与权限档位。
+- [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、计划、资料库、终端、设置）、所选项目、Agent、模型与权限档位。
 - 每 0.5 秒查询 `revision` 和 `permit.list`，后者同时登记交互客户端。普通流式更新只检查状态和审批变化。支持 `chatTimeline` 的后台通过 `turn.recent` 异步加载最近一页 Chat 和未加载部分的用量。Research 为保留引用编号继续读完所有报告页。
 - [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 以选择代次和运行 ID 隔离异步结果。后台按 `highSeq` 串行合并事件，每批只替换当前尾轮，结束时取一次单轮快照。切换时取消跟随，断线后延迟重取。旧后台仍通过 `turn.list` 重读历史。
 - [TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。尚未记录跨会话滚动偏移。
@@ -21,12 +21,13 @@
 - 新研究从三种开始方式进入：读懂项目、查一个主题、对比产品（`Research/ResearchStart.swift`），各自填好问题和研究方式。输入框的「研究方式」（`Pickers/BriefChoice.swift`）随时可改；同一研究的后续提问沿用上次的来源，计划和对比只用一次。
 - 报告（`Research/Components/`）：窗口够宽时右侧显示目录，点击跳到章节；正文下方列出引用的文件和网页；带资料库的报告显示「打开」卡片；页脚可存为 Markdown。
 - 资料库页（`Features/Library/`，状态在 `State/LibraryModel.swift`）：先列出所有主题，进入后按产品、功能或对照表浏览。点功能可看哪些产品具备、各自怎样实现；点产品可看它的全部功能。可按标签和文字筛选，也可只看自己的产品没做全的功能。「深入研究」「更新资料库」会新建研究并填好问题，由用户发送。
+- 计划页（`Features/Plan/`，状态在 `State/PlanModel.swift`，操作在 `State/Workspace+Plan.swift`）：「任务」按待检查、进行中、待办、完成分组，点开后就地编辑标题和说明；「计划文档」左侧列表、右侧正文。「开始」和「交给 Agent」只新建对话并填好草稿，`taskDrafts` 记住草稿对应的任务，发送成功后才关联。会话页头的任务标记可标为完成或移出任务。
 - 输入框的选项放不下时换到第二行，窗口最小 900×556。
 - 默认窗口按黄金比例取屏幕大小，侧栏可拖动调整宽度，双击复位，「窗口」菜单可恢复默认大小（[WindowLayout.swift](../../src/macOS/App/Window/WindowLayout.swift)）。
 - 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
 - 主按钮、运行中的点和状态标签统一用 Loom 的强调色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
-- 侧栏是一个导航列表：Chat、Research、资料库、Bot、终端（同一时刻只高亮一项），下面是「最近」的搜索与历史，底部是「设置」。打开设置时侧栏换成设置导航（返回、Agent、模型服务商、Bot、外观、通知、通用），页面只显示所选标签，不再出现第三栏。`Workspace.settingsTab` 记录当前标签，`openSettings(_:)` 供「添加服务商」等入口直达。
+- 侧栏是一个导航列表：Chat、Research、计划、资料库、Bot、终端（同一时刻只高亮一项），下面是「最近」的搜索与历史，底部是「设置」。打开设置时侧栏换成设置导航（返回、Agent、模型服务商、Bot、外观、通知、通用），页面只显示所选标签，不再出现第三栏。`Workspace.settingsTab` 记录当前标签，`openSettings(_:)` 供「添加服务商」等入口直达。
 - 全局一套主题：`Agent.skin`、`Agent.tint` 都是 Loom 的强调色（按钮、气泡、开关、运行动画、终端光标），Agent 只在图标（`iconSkin`）上保留各自配色。切换会话不再做换色动画。
 - bot 入口打开 bot 会话；bot 工作区里的会话不进普通对话列表和项目选择。bot 会话的页头有「记忆」（编辑 SOUL / USER / MEMORY）、「定时任务」（增删、启停、立即运行）与设置（名称、引擎、权限）。菜单栏面板有「问 Bot」输入框。实现在 `Workspace+Bot.swift` 与 `Features/Bot/BotPanels.swift`。
 - Agent 选择器分「本机 Agent」与「Loom Agent · 服务商」两组，选服务商即选定它的模型；Loom Agent 会话的模型显示为「服务商 · 模型」。
@@ -53,6 +54,7 @@ src/macOS/App/
 │   │   ├── Review/          改动面板、diff 行评论、提交、项目检查
 │   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限/研究方式
 │   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
+│   ├── Plan/                计划：任务列表、计划文档、任务标记
 │   ├── Library/             资料库：主题、产品、功能、对照表、笔记
 │   ├── Worktrees/           分支标记、新建与管理 Worktree
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色

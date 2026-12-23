@@ -84,7 +84,7 @@ extension Store {
         for table in ["turn_attempts", "events", "approvals", "citations", "turn_metrics", "checkpoints"] {
           try rows("DELETE FROM \(table) WHERE turn IN \(runs)", [id])
         }
-        for table in ["queued_turns", "research_requests", "conversation_meta", "check_runs", "turns"] {
+        for table in ["queued_turns", "research_requests", "conversation_meta", "check_runs", "task_conversations", "turns"] {
           try rows("DELETE FROM \(table) WHERE conversation=?", [id])
         }
         try rows("DELETE FROM conversations WHERE id=?", [id])
@@ -166,9 +166,16 @@ extension Checkpoints {
 }
 
 enum ConversationTitle {
-  /// The first words of the question on one line, without its research brief.
+  /// The question's first line, without its research brief. One too short to tell the
+  /// conversation apart, or that only introduces the next, takes in the line after it.
   static func from(_ question: String) -> String {
     let lines = ResearchBrief.parse(question).question.split(whereSeparator: \.isNewline)
-    return String(lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ").prefix(68))
+      .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    var title = ""
+    for line in lines {
+      title += (title.isEmpty ? "" : " ") + line
+      if title.count >= 6, !title.hasSuffix(":"), !title.hasSuffix("：") { break }
+    }
+    return String(title.prefix(68))
   }
 }

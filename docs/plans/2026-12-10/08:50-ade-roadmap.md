@@ -175,6 +175,8 @@
 
 ## 7. 阶段四：worktree 会话（中）
 
+> 2026-12-23 已实现（`de38d35`）。与下面的草案不同：一个 worktree 登记为一个项目，默认放在 `~/.loom/worktrees/`，不做 setup 命令；忽略文件用 `.worktreeinclude` 复制。推送和开 PR 未做。现状见[运行时文档](../../architecture/runtime.md#worktree)。
+
 依赖 3.1。
 
 - **结果**：

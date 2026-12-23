@@ -33,7 +33,7 @@ extension CLI {
         agent = first.agent
       }
       let t = try db.newTerminal(
-        agent: agent, project: a.options["--project"], login: a.flags.contains("--login"),
+        agent: agent, project: projectOption(), login: a.flags.contains("--login"),
         request: mutationID)
       writeLine(machine ? try json(t) : t.id)
       return 0

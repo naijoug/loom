@@ -15,7 +15,7 @@ let help = """
     loom project checks [add COMMAND [--name N] | remove N] [--auto on|off] [--rounds N]
     loom project check                          run the checks; --auto runs them after each turn that
                    changes files and asks the agent to fix a failure, up to --rounds times
-    Project commands use the project containing the current directory, or --project ID.
+    Project commands use the project containing the current directory, or --project ID (its folder name or path also works).
     loom worktree list | new NAME [--new-branch B] [--base REF] | new NAME --branch EXISTING
                    a separate checkout on its own branch, so agents can work side by side
     loom worktree merge [NAME]                  merge its branch into the branch it came from
@@ -46,6 +46,9 @@ let help = """
     loom research ask ID --question TEXT [same options] | research retry ID
     loom library list | show NAME [--feature F | --product P] | check FILE…
                    products, their features and how each one does it (*.library.json)
+    loom task list [--all] | add TITLE… [--note TEXT] [--project ID] | show ID | edit ID [TITLE…] [--note TEXT]
+    loom task done|todo|first|remove ID | link ID CHAT   a linked task follows its chat: doing, then review
+    loom plan list | show PATH                  the project's plan documents (docs/plans, TODO.md)
     loom chat|research list | show ID | logs ID
     loom chat|research rename ID TITLE… | pin|unpin|archive|unarchive ID | delete ID --yes
     loom search TEXT…   conversations whose title, questions or answers contain TEXT
@@ -88,7 +91,7 @@ struct Args {
         "--timeout-seconds", "--after-seq", "--preset", "--name", "--api", "--base-url", "--key-env",
         "--models", "--description", "--context-window", "--bot", "--every", "--daily",
         "--weekdays", "--title", "--message", "--auto", "--rounds",
-        "--branch", "--new-branch", "--base", "--feature", "--product", "--sources", "--sites",
+        "--branch", "--new-branch", "--base", "--feature", "--product", "--sources", "--sites", "--note",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]

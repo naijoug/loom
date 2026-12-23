@@ -11,6 +11,7 @@ extension DaemonHost {
     if let env, env.source != "fallback" { latestEnvironment = env }
     if let result = try dispatchBotRead(method, p) { return result }
     if let result = try dispatchLibrary(method, p) { return result }
+    if let result = try dispatchPlanRead(method, p) { return result }
     if method.hasPrefix("terminal.") {
       if method == "terminal.new" && isClosing { throw Restarting() }
       return try terminals.dispatch(method, p, environment: env)
@@ -179,6 +180,9 @@ extension DaemonHost {
           guard let value = try dispatchConversationWrite(method, p, cleanup: &cleanup) else {
             throw LoomError("Unknown runtime method")
           }
+          result = value
+        case _ where method.hasPrefix("task."):
+          guard let value = try dispatchTaskWrite(method, p) else { throw LoomError("Unknown method") }
           result = value
         case _ where method.hasPrefix("bot."):
           guard let value = try dispatchBotWrite(method, p) else { throw LoomError("Unknown method") }

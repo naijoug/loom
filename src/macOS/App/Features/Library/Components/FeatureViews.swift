@@ -67,6 +67,13 @@ struct FeatureDetail: View {
               Label("深入研究", systemImage: "doc.text.magnifyingglass")
             }
             .buttonStyle(.loom(small: true)).accessibilityIdentifier("library-study")
+            if workspace.tasksSupported {
+              let task = workspace.task(for: feature, in: info)
+              Button { if let task { workspace.showTask(task.id) } else { workspace.planFeature(feature, in: library, info) } } label: {
+                Label(task == nil ? "加入计划" : "已在计划中", systemImage: task == nil ? "plus" : "checklist")
+              }
+              .buttonStyle(.loom(small: true)).accessibilityIdentifier("library-plan")
+            }
           }
           .padding(.top, 2)
         }

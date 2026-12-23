@@ -27,9 +27,25 @@ extension CLI {
     }
   }
 
-  /// `--project ID`, or the registered project that contains the current directory.
+  /// `--project` as an ID, a path or the name of a registered project's folder.
+  func projectOption() throws -> String? {
+    guard let given = a.options["--project"] else { return nil }
+    let projects = try db.projects()
+    if let match = projects.first(where: { $0.id == given }) { return match.id }
+    let path = URL(fileURLWithPath: (given as NSString).expandingTildeInPath)
+      .standardizedFileURL.resolvingSymlinksInPath().path
+    if let match = projects.first(where: { $0.path == path }) { return match.id }
+    let named = projects.filter { URL(fileURLWithPath: $0.path).lastPathComponent.lowercased() == given.lowercased() }
+    if named.count == 1 { return named[0].id }
+    throw LoomError(
+      named.isEmpty
+        ? "No project matches \(given). List them with: loom project list"
+        : "Several projects are named \(given); pass the ID from: loom project list")
+  }
+
+  /// `--project`, or the registered project that contains the current directory.
   func currentProject() throws -> String {
-    if let id = a.options["--project"] { return id }
+    if let id = try projectOption() { return id }
     let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .standardizedFileURL.resolvingSymlinksInPath().path
     let match = try db.projects()
