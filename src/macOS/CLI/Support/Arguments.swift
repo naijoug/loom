@@ -25,7 +25,7 @@ let help = """
     --terminal-env uses explicitly exported terminal provider settings for this command.
     In a Loom Agent chat, /compact [focus] summarizes older context now.
     loom agent run [TASK…] [--question T|--stdin] [--project ID] [--continue] [--agent NAME]
-                   [--model PROVIDER/MODEL] [--access ask|full]   one task in the current directory
+                   [--model PROVIDER/MODEL] [--access ask|auto|full]   one task in the current directory
                    (default: Loom Agent, ask in the terminal before edits and commands)
     loom bot list | ask [TEXT…] | set [--name N] [--agent A] [--model M] [--access ask|auto|full]
     loom bot memory|soul|user [--stdin]      print, or replace from stdin, the bot's files
@@ -47,6 +47,9 @@ let help = """
     loom library list | show NAME [--feature F | --product P] | check FILE…
                    products, their features and how each one does it (*.library.json)
     loom task list [--all] | add TITLE… [--note TEXT] [--project ID] | show ID | edit ID [TITLE…] [--note TEXT]
+    loom task start ID [--agent NAME] [--model NAME] [--access ask|auto|full] [--timeout-seconds N] [--json]
+                   send the title and note in a new linked Chat in the task's project or the current project
+                   (default: first available local agent, ask before edits and commands)
     loom task done|todo|first|remove ID | link ID CHAT   a linked task follows its chat: doing, then review
     loom plan list | show PATH                  the project's plan documents (docs/plans, TODO.md)
     loom chat|research list | show ID | logs ID
@@ -68,6 +71,22 @@ let help = """
     --timeout-seconds N sets the time limit of a turn (1–14400 seconds, default 3600).
     Add --json for structured output. Ctrl-C stops a foreground run.
   """
+/// The help of one command group; all of it when the word names none.
+func help(for group: String?) -> String {
+  guard let group else { return help }
+  var kept = [String](), keeping = false
+  for line in help.split(separator: "\n", omittingEmptySubsequences: false) {
+    if line.hasPrefix("  loom ") {
+      let names = line.dropFirst(7).prefix { $0 != " " }.split(separator: "|")
+      keeping = names.contains { $0 == group }
+    } else if !line.hasPrefix("          ") {
+      keeping = false  // A general note, not the continuation of a command.
+    }
+    if keeping { kept.append(String(line)) }
+  }
+  return kept.isEmpty ? help : kept.joined(separator: "\n") + "\n  loom --help shows every command."
+}
+
 struct Usage: Error {
   let message: String
   init(_ text: String) { message = text }

@@ -92,6 +92,8 @@ chat_id=$("$LOOM_BIN" chat new --project "$project_id" --agent codex)
 "$LOOM_BIN" chat logs "$chat_id"
 ```
 
+终端里的回合和 `chat logs` 按「类型 + 目标」逐行列出工具，例如 `[run] swift test → failed (exit 1)`、`[read] src/App.swift`、`[web] 搜索词`。命令写不完整时只显示该组命令的用法，`loom chat --help` 也是如此。
+
 Chat 按执行顺序显示正文和工具卡片。点击卡片查看或复制可用的命令、相对路径、退出码及构建或测试摘要。同一次调用的状态在原处更新。没有明确结果时显示「结果未知」或「未返回结果」。工具报告的局部改动统计只覆盖该次调用。复制回答仍只复制正文。
 
 支持 `chatTimeline` 的后台默认先读取最近 8 轮 Chat，大回合可能缩小页长。向上滚动后可点「加载更早的消息」，顶部用量始终按整个会话计算。旧后台和只有短标签的旧回合保留原活动摘要。Research 的工具卡片集中在报告前，不拆开正文与源码引用。
@@ -113,6 +115,17 @@ loom project checks add "swift build" --name 构建
 loom project checks --auto on --rounds 3
 loom project check                         # 立即运行
 loom project commit --message "说明" FILE…
+```
+
+### Worktree
+
+让几个 Agent 同时改同一个项目时，可以给每件事开一个 worktree：独立的目录和分支，互不影响。点输入框里的分支名，或在侧栏项目的右键菜单选「管理 Worktree…」，可以新建、合并、移除和恢复；侧栏、对话页头、输入框和终端都会标出 worktree 名称和分支名。
+
+```sh
+"$LOOM_BIN" worktree new queue-limit              # 分支默认为 loom/queue-limit
+"$LOOM_BIN" worktree list
+"$LOOM_BIN" worktree merge queue-limit            # 合并回它来自的分支；有冲突时不留下半成品
+"$LOOM_BIN" worktree remove queue-limit           # 有未提交或未合并的内容时会拒绝，除非加 --yes
 ```
 
 ### 会话复用与审批
@@ -190,6 +203,7 @@ loom terminal stop TERMINAL_ID
 ```sh
 "$LOOM_BIN" task add "补上导出测试" --note "空列表也要能导出"
 "$LOOM_BIN" task list
+"$LOOM_BIN" task start <任务ID的前几位> --access auto   # 新建关联对话并立即执行
 "$LOOM_BIN" task done <任务ID的前几位>
 "$LOOM_BIN" plan list
 "$LOOM_BIN" plan show docs/plans/README.md

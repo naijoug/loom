@@ -247,14 +247,16 @@ extension DaemonClient {
   // Each pull reads a consistent high-water mark. The cursor moves only after
   // delivery, so a lost reply can be read again without losing committed bytes.
   public func follow(
-    _ run: String, afterSeq: Int = 0, tick: () throws -> Void = {},
+    _ run: String, afterSeq: Int = 0, details: Bool = false, tick: () throws -> Void = {},
     onPage: () -> Void = {}, emit: (SequencedEvent) -> Void
   ) throws {
     var cursor = afterSeq
     var gapRetries = 0
     while true {
       try tick()
-      let page: EventPage = try rpc("run.subscribe", ["id": run, "afterSeq": String(cursor)])
+      var params = ["id": run, "afterSeq": String(cursor)]
+      if details { params["details"] = "1" }
+      let page: EventPage = try rpc("run.subscribe", params)
       let fresh = page.events.filter { $0.seq > cursor }
       if fresh.enumerated().contains(where: { $0.element.seq != cursor + $0.offset + 1 }) {
         gapRetries += 1
@@ -265,7 +267,9 @@ extension DaemonClient {
       }
       gapRetries = 0
       for entry in fresh {
-        if entry.event.type == "snapshot", let turn = page.snapshot {
+        if entry.event.type == "snapshot",
+          let turn = try page.snapshot ?? (details ? snapshot(run).turn : nil)
+        {
           emit(SequencedEvent(seq: entry.seq, event: RunEvent("snapshot", run, turn.answer)))
         } else {
           emit(entry)
@@ -289,7 +293,7 @@ extension DaemonClient {
     defer { for r in visible.values { approvals?.dismiss(r) } }
     var stopped = false
     try follow(
-      run,
+      run, details: true,
       tick: {
         if cancellation.isCancelled && !stopped {
           try self.stop(run)
@@ -311,7 +315,11 @@ extension DaemonClient {
           }
         }
       }
-    ) { emit($0.event) }
+    ) { entry in
+      var event = entry.event
+      event.tool = entry.tool
+      emit(event)
+    }
     guard let turn = try history(id).first(where: { $0.id == run }) else {
       throw LoomError("Run missing from history")
     }

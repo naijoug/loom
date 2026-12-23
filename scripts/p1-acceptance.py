@@ -52,6 +52,13 @@ def ask(cli_args, env, validate, allow):
     assert os.waitstatus_to_exitcode(status)==0, status
     assert decisions==[allow],decisions
 
+def stop_daemon(agent):
+    """The service outlives the CLI by design, so a finished check has to end its own."""
+    env = dict(os.environ,LOOM_DATA_DIR=str(root/(agent+"-data")))
+    info = subprocess.run([cli,"runtime","info"],env=env,capture_output=True,text=True,timeout=30)
+    if info.returncode == 0:
+        os.kill(int(json.loads(info.stdout)["pid"]),signal.SIGTERM)
+
 def verify(agent):
     project = root/agent
     project.mkdir()
@@ -97,4 +104,6 @@ def verify(agent):
             assert "denied" in result and "delivered" in result
     print(agent,"allow/deny passed",flush=True)
 
-for agent in agents: verify(agent)
+for agent in agents:
+    try: verify(agent)
+    finally: stop_daemon(agent)

@@ -223,4 +223,52 @@ final class TimelineTests: XCTestCase {
     XCTAssertLessThanOrEqual(bytes, 262144)
     XCTAssertGreaterThan(bytes, 250000)
   }
+
+  func testTerminalLinesNameTheTargetOnce() throws {
+    try seed("r")
+    var recorder = ToolRecorder()
+    func tool(_ key: String, _ command: String, code: Int? = nil) throws {
+      var item: JSON = ["id": key, "command": command]
+      if let code { item["exitCode"] = code }
+      let u = ToolUpdate.codex(item, type: "commandExecution", completed: code != nil)
+      let recorded = recorder.record(u, root: root)
+      try db.recordTool("r", type: code == nil ? "toolStarted" : "toolFinished",
+        label: recorded.label, tool: recorded.event)
+    }
+    try tool("a", "swift build")
+    try tool("b", "swift test")
+    try tool("a", "swift build", code: 0)
+    try tool("b", "swift test", code: 1)
+    try db.rows("INSERT INTO events VALUES('r','steer','later')")
+    var lines = RunEventLines()
+    XCTAssertEqual(try db.diagnostics("r").compactMap { lines.line($0) }, [
+      "[run] swift build", "[run] swift test",
+      "[run] swift test → failed (exit 1)", "[steer] later",
+    ])
+    var event = RunEvent("toolStarted", "r", "Bash")
+    event.tool = recorder.record(
+      .codex(["id": "c", "command": "swift test"], type: "Bash", completed: false), root: root).event
+    event.tool?.target = "swift test"
+    XCTAssertEqual(lines.line(event), "[run] swift test")
+    // Runs recorded before details existed keep the plain label.
+    XCTAssertEqual(lines.line(RunEvent("toolStarted", "r", "read · …")), "[toolStarted] read · …")
+  }
+
+  func testWebSearchNamesTheQueryOrThePage() {
+    var recorder = ToolRecorder()
+    func target(_ item: JSON) -> [String?] {
+      let event = recorder.record(.codex(item, type: "webSearch", completed: true), root: root).event
+      return [event.name, event.target]
+    }
+    XCTAssertEqual(target(["query": "swift markdown 表格"]), ["webSearch", "swift markdown 表格"])
+    XCTAssertEqual(
+      target(["query": "", "action": ["type": "search", "queries": ["a b", "c"]]]), ["webSearch", "a b"])
+    XCTAssertEqual(
+      target(["query": "x", "action": ["type": "openPage", "url": "https://github.com/a/b?user=me#x"]]),
+      ["fetch", "github.com/a/b"])
+    XCTAssertEqual(
+      target(["action": ["type": "openPage", "url": "https://example.com/reset-password/1"]]),
+      ["fetch", "example.com"])
+    XCTAssertEqual(target(["query": ""]), ["webSearch", nil])
+  }
 }

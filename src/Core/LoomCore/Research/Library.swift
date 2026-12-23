@@ -152,6 +152,7 @@ public struct ResearchLibrary: Codable, Equatable, Sendable {
     Every product needs tags. Give every yes or partial finding a concrete `how` (one or two
     sentences on the actual mechanism) and at least one source you opened. Use `no` only when a source says so, otherwise
     `unknown`. If the project itself is one of the products, give it "self":true. Keep the prose
-    before the block to the conclusions; do not repeat the table there.
+    before the block to the conclusions; do not repeat the table there, and say a status in words
+    instead of writing its code.
     """
 }

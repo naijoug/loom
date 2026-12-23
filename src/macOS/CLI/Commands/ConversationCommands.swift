@@ -60,6 +60,21 @@ private func terminalBroker(machine: Bool, writable: Bool) -> PermissionBroker? 
 }
 
 extension CLI {
+  func newConversationAgent(for kind: Kind) throws -> Agent {
+    if let name = a.options["--agent"] {
+      guard let agent = Agent(rawValue: name == "claude-code" ? "claude" : name) else {
+        throw Usage("Unknown agent")
+      }
+      return agent
+    }
+    guard let first = try db.localAgents().first(where: {
+      $0.available && (kind == .chat || !$0.agent.isCustomACP)
+    }) else {
+      throw LoomError("No local agent is available. Open Agent Settings in Loom.")
+    }
+    return first.agent
+  }
+
   /// Runs one Chat or Research turn in the foreground.
   func conversationCommand() async throws -> Int32 {
     guard let kind = Kind(rawValue: w[0]) else { throw Usage("Unknown command") }
@@ -84,22 +99,7 @@ extension CLI {
     var retryOf: String?
     var question: String
     if w == [kind.rawValue, "new"] {
-      let agent: Agent
-      if let name = a.options["--agent"] {
-        guard let chosen = Agent(rawValue: name == "claude-code" ? "claude" : name) else {
-          throw Usage("Unknown agent")
-        }
-        agent = chosen
-      } else {
-        guard
-          let first = try db.localAgents().first(where: {
-            $0.available && (kind == .chat || !$0.agent.isCustomACP)
-          })
-        else {
-          throw LoomError("No local agent is available. Open Agent Settings in Loom.")
-        }
-        agent = first.agent
-      }
+      let agent = try newConversationAgent(for: kind)
       question = kind == .research ? try a.researchQuestion() : ""
       if kind == .chat {
         c = try db.create(
@@ -121,8 +121,10 @@ extension CLI {
       if w[1] == "logs" {
         let history = try db.history(c.id)
         for t in history {
+          var lines = RunEventLines()
           for event in try db.diagnostics(t.id) {
-            writeLine(machine ? try json(event) : "\(event.runID)  \(event.type)  \(event.value)")
+            if machine { writeLine(try json(event)); continue }
+            if let line = lines.line(event) { writeLine("\(event.runID)  \(line)") }
           }
           if !t.detail.isEmpty {
             writeLine(machine ? try json(RunEvent("diagnostic", t.id, t.detail)) : t.detail)
@@ -225,6 +227,8 @@ extension CLI {
     signalSource.resume()
     defer { signalSource.cancel() }
     var reused = false
+    var lines = RunEventLines()
+    var midLine = false
     let turn = try db.send(
       c.id, question: question, request: request,
       access: access, cancellation: stop, timeout: seconds,
@@ -236,8 +240,11 @@ extension CLI {
         if let line = try? json(event) { writeLine(line) }
       } else if ["textDelta", "snapshot"].contains(event.type) {
         FileHandle.standardOutput.write(Data(event.value.utf8))
-      } else {
-        writeLine("[\(event.type)] \(event.value)", to: .standardError)
+        if !event.value.isEmpty { midLine = !event.value.hasSuffix("\n") }
+      } else if let line = lines.line(event) {
+        // The answer and these lines share the terminal; never continue its sentence.
+        writeLine((midLine ? "\n" : "") + line, to: .standardError)
+        midLine = false
       }
     }
     if !machine {

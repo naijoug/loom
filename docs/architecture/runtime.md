@@ -52,7 +52,7 @@
 
 ### 计划
 
-- **任务**（[PlanTask.swift](../../src/Core/LoomCore/Planning/PlanTask.swift)）：库里只存 `todo`、`doing`、`done`。关联的对话都已结束且至少有一个回合时，读取时显示为 `review`；再次运行会回到 `doing`。关联第一个对话时自动从 `todo` 变为 `doing`，标为完成只由用户或 CLI 操作。
+- **任务**（[PlanTask.swift](../../src/Core/LoomCore/Planning/PlanTask.swift)）：库里只存 `todo`、`doing`、`done`。关联的对话都已结束且至少有一个回合时，读取时显示为 `review`；再次运行会回到 `doing`。关联第一个对话时自动从 `todo` 变为 `doing`，标为完成只由用户或 CLI 操作。App 的「开始」只填好草稿；CLI 的 `loom task start` 会新建并关联对话，然后立即运行。
 - **计划文档**（[PlanDocument.swift](../../src/Core/LoomCore/Planning/PlanDocument.swift)）：只读项目内的 Markdown，不缓存、不改写。进度来自 `- [ ]` 复选项，跳过代码块。
 
 ## 一次回合
@@ -101,7 +101,7 @@ sequenceDiagram
 | 通用 ACP | [ACP.swift](../../src/Core/LoomCore/Agents/ACP.swift) 的 `ACPPeer`；启动器由 [ACPRegistry.swift](../../src/Core/LoomCore/Agents/ACPRegistry.swift) 发现并登记 | 兼容回合间复用 |
 | Loom Agent | 不启动子进程：[LoomAgent.swift](../../src/Core/LoomCore/Agents/LoomAgent/LoomAgent.swift) 在 `loomd` 内经服务商 API 运行自己的循环（见下节） | 原生会话存文件 |
 
-[Runtime.swift](../../src/Core/LoomCore/Runtime/Runtime.swift) 的 `AgentRuntime` 按配置（程序、工作目录、权限、模型来源）缓存空闲会话，空闲 300 秒或超过 12 个时回收；配置变化则重新建进程。
+[Runtime.swift](../../src/Core/LoomCore/Runtime/Runtime.swift) 的 `AgentRuntime` 按配置（程序、工作目录、权限、模型来源）缓存空闲会话，空闲 300 秒或超过 12 个时回收；配置变化则重新建进程。进程可能由另一个线程关闭，因此退出由 `ChildExit`（启动前登记的通知）等待，不用 `Process.waitUntilExit()`。
 
 可执行文件的发现、启用状态与模型在 [AgentSettings.swift](../../src/Core/LoomCore/Agents/AgentSettings.swift)；登录 shell 环境的读取与过滤在 [ShellEnvironment.swift](../../src/Core/LoomCore/Agents/ShellEnvironment.swift)。
 
@@ -128,6 +128,8 @@ sequenceDiagram
 ## 工具活动与增量订阅
 
 - [ToolEvent.swift](../../src/Core/LoomCore/Timeline/ToolEvent.swift) 统一处理 Codex、Claude、ACP 和 OpenCode run。每轮以未截断的调用 ID 摘要分配本地序号，回放重试时清除映射。没有 ID 的活动分开记录。只允许展示命令行、相对路径、部分构建与测试结果及补丁行数，不存储工具协议包、混合错误流或补丁原文。命令先去掉 `/bin/zsh -lc` 等登录 shell 外壳和项目根路径（含 `/private` 解析形式）；Codex 的 `commandActions` 若全为读取、搜索或列目录，按该类型记录并显示已解析的命令。含敏感词、heredoc、换行、`../` 或超过 2 KiB 的命令只显示可执行文件名加 `…`。目标与输出合计每次调用最多 4 KiB、每轮最多 256 KiB。
+- Codex 的 `webSearch` 记录搜索词；打开网页时记为 `fetch`，只保留站点和路径，去掉查询参数，路径像含敏感信息时只留站点。
+- 终端输出由 [RunEventLines.swift](../../src/Core/LoomCore/Timeline/RunEventLines.swift) 生成：各 Agent 的工具名统一成一个词，每次调用一行，结果带来新信息时才有第二行；没有详情的旧事件保留短标签。
 - [TurnSnapshot.swift](../../src/Core/LoomCore/Timeline/TurnSnapshot.swift) 在同一读事务获取单轮正文、用量、元数据和日志最高序号。以正文 UTF-8 偏移锚定工具、审批、公开计划及重建提示。更新同一调用时保留首次位置，回合结束时仍未完成的调用标记为未返回结果。
 - `chatTimeline` 增加 `turn.recent(id,before?,limit?)` 和 `turn.snapshot(id,offset?)`。前者按同会话回合 ID 向前取页，默认 8 轮，最多 32 轮，携带更早部分的用量和最近上下文。按编码大小缩短页长，超大单轮由 [TimelineClient.swift](../../src/Core/LoomCore/Timeline/TimelineClient.swift) 分段读回并校验摘要，内容变化时重新获取。
 - `run.subscribe` 指定 `details=1` 时，每页至多 64 条，附工具详情与累计用量，省略时保留原响应。跳过重复序号，缺口重试两次后读快照。结束后只校正最后一轮。完整导出仍使用 `turn.list`。

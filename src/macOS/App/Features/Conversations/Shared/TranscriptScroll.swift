@@ -99,27 +99,23 @@ struct ScrollToBottom<Content: View>: View {
           newFirstTurnID: new,
           loadedTurnIDs: workspace.timelines.map(\.turn.id))
         apply(directive, proxy: proxy)
+        openReport(proxy)
       }
       .onChange(of: workspace.selected, initial: true) { old, new in
         visibleFrames = [:]
+        if let old, old != new, workspace.active.contains(old) {
+          workspace.readingAnchors.leftUnfinished(old)
+        }
         let directive = workspace.readingAnchors.selectSession(
           from: old, to: new, loadedTurnIDs: workspace.timelines.map(\.turn.id))
         apply(directive, proxy: proxy)
+        openReport(proxy)
       }
       .onChange(of: workspace.selected.map { workspace.active.contains($0) } ?? false) { _, sending in
         if sending { jumpToLatest(proxy) }
       }
       .onChange(of: workspace.revealedTurn, initial: true) { _, turn in
-        guard let turn, let session = workspace.selected else { return }
-        // Rows above are measured lazily, so aim a second time once they are laid out.
-        for delay in [0.0, 0.15] {
-          DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard workspace.selected == session else { return }
-            let directive = workspace.readingAnchors.reveal(
-              session: session, turnID: turn, loadedTurnIDs: workspace.timelines.map(\.turn.id))
-            apply(directive, proxy: proxy)
-          }
-        }
+        if let turn { aim(at: turn, proxy) }
       }
       .onChange(of: workspace.revealedSection) { _, section in
         guard let section, let session = workspace.selected else { return }
@@ -151,6 +147,28 @@ struct ScrollToBottom<Content: View>: View {
         }
       }
     }
+  }
+
+  private func aim(at turn: String, _ proxy: ScrollViewProxy) {
+    guard let session = workspace.selected else { return }
+    // Rows above are measured lazily, so aim a second time once they are laid out.
+    for delay in [0.0, 0.15] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+        guard workspace.selected == session else { return }
+        let directive = workspace.readingAnchors.reveal(
+          session: session, turnID: turn, loadedTurnIDs: workspace.timelines.map(\.turn.id))
+        apply(directive, proxy: proxy)
+      }
+    }
+  }
+
+  /// A finished report is read from its beginning, unlike a chat, which continues at its end.
+  private func openReport(_ proxy: ScrollViewProxy) {
+    guard let session = workspace.selected, let last = workspace.timelines.last?.turn,
+      workspace.readingAnchors.firstOpening(session), workspace.revealedTurn == nil,
+      last.status == "completed", workspace.item?.kind == .research
+    else { return }
+    aim(at: last.id, proxy)
   }
 
   private func apply(_ directive: TranscriptScrollDirective, proxy: ScrollViewProxy) {

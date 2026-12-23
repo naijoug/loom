@@ -2244,7 +2244,8 @@
      "status": "no"
     },
     "B3": {
-     "status": "no"
+     "status": "yes",
+     "how": "Bot 工作区的 SOUL.md、USER.md、MEMORY.md，由用户和 Bot 共同维护"
     },
     "B4": {
      "status": "partial",
@@ -2255,7 +2256,8 @@
      "how": "由各 Agent 提供"
     },
     "B6": {
-     "status": "no"
+     "status": "yes",
+     "how": "Bot 定时任务：按间隔、每天或工作日运行"
     },
     "B7": {
      "status": "yes",
@@ -2267,7 +2269,7 @@
     },
     "A13": {
      "status": "partial",
-     "how": "下一轮排队，没有回合中引导"
+     "how": "各 Agent 都可排队下一轮；回合中引导只支持 Loom Agent"
     },
     "A14": {
      "status": "yes",

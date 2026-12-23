@@ -73,8 +73,25 @@ struct ToolUpdate {
       update.path = files.first?["path"] as? String
       let diffs = files.compactMap { $0["diff"] as? String }
       update.changes = stats(diffs, count: files.count)
+    } else if type == "webSearch" {
+      // Codex reports opened pages as searches too; the action tells them apart.
+      let action = item["action"] as? JSON
+      if let page = (action?["url"] as? String).flatMap(page) {
+        return Self(key: update.key, name: "fetch", state: update.state, command: page)
+      }
+      let query = [action?["query"], (action?["queries"] as? [String])?.first, item["query"]]
+        .compactMap { $0 as? String }.first { !$0.isEmpty }
+      update.command = query
     }
     return update
+  }
+
+  /// Site and path of a page. Parameters can carry personal data, so they are never shown.
+  static func page(_ url: String) -> String? {
+    guard let parts = URLComponents(string: url), let host = parts.host else { return nil }
+    let root = URL(fileURLWithPath: "/nonexistent")
+    let path = parts.path == "/" ? "" : parts.path
+    return [host + path, host].first { ToolRecorder.displayCommand($0, root: root) == $0 }
   }
 
   static func stats(_ diffs: [String], count: Int) -> String? {

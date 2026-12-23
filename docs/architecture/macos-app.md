@@ -7,7 +7,7 @@
 - [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 是窗口唯一的模型：持有 `DaemonClient`、当前页面（`Page`：会话、计划、资料库、终端、设置）、所选项目、Agent、模型与权限档位。
 - 每 0.5 秒查询 `revision` 和 `permit.list`，后者同时登记交互客户端。普通流式更新只检查状态和审批变化。支持 `chatTimeline` 的后台通过 `turn.recent` 异步加载最近一页 Chat 和未加载部分的用量。Research 为保留引用编号继续读完所有报告页。
 - [Workspace.swift](../../src/macOS/App/State/Workspace.swift) 以选择代次和运行 ID 隔离异步结果。后台按 `highSeq` 串行合并事件，每批只替换当前尾轮，结束时取一次单轮快照。切换时取消跟随，断线后延迟重取。旧后台仍通过 `turn.list` 重读历史。
-- [TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。尚未记录跨会话滚动偏移。
+- [TranscriptScroll.swift](../../src/macOS/App/Features/Conversations/Shared/TranscriptScroll.swift) 在加载旧页时将视图定位到此前第一轮，保留上翻暂停和主动发送跟随。窗口打开期间按会话记住阅读位置（[TranscriptAnchor.swift](../../src/Core/LoomCore/Conversations/TranscriptAnchor.swift)）；第一次打开已完成的研究报告时从最后一份报告的开头显示，Chat 从末尾显示。
 - 从 `revision` 同一次握手读取 `chatRetry`、`chatModel`、`chatTimeline` 和 `attention`。临时状态读取失败保留旧状态并重试。旧后台缺少 `chatRetry` 时可取回原文编辑，隐藏 Chat 重试按钮。
 - 现有 Chat 的待选模型按会话 ID 暂存，可撤销。受理成功后只清除原会话的选择。输入框和模型错误卡片共用模型面板，运行中禁用。旧后台不显示入口，自定义 ACP 暂不提供会话换模。历史回合读取各自的 `TurnAttempt`，展示请求模型、不同的上报模型和换模后的上下文重建提示。
 - 输入框以会话 ID 区分草稿，新建页以会话类型和项目区分。草稿只保留在内存。默认回车发送、⇧↩ 换行，可在设置「通用」改为 ⌘↩ 发送。发送失败且已有新输入时可手动取回原文。⌘N 和侧栏共用 `newConversation()`，继承当前项目。

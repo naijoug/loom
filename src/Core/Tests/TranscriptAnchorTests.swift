@@ -169,4 +169,14 @@ final class TranscriptAnchorTests: XCTestCase {
       .scrollToTurn("old", anchorTop: true))
     XCTAssertFalse(store.isFollowing("a"))
   }
+
+  func testReportsOpenAtTheirBeginningUntilTheyWereRead() {
+    var store = TranscriptAnchorStore()
+    XCTAssertTrue(store.firstOpening("R"))
+    XCTAssertFalse(store.firstOpening("R"))
+    XCTAssertTrue(store.firstOpening("other"))
+    // Left while it was still being written: the finished answer is new to the reader.
+    store.leftUnfinished("R")
+    XCTAssertTrue(store.firstOpening("R"))
+  }
 }

@@ -2411,7 +2411,7 @@
     },
     "HA10": {
      "status": "partial",
-     "how": "loomd 下一轮排队，未接原生引导"
+     "how": "各 Agent 都可排队下一轮；回合中引导只支持 Loom Agent"
     },
     "HA11": {
      "status": "yes",
@@ -2436,7 +2436,8 @@
      "how": "Agent 设置"
     },
     "HA21": {
-     "status": "no"
+     "status": "partial",
+     "how": "可在本次会话内记住同类编辑或同一条命令的允许；没有持久规则"
     },
     "HA23": {
      "status": "yes",
@@ -2473,7 +2474,8 @@
      "how": "改动面板人工评审并把行评论交给 Agent；没有自动评审"
     },
     "HA35": {
-     "status": "no"
+     "status": "partial",
+     "how": "由 Bot 提供：按间隔、每天或工作日运行"
     },
     "HA37": {
      "status": "no"

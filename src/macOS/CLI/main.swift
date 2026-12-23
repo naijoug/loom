@@ -13,7 +13,7 @@ func main() async throws -> Int32 {
     return 0
   }
   if raw.isEmpty || raw.contains("--help") || raw == ["-h"] {
-    writeLine(help)
+    writeLine(help(for: raw.first))
     return 0
   }
   let a = try Args(raw)
@@ -30,8 +30,9 @@ func main() async throws -> Int32 {
   if let code = try await cli.botCommand() { return code }
   if let code = try await cli.runtimeCommand() { return code }
   // Commands that start agents need the login-shell environment first.
-  if ["agent", "chat", "research"].contains(w[0])
-    && ["list", "new", "doctor", "send", "ask", "retry", "run"].contains(w[1])
+  if w.starts(with: ["task", "start"])
+    || (["agent", "chat", "research"].contains(w[0])
+      && ["list", "new", "doctor", "send", "ask", "retry", "run"].contains(w[1]))
   {
     db.useEnvironment(
       await ShellEnvironment.shared.snapshot(terminal: a.flags.contains("--terminal-env")))
@@ -47,7 +48,12 @@ func main() async throws -> Int32 {
 }
 superviseIfRequested()
 do { exit(try await main()) } catch let error as Usage {
-  writeLine(error.message, to: .standardError)
+  // A command that matched nothing names itself and shows its own group, not the whole page.
+  let words = CommandLine.arguments.dropFirst().prefix { !$0.hasPrefix("-") }
+  writeLine(
+    error.message == help
+      ? "Unknown or incomplete command: loom \(words.prefix(2).joined(separator: " "))\n" + help(for: words.first)
+      : error.message, to: .standardError)
   exit(2)
 } catch {
   writeLine(error.localizedDescription, to: .standardError)

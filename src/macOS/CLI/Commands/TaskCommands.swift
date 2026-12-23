@@ -41,6 +41,7 @@ extension CLI {
       if let source = task.sourceTitle { writeLine("\nFrom: " + source) }
       for id in task.conversations { writeLine("Chat: " + id) }
       return 0
+    case ("start", 3): return try startTask(find(w[2]))
     case ("edit", 3...):
       let title = w.count > 3 ? w.dropFirst(3).joined(separator: " ") : nil
       guard title != nil || a.options["--note"] != nil || a.options["--project"] != nil else {
@@ -60,6 +61,26 @@ extension CLI {
       return 0
     default: return nil
     }
+  }
+
+  private func startTask(_ task: PlanTask) throws -> Int32 {
+    guard task.stage != .done else { throw LoomError("Task is already done") }
+    let seconds = try a.timeLimit()
+    let access = try accessMode(a, default: .ask)
+    let project = try task.project ?? currentProject()
+    let agent = try newConversationAgent(for: .chat)
+    guard agent.supports(access) else {
+      throw Usage("\(agent.name) does not support --access \(access.rawValue)")
+    }
+    let question = task.note.isEmpty ? task.title : task.title + "\n\n" + task.note
+    guard question.utf8.count <= 65536 else { throw Usage("Task title and note exceed 65536 bytes") }
+
+    let chat = try db.create(
+      .chat, project: project, agent: agent, model: a.options["--model"], request: mutationID)
+    try db.linkTask(task.id, conversation: chat.id)
+    if !machine { writeLine("[chat] \(chat.id)", to: .standardError) }
+    return try streamTurn(
+      chat, question: question, request: mutationID, seconds: seconds, access: access, retryOf: nil)
   }
 
   private func planCommand() throws -> Int32? {

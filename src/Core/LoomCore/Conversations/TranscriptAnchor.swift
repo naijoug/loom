@@ -60,6 +60,7 @@ public enum TranscriptScrollDirective: Equatable, Sendable {
 public struct TranscriptAnchorStore: Equatable, Sendable {
   private var anchors = [String: TranscriptAnchor]()
   private var order = [String]()
+  private var opened = Set<String>()
   private let maxSessions: Int
 
   private struct PendingPrependAnchor: Equatable, Sendable {
@@ -87,6 +88,12 @@ public struct TranscriptAnchorStore: Equatable, Sendable {
   public func isFollowing(_ session: String?) -> Bool {
     anchor(for: session).following
   }
+
+  /// True once per session: its reader has not seen the content that is loaded now.
+  public mutating func firstOpening(_ session: String) -> Bool { opened.insert(session).inserted }
+
+  /// The reader left before the answer was finished, so the next visit counts as a first one.
+  public mutating func leftUnfinished(_ session: String) { opened.remove(session) }
 
   /// Records a session switch without discarding the previous session's anchor.
   @discardableResult
@@ -277,6 +284,7 @@ public struct TranscriptAnchorStore: Equatable, Sendable {
       let evicted = order.removeFirst()
       if evicted != activeSession {
         anchors.removeValue(forKey: evicted)
+        opened.remove(evicted)
       }
     }
   }

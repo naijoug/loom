@@ -1896,7 +1896,7 @@
     },
     "A06": {
      "status": "partial",
-     "how": "loomd 保存下一轮消息，当前回合正常结束后投递；没有回合中引导"
+     "how": "各 Agent 都可排队下一轮；回合中引导只支持 Loom Agent"
     },
     "A07": {
      "status": "partial",
@@ -1913,7 +1913,8 @@
      "status": "no"
     },
     "A11": {
-     "status": "no"
+     "status": "partial",
+     "how": "可在本次会话内记住同类编辑或同一条命令的允许；没有持久规则"
     },
     "A12": {
      "status": "yes",
@@ -1962,7 +1963,8 @@
      "status": "no"
     },
     "A24": {
-     "status": "no"
+     "status": "partial",
+     "how": "Bot 可按间隔、每天或工作日定时运行；没有事件触发"
     },
     "A25": {
      "status": "no"

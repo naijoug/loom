@@ -50,6 +50,8 @@ public struct Turn: Codable, Identifiable {
 
 public struct RunEvent: Codable {
   public let type, runID, value: String
+  /// What a tool event did, when the reader asked for details.
+  public var tool: ToolEvent? = nil
   public init(_ type: String, _ runID: String, _ value: String = "") {
     self.type = type
     self.runID = runID

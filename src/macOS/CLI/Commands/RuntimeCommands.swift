@@ -65,11 +65,16 @@ extension CLI {
       guard w[1] == "watch", let seq = Int(a.options["--after-seq"] ?? "0"), seq >= 0 else {
         throw Usage(help)
       }
-      try db.follow(w[2], afterSeq: seq) { entry in
+      var lines = RunEventLines()
+      try db.follow(w[2], afterSeq: seq, details: true) { entry in
+        var event = entry.event
+        event.tool = entry.tool
         if machine {
           if let line = try? json(entry) { writeLine(line) }
-        } else {
-          writeLine("\(entry.seq)  \(entry.event.type)  \(entry.event.value)")
+        } else if event.tool == nil {
+          writeLine("\(entry.seq)  \(event.type)  \(event.value)")
+        } else if let line = lines.line(event) {
+          writeLine("\(entry.seq)  \(line)")
         }
       }
       return 0

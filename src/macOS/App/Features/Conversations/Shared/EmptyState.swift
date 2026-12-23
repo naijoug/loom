@@ -47,45 +47,47 @@ struct EmptyState: View {
   }
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 22) {
-        VStack(spacing: 10) {
-          if let shown = workspace.selectedAgent?.agent {
-            AgentAvatar(agent: shown, size: 44)
-              .id(shown)
-              .transition(.scale(scale: 0.85).combined(with: .opacity))
+    GeometryReader { page in
+      ScrollView {
+        VStack(spacing: 22) {
+          VStack(spacing: 10) {
+            if let shown = workspace.selectedAgent?.agent {
+              AgentAvatar(agent: shown, size: 44)
+                .id(shown)
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
+            Text(heading).font(Typo.title)
+            Text(explanation)
+              .font(Typo.ui)
+              .foregroundStyle(Palette.text2)
+              .multilineTextAlignment(.center)
           }
-          Text(heading).font(Typo.title)
-          Text(explanation)
-            .font(Typo.ui)
-            .foregroundStyle(Palette.text2)
-            .multilineTextAlignment(.center)
-        }
-        if bot == nil { setup }
-        if kind == .research {
-          ResearchStart(workspace: workspace)
-        } else {
-          HStack(spacing: 8) {
-            ForEach(examples, id: \.title) { example in
-              Button {
-                workspace.draft = example.prompt
-                workspace.focusRequest += 1
-              } label: {
-                Label(example.title, systemImage: example.symbol)
+          if bot == nil { setup }
+          if kind == .research {
+            ResearchStart(workspace: workspace)
+          } else {
+            HStack(spacing: 8) {
+              ForEach(examples, id: \.title) { example in
+                Button {
+                  workspace.draft = example.prompt
+                  workspace.focusRequest += 1
+                } label: {
+                  Label(example.title, systemImage: example.symbol)
+                }
+                .buttonStyle(.loom(small: true))
+                .help(example.prompt)
               }
-              .buttonStyle(.loom(small: true))
-              .help(example.prompt)
             }
           }
+          if bot == nil && !recent.isEmpty { history }
         }
-        if bot == nil && !recent.isEmpty { history }
+        .frame(maxWidth: kind == .research ? 600 : 520)
+        .padding(24)
+        // At least the page's height, to center it; taller content still scrolls from its top.
+        .frame(maxWidth: .infinity, minHeight: page.size.height)
       }
-      .frame(maxWidth: kind == .research ? 600 : 520)
-      .padding(24)
-      .frame(maxWidth: .infinity)
-      .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }
+      .scrollBounceBehavior(.basedOnSize)
     }
-    .scrollBounceBehavior(.basedOnSize)
   }
 
   /// The one thing to do first, when something is missing.

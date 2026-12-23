@@ -162,9 +162,19 @@ public final class Store {
     return version + "-" + String(sqlite3_total_changes64(db))
   }
   public func diagnostics(_ turn: String) throws -> [RunEvent] {
-    try rows("SELECT type,value FROM events WHERE turn=? ORDER BY rowid", [turn]).map {
+    var events = try rows("SELECT type,value FROM events WHERE turn=? ORDER BY rowid", [turn]).map {
       RunEvent($0[0]!, turn, $0[1]!)
     }
+    guard recordsRunJournal else { return events }
+    // Tool details live beside the journal in the same order; old runs have none.
+    let tools = events.indices.filter { events[$0].type.hasPrefix("tool") }
+    let details = try rows(
+      "SELECT payload FROM turn_event_details WHERE run=? AND version=1 ORDER BY seq", [turn])
+    guard details.count == tools.count else { return events }
+    for (index, row) in zip(tools, details) {
+      events[index].tool = row[0].flatMap { try? JSONDecoder().decode(ToolEvent.self, from: Data($0.utf8)) }
+    }
+    return events
   }
   @discardableResult
   func rows(_ sql: String, _ args: [String?] = []) throws -> [[String?]] {
