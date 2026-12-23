@@ -40,6 +40,7 @@ func main() async throws -> Int32 {
   if let code = try await cli.agentCommand() { return code }
   if let code = try cli.projectCommand() { return code }
   if let code = try cli.worktreeCommand() { return code }
+  if let code = try cli.libraryCommand() { return code }
   if let code = try cli.conversationListCommand() { return code }
   return try await cli.conversationCommand()
 }

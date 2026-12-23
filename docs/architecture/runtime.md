@@ -22,6 +22,7 @@
 | 排队 | `queue.list` `queue.enqueue` `queue.update` `queue.cancel` `queue.resume` |
 | 审批 | `permit.list` `permit.answer` |
 | Research | `research.citations` `research.source` |
+| 资料库 | `library.list` `library.get` `library.note`（能力 `library`，只读） |
 | Agent 设置 | `agent.list` `agent.save` `agent.doctor` `agent.testModel` `agent.models` `acp.discover` `acp.register` `acp.models` `acp.backend` |
 | 模型服务商 | `provider.list` `provider.save` `provider.delete` `provider.test` `provider.models`（能力 `providers`） |
 | Skill 与模板 | `resource.list` `resource.create` `resource.import` `resource.remove`（能力 `agentResources`） |
@@ -39,6 +40,14 @@
 - **移除**：默认保留分支和对话，之后可恢复。未提交的文件或未合并的提交需要 `force`。连分支一起删除后标为 `gone`，对话只能查看。
 - **占用**：有回合、检查或终端在里面运行时，拒绝移除与合并。
 - 当前分支由 `GitHead` 直接读取 `.git`，不启动 git 进程，App 每约 3 秒刷新一次。
+
+### Research 与资料库
+
+- **研究方式**（[ResearchBrief.swift](../../src/Core/LoomCore/Research/ResearchBrief.swift)）：是否先列计划、结果是报告还是产品对比、资料来源与限定网站。它以可读的几行文字附在问题后面，不另存字段，所以重试、编辑和 CLI 都沿用同一份。后台从问题里解析出来，写进给 Agent 的要求；对话标题只取问题本身。
+- **先列计划**：第一回合只输出计划。用户点「按计划开始」后，下一回合去掉这一项再执行。
+- **资料库格式**（[Library.swift](../../src/Core/LoomCore/Research/Library.swift)，说明见[调研报告](../research/research-tools-report.md#5-资料库格式)）：`loom-library/1` JSON，含产品、标签、功能分组，以及每个产品对每个功能的状态、做法和出处。
+- **两个来源**（[LibraryStore.swift](../../src/Core/LoomCore/Research/LibraryStore.swift)）：项目 `docs/`、`research/` 下的 `*.library.json`，以及 Research 回答里的 `loom-library` 代码块。后者按回合读取，不复制一份。格式有误的文件仍会列出并说明原因。
+- **读取范围**：笔记与报告只能是同一项目里的 Markdown，路径由 [ProjectFiles.swift](../../src/Core/LoomCore/Projects/ProjectFiles.swift) 按目录句柄逐级打开，不跟随符号链接，也不能离开项目。
 
 ## 一次回合
 

@@ -8,6 +8,7 @@ struct ResearchPage: View {
   @ObservedObject var workspace: Workspace
   @State private var citations = [String: [Citation]]()
   @State private var ratio: CGFloat = 1 / WindowLayout.golden
+  private static let outlineWidth: CGFloat = 210
   private var loadKey: String {
     (workspace.selected ?? "") + workspace.turns.map { $0.id + $0.status }.joined()
   }
@@ -30,9 +31,17 @@ struct ResearchPage: View {
           let open = workspace.source != nil
           let wide = geo.size.width >= 780
           HStack(spacing: 0) {
-            VStack(spacing: 0) {
-              report
-              ComposerDock(workspace: workspace, width: Theme.reportWidth)
+            HStack(spacing: 0) {
+              VStack(spacing: 0) {
+                report
+                ComposerDock(workspace: workspace, width: Theme.reportWidth)
+              }
+              // Beside the report only while the text keeps its full width.
+              if !open && geo.size.width >= Theme.reportWidth + 72 + Self.outlineWidth
+                && ReportOutline.isUseful(workspace.turns)
+              {
+                ReportOutline(workspace: workspace).frame(width: Self.outlineWidth)
+              }
             }
             .frame(
               width: open && wide

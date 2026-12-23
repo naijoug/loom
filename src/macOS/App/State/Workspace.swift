@@ -22,32 +22,7 @@ import SwiftUI
 // Views must not write those bookkeeping properties; only Workspace and its extensions do.
 
 /// Top-level destinations of the single Loom window.
-enum Page: Hashable { case conversations, terminals, settings }
-
-/// Tabs of the Settings page.
-enum SettingsTab: String, CaseIterable, Hashable {
-  case agents, providers, bot, appearance, notifications, general
-  var title: String {
-    switch self {
-    case .agents: "Agent"
-    case .providers: "模型服务商"
-    case .bot: "Bot"
-    case .appearance: "外观"
-    case .notifications: "通知"
-    case .general: "通用"
-    }
-  }
-  var symbol: String {
-    switch self {
-    case .agents: "cpu"
-    case .providers: "key.horizontal"
-    case .bot: "sparkles"
-    case .appearance: "paintbrush"
-    case .notifications: "bell"
-    case .general: "gearshape"
-    }
-  }
-}
+enum Page: Hashable { case conversations, library, terminals, settings }
 
 /// Source lines selected from a research report, shown in the source pane.
 struct SourcePreview {
@@ -72,6 +47,8 @@ struct SourcePreview {
   @Published var loginAgent: Agent?
   @Published var checkAgent: Agent?
   @Published var error: String?
+  /// The product libraries and where the user is in them.
+  let library = LibraryModel()
 
   // MARK: Projects and conversations
 
@@ -110,6 +87,8 @@ struct SourcePreview {
   /// A turn to scroll to and highlight, set when a search result opens.
   @Published var revealedTurn: String?
   var revealTask: Task<Void, Never>?
+  /// A report section to scroll to, set from the contents list.
+  @Published var revealedSection: ReportPlace?
 
   // MARK: Transcript (see Workspace+Timeline)
 
@@ -158,6 +137,8 @@ struct SourcePreview {
   /// Drafts whose send failed after the user typed something new; offered back one by one.
   @Published var unsent = [String: [String]]()
   @Published var focusRequest = 0
+  /// How each draft's research question should be done (see Workspace+Research).
+  @Published var briefs = [String: ResearchBrief]()
   var draftEdits = [String: UInt64]()
   @Published var queuedTurns = [QueuedTurn]()
   var queueTask: Task<Void, Never>?
@@ -244,6 +225,7 @@ struct SourcePreview {
   @Published private(set) var projectChangesSupported = false
   @Published private(set) var checksSupported = false
   @Published private(set) var worktreesSupported = false
+  @Published private(set) var librarySupported = false
   /// The branch each project folder is on, by path (see Workspace+Worktrees).
   @Published var heads = [String: GitHead]()
   @Published var worktreeDialog: WorktreeDialog?
@@ -317,6 +299,8 @@ struct SourcePreview {
         }
         let worktrees = server.capabilities.contains("worktrees")
         if worktrees != worktreesSupported { worktreesSupported = worktrees }
+        let library = server.capabilities.contains("library")
+        if library != librarySupported { librarySupported = library }
         let bot = server.capabilities.contains("bot")
         if bot != botSupported {
           botSupported = bot

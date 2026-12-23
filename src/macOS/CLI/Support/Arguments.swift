@@ -41,7 +41,11 @@ let help = """
     loom chat new --project ID [--agent codex|claude|opencode|loom] [--model NAME]
     loom chat send ID --stdin|--question TEXT [--access ask|auto|full | --allow-write] [--request-id ID]
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
-    loom research ask ID --question TEXT | research retry ID
+                   [--plan] [--library] [--sources project|web] [--sites DOMAINS]
+                   --plan answers with a plan first; --library compares products feature by feature
+    loom research ask ID --question TEXT [same options] | research retry ID
+    loom library list | show NAME [--feature F | --product P] | check FILE…
+                   products, their features and how each one does it (*.library.json)
     loom chat|research list | show ID | logs ID
     loom chat|research rename ID TITLE… | pin|unpin|archive|unarchive ID | delete ID --yes
     loom search TEXT…   conversations whose title, questions or answers contain TEXT
@@ -75,7 +79,7 @@ struct Args {
       if [
         "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
         "--wait-for-approval", "--login", "--for-chat", "--close-terminals", "--key-stdin", "--clear-key", "--continue",
-        "--yes", "--redo", "--all", "--delete-branch",
+        "--yes", "--redo", "--all", "--delete-branch", "--plan", "--library",
       ].contains(key) {
         flags.insert(key)
       } else if [
@@ -84,7 +88,7 @@ struct Args {
         "--timeout-seconds", "--after-seq", "--preset", "--name", "--api", "--base-url", "--key-env",
         "--models", "--description", "--context-window", "--bot", "--every", "--daily",
         "--weekdays", "--title", "--message", "--auto", "--rounds",
-        "--branch", "--new-branch", "--base",
+        "--branch", "--new-branch", "--base", "--feature", "--product", "--sources", "--sites",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]
@@ -103,6 +107,16 @@ struct Args {
       throw Usage("Timeout must be 1–\(TurnLimit.maximum) seconds")
     }
     return seconds
+  }
+  /// The research question with `--plan`, `--library`, `--sources` and `--sites` applied.
+  func researchQuestion() throws -> String {
+    guard let sources = ResearchBrief.Sources(rawValue: options["--sources"] ?? "any") else {
+      throw Usage("Use --sources any, project or web")
+    }
+    return ResearchBrief(
+      planFirst: flags.contains("--plan"), form: flags.contains("--library") ? .library : .report,
+      sources: sources, sites: options["--sites"] ?? ""
+    ).apply(to: try question())
   }
   func question() throws -> String {
     if flags.contains("--stdin") {

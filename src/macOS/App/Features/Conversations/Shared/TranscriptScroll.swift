@@ -121,6 +121,22 @@ struct ScrollToBottom<Content: View>: View {
           }
         }
       }
+      .onChange(of: workspace.revealedSection) { _, section in
+        guard let section, let session = workspace.selected else { return }
+        // Off the live end first, or new output would pull the page back down.
+        let directive = workspace.readingAnchors.reveal(
+          session: session, turnID: section.turn, loadedTurnIDs: workspace.timelines.map(\.turn.id))
+        apply(directive, proxy: proxy)
+        for delay in [0.0, 0.15] {
+          DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard workspace.selected == session else { return }
+            withAnimation(.snappy(duration: 0.25)) {
+              proxy.scrollTo(AnswerText.headingID(section.turn, section.heading), anchor: .top)
+            }
+          }
+        }
+        workspace.revealedSection = nil
+      }
       .overlay(alignment: .bottom) {
         if !following {
           Button {

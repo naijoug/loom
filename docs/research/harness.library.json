@@ -1,0 +1,2492 @@
+{
+ "format": "loom-library/1",
+ "title": "编码 Harness",
+ "summary": "真正执行工具、管理回合与上下文的 Agent 运行时，以及它们给宿主的接口。",
+ "updated": "2026-12-23",
+ "report": "harness-feature-report.md",
+ "groups": [
+  {
+   "id": "basic",
+   "title": "基础功能"
+  },
+  {
+   "id": "g1",
+   "title": "能力与工具"
+  },
+  {
+   "id": "g2",
+   "title": "回合与会话"
+  },
+  {
+   "id": "g3",
+   "title": "扩展"
+  },
+  {
+   "id": "g4",
+   "title": "安全"
+  },
+  {
+   "id": "g5",
+   "title": "宿主接入"
+  },
+  {
+   "id": "g6",
+   "title": "编排与自动化"
+  },
+  {
+   "id": "g7",
+   "title": "运维与其他"
+  }
+ ],
+ "features": [
+  {
+   "id": "HB1",
+   "title": "文件读写与编辑",
+   "group": "basic"
+  },
+  {
+   "id": "HB2",
+   "title": "Shell 执行",
+   "group": "basic"
+  },
+  {
+   "id": "HB3",
+   "title": "代码检索",
+   "group": "basic"
+  },
+  {
+   "id": "HB4",
+   "title": "权限与审批档位",
+   "group": "basic"
+  },
+  {
+   "id": "HB5",
+   "title": "会话续接与历史",
+   "group": "basic"
+  },
+  {
+   "id": "HB6",
+   "title": "上下文压缩",
+   "group": "basic"
+  },
+  {
+   "id": "HB7",
+   "title": "多模型 / 多 provider",
+   "group": "basic"
+  },
+  {
+   "id": "HB8",
+   "title": "项目指令文件",
+   "group": "basic",
+   "summary": "`AGENTS.md` 等"
+  },
+  {
+   "id": "HB9",
+   "title": "非交互模式",
+   "group": "basic"
+  },
+  {
+   "id": "HB10",
+   "title": "MCP 客户端",
+   "group": "basic"
+  },
+  {
+   "id": "HA01",
+   "title": "子 Agent",
+   "group": "g1"
+  },
+  {
+   "id": "HA02",
+   "title": "计划模式",
+   "group": "g1"
+  },
+  {
+   "id": "HA03",
+   "title": "待办清单",
+   "group": "g1"
+  },
+  {
+   "id": "HA04",
+   "title": "网页搜索与抓取",
+   "group": "g1"
+  },
+  {
+   "id": "HA05",
+   "title": "多模态输入",
+   "group": "g1"
+  },
+  {
+   "id": "HA06",
+   "title": "LSP",
+   "group": "g1"
+  },
+  {
+   "id": "HA07",
+   "title": "代码库地图或索引",
+   "group": "g1"
+  },
+  {
+   "id": "HA08",
+   "title": "浏览器与电脑操控",
+   "group": "g1"
+  },
+  {
+   "id": "HA09",
+   "title": "Code mode",
+   "group": "g1",
+   "summary": "模型写脚本批量调用工具"
+  },
+  {
+   "id": "HA10",
+   "title": "回合中引导 / 排队",
+   "group": "g2"
+  },
+  {
+   "id": "HA11",
+   "title": "检查点与撤销",
+   "group": "g2"
+  },
+  {
+   "id": "HA12",
+   "title": "分叉、会话树、改写早先回合",
+   "group": "g2"
+  },
+  {
+   "id": "HA13",
+   "title": "目标与自动继续",
+   "group": "g2"
+  },
+  {
+   "id": "HA14",
+   "title": "持久记忆",
+   "group": "g2"
+  },
+  {
+   "id": "HA15",
+   "title": "导入其他 Agent 的会话或配置",
+   "group": "g2"
+  },
+  {
+   "id": "HA16",
+   "title": "Hooks",
+   "group": "g3"
+  },
+  {
+   "id": "HA17",
+   "title": "Skills",
+   "group": "g3"
+  },
+  {
+   "id": "HA18",
+   "title": "自定义命令、提示模板",
+   "group": "g3"
+  },
+  {
+   "id": "HA19",
+   "title": "自定义 Agent、模式",
+   "group": "g3"
+  },
+  {
+   "id": "HA20",
+   "title": "插件、扩展包",
+   "group": "g3"
+  },
+  {
+   "id": "HA21",
+   "title": "审批规则",
+   "group": "g4"
+  },
+  {
+   "id": "HA22",
+   "title": "OS 沙箱或执行环境隔离",
+   "group": "g4"
+  },
+  {
+   "id": "HA23",
+   "title": "模型审核或旁路审查模型",
+   "group": "g4"
+  },
+  {
+   "id": "HA24",
+   "title": "项目信任",
+   "group": "g4"
+  },
+  {
+   "id": "HA25",
+   "title": "流式 JSON 输出",
+   "group": "g5"
+  },
+  {
+   "id": "HA26",
+   "title": "stdio / socket 上的 JSON-RPC 或 JSONL 协议",
+   "group": "g5"
+  },
+  {
+   "id": "HA27",
+   "title": "ACP 服务端",
+   "group": "g5"
+  },
+  {
+   "id": "HA28",
+   "title": "HTTP / WebSocket 服务 API",
+   "group": "g5"
+  },
+  {
+   "id": "HA29",
+   "title": "SDK 或库",
+   "group": "g5"
+  },
+  {
+   "id": "HA30",
+   "title": "作为 MCP 服务端",
+   "group": "g5"
+  },
+  {
+   "id": "HA31",
+   "title": "多 Agent 团队、工作流",
+   "group": "g6"
+  },
+  {
+   "id": "HA32",
+   "title": "多模型并跑对比",
+   "group": "g6"
+  },
+  {
+   "id": "HA33",
+   "title": "Git worktree",
+   "group": "g6"
+  },
+  {
+   "id": "HA34",
+   "title": "代码评审",
+   "group": "g6"
+  },
+  {
+   "id": "HA35",
+   "title": "定时任务",
+   "group": "g6"
+  },
+  {
+   "id": "HA36",
+   "title": "IM 渠道",
+   "group": "g6"
+  },
+  {
+   "id": "HA37",
+   "title": "CI / GitHub 集成",
+   "group": "g6"
+  },
+  {
+   "id": "HA38",
+   "title": "用量与成本",
+   "group": "g7"
+  },
+  {
+   "id": "HA39",
+   "title": "遥测 / 追踪",
+   "group": "g7"
+  },
+  {
+   "id": "HA40",
+   "title": "模型路由与回退",
+   "group": "g7"
+  },
+  {
+   "id": "HA41",
+   "title": "远程或云端执行",
+   "group": "g7"
+  },
+  {
+   "id": "HA42",
+   "title": "IDE 集成",
+   "group": "g7"
+  },
+  {
+   "id": "HA43",
+   "title": "会话共享与协作",
+   "group": "g7"
+  },
+  {
+   "id": "HA44",
+   "title": "语音",
+   "group": "g7"
+  }
+ ],
+ "products": [
+  {
+   "id": "001",
+   "name": "OpenClaw",
+   "url": "https://github.com/openclaw/openclaw",
+   "note": "harness/001-openclaw.md",
+   "stars": 395964,
+   "tags": [
+    "通用助理",
+    "TypeScript"
+   ],
+   "summary": "个人 AI 助理，Gateway + 20 多个 IM 渠道，运行时可换",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "`apply-patch` 等工具"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "`exec`，有前台、后台与轮询"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "permission modes，推荐 `auto`；`openclaw approvals get` 列出生效策略来源"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "session、session-search"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "compaction、session pruning"
+    },
+    "HB7": {
+     "status": "yes",
+     "how": "多 provider + 可换 runtime"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "workspace 的 `AGENTS.md`、`SOUL.md` 人设"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "`openclaw agent`"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "`tools/mcp.md`"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent、swarm、并行专家通道**：`tools/subagents`、`tools/swarm.md`、`parallel-specialist-lanes.md`"
+    },
+    "HA04": {
+     "status": "yes"
+    },
+    "HA05": {
+     "status": "yes"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**浏览器与设备**：浏览器控制、Chrome 扩展、屏幕、相机等设备节点"
+    },
+    "HA09": {
+     "status": "yes"
+    },
+    "HA10": {
+     "status": "yes",
+     "how": "**回合中引导**：默认 `steer` 模式把新消息送进运行中的回合；串行工具调用里，已开始的调用跑完，尚未开始的跳过，并补上合成结果「为处理新消息而跳过」，保证每个工具调用都有结果；并行批次不跳过。",
+     "sources": [
+      "https://github.com/openclaw/openclaw/blob/b87ff5603192ed2656ba9da0a8dd3dd80c5a2d29/docs/concepts/queue-steering.md"
+     ]
+    },
+    "HA13": {
+     "status": "yes",
+     "how": "**目标**：`tools/goal.md`、standing intents"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**记忆**：active memory、memory search、「dreaming」整理记忆"
+    },
+    "HA17": {
+     "status": "yes"
+    },
+    "HA20": {
+     "status": "yes"
+    },
+    "HA21": {
+     "status": "yes",
+     "how": "**审批规则、自动审核**：exec approvals；`tools/autoreview.md`"
+    },
+    "HA23": {
+     "status": "yes",
+     "how": "**审批规则、自动审核**：exec approvals；`tools/autoreview.md`"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "底层「对外接入」：Gateway RPC：`agent` 立即返回 `runId`，`agent.wait` 等终态；事件分 `assistant`、`tool`、`lifecycle` 三路。；`openclaw mcp serve` 让 Codex、Claude Code 作为 MCP 客户端接入渠道会话"
+    },
+    "HA30": {
+     "status": "yes",
+     "how": "底层「对外接入」：Gateway RPC：`agent` 立即返回 `runId`，`agent.wait` 等终态；事件分 `assistant`、`tool`、`lifecycle` 三路。；`openclaw mcp serve` 让 Codex、Claude Code 作为 MCP 客户端接入渠道会话"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**子 Agent、swarm、并行专家通道**：`tools/subagents`、`tools/swarm.md`、`parallel-specialist-lanes.md`"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "**托管 worktree**：`concepts/managed-worktrees.md`"
+    },
+    "HA35": {
+     "status": "yes",
+     "how": "**定时与自动化**：`docs/automation`"
+    },
+    "HA36": {
+     "status": "yes",
+     "how": "**IM 渠道**：20 多个渠道；陌生私信先配对"
+    },
+    "HA38": {
+     "status": "yes",
+     "how": "**用量**：usage tracking"
+    },
+    "HA40": {
+     "status": "yes",
+     "how": "**模型回退**：model failover、retry"
+    },
+    "HA44": {
+     "status": "yes",
+     "how": "**语音**：TTS、语音节点"
+    }
+   }
+  },
+  {
+   "id": "002",
+   "name": "Hermes Agent",
+   "url": "https://github.com/NousResearch/hermes-agent",
+   "note": "harness/002-hermes-agent.md",
+   "stars": 270057,
+   "tags": [
+    "通用助理",
+    "Python"
+   ],
+   "summary": "自我改进的 Agent，技能从经验中生成",
+   "features": {
+    "HB1": {
+     "status": "yes"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "终端工具"
+    },
+    "HB3": {
+     "status": "yes"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "命令白名单（迁移工具也搬运「approval patterns」）"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "会话存储与恢复文档"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "压缩、micro-compaction"
+    },
+    "HB7": {
+     "status": "yes",
+     "how": "300+ 模型"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`.hermes.md`、`AGENTS.md`、`CLAUDE.md`、`SOUL.md`、`.cursorrules`"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "batch processing"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "stdio、HTTP"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent**：`delegate_task`，默认最多 10 个并发，独立上下文与工具集"
+    },
+    "HA04": {
+     "status": "yes"
+    },
+    "HA05": {
+     "status": "yes"
+    },
+    "HA06": {
+     "status": "yes",
+     "how": "**LSP、浏览器**：LSP 功能页；Browserbase、Browser Use、本机 CDP"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**LSP、浏览器**：LSP 功能页；Browserbase、Browser Use、本机 CDP"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**Code mode**：`execute_code`：模型写 Python 经 RPC 调用工具，多步合成一回合"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "**检查点**：改文件前自动快照工作目录，`/rollback` 回退"
+    },
+    "HA12": {
+     "status": "yes",
+     "how": "**重写早先回合**：`prompt.submit` 带 `truncate_before_user_ordinal` 或 `truncate_before_row_id` 截断历史；必须带 `confirm_truncate`；截空要 `confirm_empty_truncate`；截掉多于一个用户回合要 `confirm_deep_truncate`"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**记忆**：`MEMORY.md`、`USER.md`，可接外部记忆后端"
+    },
+    "HA15": {
+     "status": "yes",
+     "how": "**从其他 Agent 迁移**：从 OpenClaw 导入人设、记忆、技能、白名单、渠道设置"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks**：gateway hooks 与 plugin hooks（拦截工具、指标、护栏）"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**自学习技能**：从经验生成技能、使用中改进；兼容 agentskills.io"
+    },
+    "HA19": {
+     "status": "yes"
+    },
+    "HA20": {
+     "status": "yes"
+    },
+    "HA26": {
+     "status": "yes",
+     "how": "底层「对外接入」：三条协议：ACP（stdio JSON-RPC，给 IDE）；TUI gateway JSON-RPC（stdio 或 WebSocket，给自定义宿主，能控制会话、斜杠命令、审批和流事件）；OpenAI 兼容 HTTP + SSE。"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "底层「对外接入」：三条协议：ACP（stdio JSON-RPC，给 IDE）；TUI gateway JSON-RPC（stdio 或 WebSocket，给自定义宿主，能控制会话、斜杠命令、审批和流事件）；OpenAI 兼容 HTTP + SSE。"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "底层「对外接入」：三条协议：ACP（stdio JSON-RPC，给 IDE）；TUI gateway JSON-RPC（stdio 或 WebSocket，给自定义宿主，能控制会话、斜杠命令、审批和流事件）；OpenAI 兼容 HTTP + SSE。"
+    },
+    "HA32": {
+     "status": "yes",
+     "how": "**多模型混合**：mixture-of-agents"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "**Git worktree**：`git-worktrees.md`"
+    },
+    "HA35": {
+     "status": "yes",
+     "how": "**定时任务**：自然语言或 cron，可暂停、编辑，结果推送到任意平台"
+    },
+    "HA36": {
+     "status": "yes",
+     "how": "**IM 渠道**：多个消息平台、bot 模式"
+    },
+    "HA40": {
+     "status": "yes",
+     "how": "底层「模型层」：自有 provider 层；provider 路由、回退、同一 provider 多把密钥轮换；Claude 一小时前缀缓存"
+    },
+    "HA44": {
+     "status": "yes",
+     "how": "**语音**：语音模式、唤醒词、10 种 TTS"
+    }
+   }
+  },
+  {
+   "id": "003",
+   "name": "OpenCode",
+   "url": "https://github.com/anomalyco/opencode",
+   "note": "harness/003-opencode.md",
+   "stars": 232263,
+   "tags": [
+    "编码",
+    "TypeScript"
+   ],
+   "summary": "开源编码 Agent，服务优先，原 sst/opencode",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "Read、Edit、Write、Patch"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "Shell，另有持久 PTY"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "Glob、Grep（ripgrep）"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "有序规则，见 HA21"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "`opencode session`"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "自动 + 手动；可提前在后台写好摘要；默认保留约 15000 token 近期对话"
+    },
+    "HB7": {
+     "status": "yes",
+     "how": "多 provider，模型变体如 `#high`"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`AGENTS.md`（instructions 文档）"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "`opencode run`，有 CI 用法"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "mcp-servers 文档"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**Agent 定义**：Markdown 定义 Agent（提示、模型、权限、`mode: subagent`），项目目录逐级向上发现"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**Agent 定义**：Markdown 定义 Agent（提示、模型、权限、`mode: subagent`），项目目录逐级向上发现"
+    },
+    "HA04": {
+     "status": "yes",
+     "how": "**网页与图像**：Webfetch、Websearch、图像生成、附件"
+    },
+    "HA05": {
+     "status": "yes",
+     "how": "**网页与图像**：Webfetch、Websearch、图像生成、附件"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**浏览器**：内置浏览器工具"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**Code mode**：`Execute` 工具（`packages/codemode`）"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "**快照撤销**：每个模型步骤前后尝试获取快照，获取失败时该步可能无法恢复文件。`/undo` 暂存撤销时即写回文件并恢复原提示，提交新提示才确定撤销，之前可用 `/redo` 取消。",
+     "sources": [
+      "https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/snapshots.mdx"
+     ]
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**技能、命令、插件**：skills、commands、plugins（CLI / server / GUI 三类）"
+    },
+    "HA18": {
+     "status": "yes",
+     "how": "**技能、命令、插件**：skills、commands、plugins（CLI / server / GUI 三类）"
+    },
+    "HA19": {
+     "status": "yes",
+     "how": "**Agent 定义**：Markdown 定义 Agent（提示、模型、权限、`mode: subagent`），项目目录逐级向上发现"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**技能、命令、插件**：skills、commands、plugins（CLI / server / GUI 三类）"
+    },
+    "HA21": {
+     "status": "yes",
+     "how": "**有序权限规则**：`{action, resource, effect}` 三元组，`allow` / `ask` / `deny`，最后匹配的规则生效；例如 shell 默认 ask、`git status *` 放行、`git push *` 拒绝。",
+     "sources": [
+      "https://github.com/anomalyco/opencode/blob/c9b55845035db9bf6ce6bd8dafafb86107c7c9f2/services/site/src/docs/content/permissions.mdx"
+     ]
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：HTTP API + TypeScript 客户端 / SDK；`opencode acp`（ACP，stdio）；`opencode run`（`--format json`）；插件（TS，另有 Rust 插件 ABI）"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "底层「对外接入」：HTTP API + TypeScript 客户端 / SDK；`opencode acp`（ACP，stdio）；`opencode run`（`--format json`）；插件（TS，另有 Rust 插件 ABI）"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "底层「对外接入」：HTTP API + TypeScript 客户端 / SDK；`opencode acp`（ACP，stdio）；`opencode run`（`--format json`）；插件（TS，另有 Rust 插件 ABI）"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：HTTP API + TypeScript 客户端 / SDK；`opencode acp`（ACP，stdio）；`opencode run`（`--format json`）；插件（TS，另有 Rust 插件 ABI）"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "**Worktree**：`Worktrees` 工具与 `core/src/worktree`"
+    },
+    "HA37": {
+     "status": "yes"
+    },
+    "HA38": {
+     "status": "yes",
+     "how": "**用量**：`opencode stats`"
+    },
+    "HA41": {
+     "status": "yes",
+     "how": "**远程访问**：Web 访问、SSH、配对"
+    }
+   }
+  },
+  {
+   "id": "004",
+   "name": "Codex",
+   "url": "https://github.com/openai/codex",
+   "note": "harness/004-codex.md",
+   "stars": 137864,
+   "tags": [
+    "编码",
+    "Rust"
+   ],
+   "summary": "OpenAI 终端编码 Agent，app-server",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "`apply-patch`"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "后台终端可列出、清理、终止（`thread/backgroundTerminals/*`）"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "`file-search`"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "审批策略 × 沙箱策略"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "`thread/resume`、`thread/list`、`thread/search`"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "`thread/compact/start`"
+    },
+    "HB7": {
+     "status": "partial",
+     "how": "以 OpenAI 为主，可配其他 provider"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`AGENTS.md`"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "`codex exec`"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "`rmcp-client`，支持 OAuth 登录"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**计划**：`turn/plan/updated`、`thread/prepareApprovedPlan`；collaboration mode 模板"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**Code mode**：`code-mode` 系列 crate"
+    },
+    "HA10": {
+     "status": "yes",
+     "how": "**引导与排队**：`turn/steer`；`thread/queue/add`、`list`、`update`、`reorder`、`delete`、`start`"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "**回退**：`thread/revert` 限持久化分页历史，文件不变"
+    },
+    "HA12": {
+     "status": "yes",
+     "how": "**分叉**：`thread/fork`"
+    },
+    "HA13": {
+     "status": "yes",
+     "how": "**目标**：`thread/goal/set`、`get`、`clear`"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**记忆**：`memories` 两阶段读写；`thread/memory/read`、`thread/memoryMode/set`"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：管理员可在 `requirements.toml` 设 `allow_managed_hooks_only`"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：管理员可在 `requirements.toml` 设 `allow_managed_hooks_only`"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：管理员可在 `requirements.toml` 设 `allow_managed_hooks_only`"
+    },
+    "HA21": {
+     "status": "yes",
+     "how": "**执行策略**：`execpolicy`：Starlark `prefix_rule(pattern, decision, justification, match, not_match)`，决策 `allow` / `prompt` / `forbidden`；`match` 示例在加载时校验，相当于规则的单元测试。",
+     "sources": [
+      "https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/execpolicy/README.md"
+     ]
+    },
+    "HA22": {
+     "status": "yes",
+     "how": "底层「工具执行与隔离」：**OS 沙箱**：macOS Seatbelt；Linux bubblewrap + seccomp（保留旧 Landlock 实现）；Windows 独立沙箱服务；网络代理与网络策略。"
+    },
+    "HA23": {
+     "status": "yes",
+     "how": "**模型审核（Guardian）**：`thread/guardianReview`；被拒操作可人工批准"
+    },
+    "HA24": {
+     "status": "yes"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：**app-server**（stdio JSON-RPC，另有 daemon 与远程客户端）；`codex exec --json`；`codex mcp-server`"
+    },
+    "HA26": {
+     "status": "yes",
+     "how": "底层「对外接入」：**app-server**（stdio JSON-RPC，另有 daemon 与远程客户端）；`codex exec --json`；`codex mcp-server`"
+    },
+    "HA30": {
+     "status": "yes",
+     "how": "底层「对外接入」：**app-server**（stdio JSON-RPC，另有 daemon 与远程客户端）；`codex exec --json`；`codex mcp-server`"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**多 Agent**：`agent-roles`、`message-board`（可作为 MCP 服务暴露）"
+    },
+    "HA33": {
+     "status": "partial"
+    },
+    "HA34": {
+     "status": "yes",
+     "how": "**评审**：`review/start`"
+    },
+    "HA38": {
+     "status": "yes",
+     "how": "**用量与额度**：`thread/tokenUsage/updated`、`account/rateLimits/read`"
+    },
+    "HA39": {
+     "status": "yes",
+     "how": "**遥测**：OTel，可由管理员托管配置"
+    },
+    "HA41": {
+     "status": "yes",
+     "how": "**云任务**：`cloud-client`、远程环境挂接"
+    },
+    "HA44": {
+     "status": "yes",
+     "how": "**实时语音**：`thread/realtime/*`"
+    }
+   }
+  },
+  {
+   "id": "005",
+   "name": "pi",
+   "url": "https://github.com/earendil-works/pi",
+   "note": "harness/005-pi.md",
+   "stars": 126580,
+   "tags": [
+    "编码",
+    "底座",
+    "TypeScript"
+   ],
+   "summary": "最小可扩展 harness，原 badlogic/pi-mono",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "内置工具；`!` 直接跑命令"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "内置工具；`!` 直接跑命令"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "内置工具；`!` 直接跑命令"
+    },
+    "HB4": {
+     "status": "no",
+     "how": "只有项目信任（HA24）"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "继续、切换、导出、分享"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "摘要格式固定为目标、约束、进度（完成 / 进行中 / 受阻）、关键决定、下一步；另有分支摘要"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "自动发现上下文文件"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "print、JSON"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "stdio 与 streamable HTTP，`pi mcp add`"
+    },
+    "HA01": {
+     "status": "no",
+     "how": "**子 Agent、计划模式**：刻意不做，交给包"
+    },
+    "HA02": {
+     "status": "no",
+     "how": "**子 Agent、计划模式**：刻意不做，交给包"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**Code mode**：`codemode.md`"
+    },
+    "HA10": {
+     "status": "yes",
+     "how": "**两种中途消息**：steering 在当前 assistant 回合后进入；follow-up 在 Agent 做完手头工作后进入；中止时排队消息退回编辑框"
+    },
+    "HA12": {
+     "status": "yes",
+     "how": "**会话树**：从早先条目继续会在同一文件里形成新分支；fork、clone 复制选中历史到新文件；压缩只插入摘要条目，原条目保留"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**扩展与包**：扩展订阅启动、会话、Agent、模型、工具、输入等事件；`pi install` 安装包（扩展、技能、提示模板、主题）"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**技能、提示模板**：技能全文按需加载"
+    },
+    "HA18": {
+     "status": "yes",
+     "how": "**技能、提示模板**：技能全文按需加载"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**扩展与包**：扩展订阅启动、会话、Agent、模型、工具、输入等事件；`pi install` 安装包（扩展、技能、提示模板、主题）"
+    },
+    "HA24": {
+     "status": "yes",
+     "how": "**项目信任**：受信任前不加载项目里的扩展等资源"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：print 模式；JSON 模式（JSONL 事件）；**RPC 模式**（stdin 收 JSONL 命令，stdout 出响应和事件）；进程内 SDK。"
+    },
+    "HA26": {
+     "status": "yes",
+     "how": "底层「对外接入」：print 模式；JSON 模式（JSONL 事件）；**RPC 模式**（stdin 收 JSONL 命令，stdout 出响应和事件）；进程内 SDK。"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：print 模式；JSON 模式（JSONL 事件）；**RPC 模式**（stdin 收 JSONL 命令，stdout 出响应和事件）；进程内 SDK。"
+    }
+   }
+  },
+  {
+   "id": "006",
+   "name": "Gemini CLI",
+   "url": "https://github.com/google-gemini/gemini-cli",
+   "note": "harness/006-gemini-cli.md",
+   "stars": 109873,
+   "tags": [
+    "编码",
+    "TypeScript"
+   ],
+   "summary": "现只面向企业版，个人用户已迁往 Antigravity CLI",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "`tools/file-system.md`、`shell.md`"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "`tools/file-system.md`、`shell.md`"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "`tools/file-system.md`、`shell.md`"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "策略引擎 + 审批模式"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "session management"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "另有 token caching"
+    },
+    "HB7": {
+     "status": "partial",
+     "how": "只限 Gemini 系列"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`GEMINI.md`，`.geminiignore`"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "headless"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "含 MCP resources"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent、远程子 Agent**：`core/subagents.md`、`core/remote-agents.md`"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**计划模式、待办**：`cli/plan-mode.md`、`tools/todos.md`、`tools/tracker.md`"
+    },
+    "HA03": {
+     "status": "yes",
+     "how": "**计划模式、待办**：`cli/plan-mode.md`、`tools/todos.md`、`tools/tracker.md`"
+    },
+    "HA04": {
+     "status": "yes"
+    },
+    "HA10": {
+     "status": "yes",
+     "how": "**模型引导**：`cli/model-steering.md`"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "**检查点与回退**：`cli/checkpointing.md`、`cli/rewind.md`"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks、技能、自定义命令、扩展**：各有一组文档；扩展可打包发布"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**Hooks、技能、自定义命令、扩展**：各有一组文档；扩展可打包发布"
+    },
+    "HA18": {
+     "status": "yes",
+     "how": "**Hooks、技能、自定义命令、扩展**：各有一组文档；扩展可打包发布"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**Hooks、技能、自定义命令、扩展**：各有一组文档；扩展可打包发布"
+    },
+    "HA21": {
+     "status": "yes",
+     "how": "**策略引擎**：`reference/policy-engine.md`"
+    },
+    "HA22": {
+     "status": "yes",
+     "how": "**沙箱、受信任文件夹**：`cli/sandbox.md`、`cli/trusted-folders.md`"
+    },
+    "HA24": {
+     "status": "yes",
+     "how": "**沙箱、受信任文件夹**：`cli/sandbox.md`、`cli/trusted-folders.md`"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：headless（`--output-format json` / `stream-json`）；ACP 模式"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "**ACP**：`cli/acp-mode.md`"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "**Git worktree**：`cli/git-worktrees.md`"
+    },
+    "HA39": {
+     "status": "yes",
+     "how": "**遥测**：`cli/telemetry.md`"
+    },
+    "HA40": {
+     "status": "yes",
+     "how": "**模型路由**：`cli/model-routing.md`"
+    },
+    "HA42": {
+     "status": "yes",
+     "how": "**IDE 集成**：IDE companion 协议规格"
+    }
+   }
+  },
+  {
+   "id": "007",
+   "name": "OpenHands（SDK）",
+   "url": "https://github.com/OpenHands/OpenHands",
+   "note": "harness/007-openhands.md",
+   "stars": 95297,
+   "tags": [
+    "编码",
+    "ADE",
+    "TypeScript",
+    "Python"
+   ],
+   "summary": "主仓库已成 Agent Canvas，Agent 在 SDK 仓库",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "SDK 工具"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "SDK 工具"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "SDK 工具"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "SDK 支持始终、从不或按风险确认"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "Conversation"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "SDK 提供 LLM 摘要压缩器"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "SDK 发现 AGENTS.md、CLAUDE.md 等"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "SDK、CLI"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "SDK 包含 MCP 客户端"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "**Agent Server 与 SDK**：REST + SDK；工作区可在本机或临时容器"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "**Agent Server 与 SDK**：REST + SDK；工作区可在本机或临时容器"
+    },
+    "HA35": {
+     "status": "yes",
+     "how": "**自动化**：定时或事件触发，接 Slack、GitHub、Linear、Notion"
+    },
+    "HA37": {
+     "status": "yes",
+     "how": "**自动化**：定时或事件触发，接 Slack、GitHub、Linear、Notion"
+    },
+    "HA41": {
+     "status": "yes",
+     "how": "**多后端切换**：同一前端切换本机、共享服务器、云端后端"
+    }
+   }
+  },
+  {
+   "id": "008",
+   "name": "Cline",
+   "url": "https://github.com/cline/cline",
+   "note": "harness/008-cline.md",
+   "stars": 72166,
+   "tags": [
+    "编码",
+    "TypeScript"
+   ],
+   "summary": "一个内核：SDK、CLI、IDE、桌面",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "编辑时跟踪 linter、编译错误"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "编辑时跟踪 linter、编译错误"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "编辑时跟踪 linter、编译错误"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "默认逐项审批；auto-approve"
+    },
+    "HB5": {
+     "status": "yes"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "auto-compact"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`.clinerules`"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "headless，面向 CI"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent、Agent 团队**：`features/subagents.mdx`、`cli/agent-teams.mdx`"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**Plan / Act**：计划模式只探索和提问，切到 Act 才执行"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**浏览器**：浏览网页"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "**检查点**：`/undo` 回退工作区"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "Hooks、技能、插件"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "Hooks、技能、插件"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "Hooks、技能、插件"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：`cline --json`（NDJSON 事件）；`cline --acp`；Node SDK（自定义工具、流事件、插件）"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "底层「对外接入」：`cline --json`（NDJSON 事件）；`cline --acp`；Node SDK（自定义工具、流事件、插件）"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：`cline --json`（NDJSON 事件）；`cline --acp`；Node SDK（自定义工具、流事件、插件）"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**子 Agent、Agent 团队**：`features/subagents.mdx`、`cli/agent-teams.mdx`"
+    },
+    "HA35": {
+     "status": "yes",
+     "how": "**定时 Agent**：`cline/scheduling.mdx`；桌面也可排程"
+    },
+    "HA36": {
+     "status": "yes",
+     "how": "**连接器**：Slack、Telegram、Discord 等"
+    },
+    "HA39": {
+     "status": "yes",
+     "how": "**遥测**：OTel"
+    },
+    "HA42": {
+     "status": "yes",
+     "how": "**IDE 集成**：VS Code、JetBrains"
+    }
+   }
+  },
+  {
+   "id": "009",
+   "name": "OmO",
+   "url": "https://github.com/code-yeongyu/oh-my-openagent",
+   "note": "harness/009-oh-my-openagent.md",
+   "stars": 71445,
+   "tags": [
+    "编排",
+    "TypeScript"
+   ],
+   "summary": "OmO，运行在 pi 分支 senpi 上",
+   "features": {
+    "HB1": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB2": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB3": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB4": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB5": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB6": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB9": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**按任务类型路由的委派**：主 Agent 经 `task` 工具委派；视觉任务、深度推理等各有模型"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**访谈式计划**：`/ulw-plan` 访谈后出计划，`/ulw-execute` 在同一会话执行"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**电脑操控**：`guide/computer-use.md`"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**并行工具调用**：相互独立的工具调用合成一个小程序一次跑完"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**Kibitzer 记忆**：记忆是一个 Markdown 的 git 仓库；一个便宜的小模型坐在旁边读历史，在主 Agent 重复犯错前提醒"
+    },
+    "HA15": {
+     "status": "yes",
+     "how": "**迁移**：`omo setup` 从 OpenCode 版或 LazyCodex 迁移 key、provider、MCP、技能、模型选择"
+    },
+    "HA23": {
+     "status": "partial",
+     "how": "**Kibitzer 记忆**：记忆是一个 Markdown 的 git 仓库；一个便宜的小模型坐在旁边读历史，在主 Agent 重复犯错前提醒"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**ultrawork 与 mass ulw**：提示里加 `ulw`：先读代码、计划、逐步验证、在真实界面检查结果。`mass ulw` 把任务拆成一张 Agent 图，每部分用最合适的模型\n**Team mode、workflows**：`guide/team-mode.md`、`guide/workflows.md`"
+    }
+   }
+  },
+  {
+   "id": "010",
+   "name": "goose",
+   "url": "https://github.com/aaif-goose/goose",
+   "note": "harness/010-goose.md",
+   "stars": 57511,
+   "tags": [
+    "通用",
+    "组件",
+    "Rust"
+   ],
+   "summary": "goose + oi-kit，原 block/goose",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "内置 developer 扩展"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "内置 developer 扩展"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "内置 developer 扩展"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "goose permissions、tool permissions"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "session management"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "smart context management"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`.goosehints`、persistent instructions"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "running tasks"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "扩展就是 MCP 服务；支持 elicitation、roots"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent、自定义 Agent**：`context-engineering/subagents.mdx`、`custom-agents.md`"
+    },
+    "HA07": {
+     "status": "yes",
+     "how": "**代码库分析**：`codebase-analysis.md`"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**Code mode**：`managing-tools/code-mode.md`"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：同上目录"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：同上目录"
+    },
+    "HA18": {
+     "status": "yes",
+     "how": "**Recipes**：可分享的任务定义，支持子 recipe、会话 recipe"
+    },
+    "HA19": {
+     "status": "yes",
+     "how": "**子 Agent、自定义 Agent**：`context-engineering/subagents.mdx`、`custom-agents.md`"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：同上目录"
+    },
+    "HA21": {
+     "status": "yes"
+    },
+    "HA22": {
+     "status": "partial",
+     "how": "**安全**：提示注入检测、分类 API 规格、adversary mode"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "底层「对外接入」：`goose serve`（ACP）；oi-kit 库"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：`goose serve`（ACP）；oi-kit 库"
+    },
+    "HA41": {
+     "status": "yes",
+     "how": "**远程服务器、手机访问**：远程 `goose serve`；手机访问为实验功能"
+    }
+   }
+  },
+  {
+   "id": "011",
+   "name": "Aider",
+   "url": "https://github.com/Aider-AI/aider",
+   "note": "harness/011-aider.md",
+   "stars": 50419,
+   "tags": [
+    "编码",
+    "Python"
+   ],
+   "summary": "终端结对编程；2026-05-22 后无提交",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "多种编辑格式（diff、whole、udiff 等）"
+    },
+    "HB2": {
+     "status": "partial",
+     "how": "`/run`、lint 与测试命令"
+    },
+    "HB3": {
+     "status": "partial",
+     "how": "靠仓库地图，不是工具检索"
+    },
+    "HB4": {
+     "status": "partial",
+     "how": "只有确认提示"
+    },
+    "HB5": {
+     "status": "partial",
+     "how": "恢复聊天历史"
+    },
+    "HB6": {
+     "status": "partial",
+     "how": "历史摘要"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "partial",
+     "how": "conventions 文件需手动加入"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "`--message`"
+    },
+    "HB10": {
+     "status": "no",
+     "how": "文档未见"
+    },
+    "HA04": {
+     "status": "yes",
+     "how": "**图片与网页**：加图片、抓网页"
+    },
+    "HA05": {
+     "status": "yes",
+     "how": "**图片与网页**：加图片、抓网页"
+    },
+    "HA07": {
+     "status": "yes",
+     "how": "**仓库地图**：用 tree-sitter 提取符号，按图排序选出相关部分放进上下文"
+    },
+    "HA11": {
+     "status": "yes"
+    },
+    "HA40": {
+     "status": "yes",
+     "how": "**architect / editor**：一个模型出方案，另一个模型写编辑"
+    },
+    "HA42": {
+     "status": "yes",
+     "how": "**watch 模式**：在 IDE 里写特定注释触发 Aider"
+    },
+    "HA44": {
+     "status": "yes",
+     "how": "**语音**：语音转代码"
+    }
+   }
+  },
+  {
+   "id": "012",
+   "name": "Codewhale",
+   "url": "https://github.com/codewhale-hq/Codewhale",
+   "note": "harness/012-codewhale.md",
+   "stars": 41234,
+   "tags": [
+    "编码",
+    "Rust"
+   ],
+   "summary": "原 DeepSeek-TUI，默认 DeepSeek",
+   "features": {
+    "HB1": {
+     "status": "yes"
+    },
+    "HB2": {
+     "status": "yes"
+    },
+    "HB3": {
+     "status": "yes"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "五档，见下\n**五档权限**：Ask → Accept Edits（默认，仓库内编辑自动应用，命令要问）→ Plan（只读）→ Auto-Review（规则 + 审核模型）→ Full Access（关闭 OS 沙箱）。审批时 `y` 一次、`a` 本会话同类放行、`n` 拒绝"
+    },
+    "HB5": {
+     "status": "yes"
+    },
+    "HB7": {
+     "status": "yes",
+     "how": "会话中可换"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "`exec`，`--auto` 为 Full Access"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent、Fleet、workflow**：按角色和模型组织的 Fleet；仓库内检查的 workflow"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**五档权限**：Ask → Accept Edits（默认，仓库内编辑自动应用，命令要问）→ Plan（只读）→ Auto-Review（规则 + 审核模型）→ Full Access（关闭 OS 沙箱）。审批时 `y` 一次、`a` 本会话同类放行、`n` 拒绝"
+    },
+    "HA06": {
+     "status": "yes",
+     "how": "**记忆、LSP、语音**：各有文档"
+    },
+    "HA09": {
+     "status": "yes",
+     "how": "**Code mode**：实验性 `execute_tools`，在原审批规则下批量调用"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "**撤销与恢复**：`/undo` 撤销上一回合及文件改动；`/restore` 回到更早快照"
+    },
+    "HA13": {
+     "status": "yes",
+     "how": "**目标**：`/goal` 跨回合目标"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**记忆、LSP、语音**：各有文档"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：插件市场；兼容 Claude Code 插件"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：插件市场；兼容 Claude Code 插件"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件**：插件市场；兼容 Claude Code 插件"
+    },
+    "HA21": {
+     "status": "yes"
+    },
+    "HA22": {
+     "status": "yes",
+     "how": "底层「工具执行与隔离」：**OS 沙箱**：macOS Seatbelt、Linux bubblewrap（Windows 暂无）；沙箱内命令读不到 `~/.ssh`、`~/.aws`、`.env`"
+    },
+    "HA23": {
+     "status": "yes",
+     "how": "**五档权限**：Ask → Accept Edits（默认，仓库内编辑自动应用，命令要问）→ Plan（只读）→ Auto-Review（规则 + 审核模型）→ Full Access（关闭 OS 沙箱）。审批时 `y` 一次、`a` 本会话同类放行、`n` 拒绝"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：`codewhale exec`（headless）；**`codewhale app-server --http`**：本机 HTTP Runtime API，提供线程、事件、审批和每回合 diff；`codewhale serve --acp`"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "底层「对外接入」：`codewhale exec`（headless）；**`codewhale app-server --http`**：本机 HTTP Runtime API，提供线程、事件、审批和每回合 diff；`codewhale serve --acp`"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "底层「对外接入」：`codewhale exec`（headless）；**`codewhale app-server --http`**：本机 HTTP Runtime API，提供线程、事件、审批和每回合 diff；`codewhale serve --acp`"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**子 Agent、Fleet、workflow**：按角色和模型组织的 Fleet；仓库内检查的 workflow"
+    },
+    "HA34": {
+     "status": "yes",
+     "how": "**PR 评审**：`codewhale review --pr N`；可部署成自己的 GitHub bot"
+    },
+    "HA37": {
+     "status": "yes",
+     "how": "**PR 评审**：`codewhale review --pr N`；可部署成自己的 GitHub bot"
+    },
+    "HA38": {
+     "status": "yes",
+     "how": "**成本**：`/cost` 与底栏；`/turn inspect` 看延迟和花费；价格未知显示「未知」而不是「免费」"
+    },
+    "HA39": {
+     "status": "yes",
+     "how": "**遥测**：默认开启聚合遥测，可关闭"
+    },
+    "HA40": {
+     "status": "yes",
+     "how": "底层「模型层」：50+ provider；`/model auto` 按回合路由；Ollama、vLLM、SGLang"
+    },
+    "HA44": {
+     "status": "yes",
+     "how": "**记忆、LSP、语音**：各有文档"
+    }
+   }
+  },
+  {
+   "id": "013",
+   "name": "oh-my-pi",
+   "url": "https://github.com/can1357/oh-my-pi",
+   "note": "harness/013-oh-my-pi.md",
+   "stars": 40913,
+   "tags": [
+    "编码",
+    "TypeScript",
+    "Rust"
+   ],
+   "summary": "pi 分支，电池全配",
+   "features": {
+    "HB1": {
+     "status": "yes"
+    },
+    "HB2": {
+     "status": "yes"
+    },
+    "HB3": {
+     "status": "yes"
+    },
+    "HB4": {
+     "status": "yes"
+    },
+    "HB5": {
+     "status": "yes"
+    },
+    "HB6": {
+     "status": "yes"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes"
+    },
+    "HB9": {
+     "status": "yes"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**结构化子 Agent**：`task` 扇出到隔离 worktree，每个 worker 有自己的工具集，返回按 schema 校验的对象"
+    },
+    "HA04": {
+     "status": "yes",
+     "how": "**网页检索**：25 个后端：代码托管、包仓库、论文、论坛、文档、漏洞库"
+    },
+    "HA06": {
+     "status": "yes",
+     "how": "**LSP**：每次写文件都经 LSP"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**浏览器、桌面**：驱动真实浏览器和桌面"
+    },
+    "HA09": {
+     "status": "yes"
+    },
+    "HA10": {
+     "status": "yes",
+     "how": "**Agent Hub**：`Alt+A` 看全部子 Agent 的活动与用量，打开其实时记录、发引导消息、唤醒或终止"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**记忆**：Agent 自己整理"
+    },
+    "HA23": {
+     "status": "partial",
+     "how": "**Advisor 第二模型**：另一个模型读每一回合，内联给出提示、担忧或阻断，独立上下文"
+    },
+    "HA26": {
+     "status": "yes",
+     "how": "底层「对外接入」：四个入口：交互、一次性、RPC（stdio）、ACP；另有 Node SDK"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "**ACP**：可被编辑器驱动"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：四个入口：交互、一次性、RPC（stdio）、ACP；另有 Node SDK"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**`/vibe`**：以只读工具集指挥 `fast` / `good` 两个常驻 worker 会话"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "**结构化子 Agent**：`task` 扇出到隔离 worktree，每个 worker 有自己的工具集，返回按 schema 校验的对象"
+    },
+    "HA34": {
+     "status": "yes",
+     "how": "**评审**：带优先级和结论"
+    },
+    "HA40": {
+     "status": "yes",
+     "how": "底层「模型层」：60+ provider；按角色或模型的**回退链**（429 或额度用尽时由下一个模型接完本回合）；按路径限定模型；同一 provider 多 key 轮换"
+    },
+    "HA43": {
+     "status": "yes",
+     "how": "**`/collab`**：会话放到中继上，给链接和二维码，可只读观看或共同操控"
+    }
+   }
+  },
+  {
+   "id": "014",
+   "name": "Deep Agents",
+   "url": "https://github.com/langchain-ai/deepagents",
+   "note": "harness/014-deepagents.md",
+   "stars": 31931,
+   "tags": [
+    "库",
+    "编码",
+    "Python"
+   ],
+   "summary": "LangGraph 上的 harness，附 `dcode`",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "文件系统工具 + shell"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "文件系统工具 + shell"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "文件系统工具 + shell"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "human-in-the-loop：执行前批准、修改或拒绝工具调用"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "LangGraph 持久化"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "摘要长线程，把工具输出转存到磁盘"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "库调用"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent**：隔离上下文窗口"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**持久记忆**：可插拔 store"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**dcode hooks、扩展**：`libs/code/HOOKS.md`、`EXTENSIONS.md`"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**技能**：按需加载"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**dcode hooks、扩展**：`libs/code/HOOKS.md`、`EXTENSIONS.md`"
+    },
+    "HA22": {
+     "status": "partial",
+     "how": "底层「工具执行与隔离」：可插拔文件系统后端：本机、沙箱、远程；沙箱伙伴 Daytona、Modal、Runloop、Vercel、QuickJS"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "**ACP**：`libs/acp`"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：库；ACP 连接器（可把 dcode 作为 ACP 服务给 Zed 用）"
+    },
+    "HA35": {
+     "status": "partial",
+     "how": "**Talon（实验）**：本机常驻运行时：渠道适配器、cron 调度；README 声明尚无生产级 HITL 与多租户边界"
+    },
+    "HA36": {
+     "status": "partial",
+     "how": "**Talon（实验）**：本机常驻运行时：渠道适配器、cron 调度；README 声明尚无生产级 HITL 与多租户边界"
+    },
+    "HA38": {
+     "status": "yes",
+     "how": "**价格**：`libs/code/PRICING.md`"
+    },
+    "HA39": {
+     "status": "yes",
+     "how": "**追踪与评估**：LangSmith；`evals` 接 Harbor"
+    }
+   }
+  },
+  {
+   "id": "015",
+   "name": "Qwen Code",
+   "url": "https://github.com/QwenLM/qwen-code",
+   "note": "harness/015-qwen-code.md",
+   "stars": 31270,
+   "tags": [
+    "编码",
+    "TypeScript"
+   ],
+   "summary": "通义 Qwen 终端 Agent，源自 Gemini CLI",
+   "features": {
+    "HB1": {
+     "status": "yes"
+    },
+    "HB2": {
+     "status": "yes"
+    },
+    "HB3": {
+     "status": "yes"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "Plan、Ask Permissions、Auto-Edit、Auto、YOLO"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "`/resume`"
+    },
+    "HB6": {
+     "status": "yes",
+     "how": "有自动压缩阈值重设计的计划文档"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "`QWEN.md`、`AGENTS.md`"
+    },
+    "HB9": {
+     "status": "yes"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent**：前台或后台运行"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**计划模式**：只读规划后再选审批模式"
+    },
+    "HA06": {
+     "status": "yes",
+     "how": "Hooks、LSP（实验）"
+    },
+    "HA08": {
+     "status": "yes",
+     "how": "**电脑与浏览器**：原生 MCP 工具（cua-driver）"
+    },
+    "HA13": {
+     "status": "yes",
+     "how": "**`/goal` + 独立验证者**：会话持续工作，直到一个独立验证者接受结果；有 token 预算"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**自动记忆、自动技能**：`/learn` 把文档提炼成技能；内置 `/review`、`/batch`、`/bugfix`"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "Hooks、LSP（实验）"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**自动记忆、自动技能**：`/learn` 把文档提炼成技能；内置 `/review`、`/batch`、`/bugfix`"
+    },
+    "HA22": {
+     "status": "yes",
+     "how": "沙箱、worktree"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "**ACP 服务端**：`qwen --acp`，宿主传入工作目录"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "底层「对外接入」：`qwen -p`（headless）；TypeScript、Python、Java SDK；`qwen --acp` 通过标准输入输出提供 ACP，另有 `qwen serve` 的 HTTP 与 SSE 接口"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：`qwen -p`（headless）；TypeScript、Python、Java SDK；`qwen --acp` 通过标准输入输出提供 ACP，另有 `qwen serve` 的 HTTP 与 SSE 接口"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**Agent 团队、动态工作流**：领队与队员共享任务列表、互发消息（实验）；模型写 JS 工作流编排 Agent（并行扇出、验证）"
+    },
+    "HA32": {
+     "status": "yes",
+     "how": "**Agent Arena**：同一任务在多个模型上跑，各自隔离的 git worktree，并排对比"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "沙箱、worktree"
+    },
+    "HA35": {
+     "status": "yes",
+     "how": "**定时任务**：`/loop` 与 cron 工具"
+    },
+    "HA36": {
+     "status": "yes",
+     "how": "**IM 渠道**：Telegram、钉钉、微信、企业微信、飞书"
+    },
+    "HA44": {
+     "status": "yes",
+     "how": "**语音**：语音输入；Qwen Live 实时语音（实验）"
+    }
+   }
+  },
+  {
+   "id": "016",
+   "name": "Crush",
+   "url": "https://github.com/charmbracelet/crush",
+   "note": "harness/016-crush.md",
+   "stars": 29326,
+   "tags": [
+    "编码",
+    "Go"
+   ],
+   "summary": "Charm 终端 Agent，LSP、客户端-服务端",
+   "features": {
+    "HB1": {
+     "status": "yes"
+    },
+    "HB2": {
+     "status": "yes"
+    },
+    "HB3": {
+     "status": "yes"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "allow、deny、safe、block、unblock；只读 Bash 防护；`--yolo`"
+    },
+    "HB5": {
+     "status": "yes"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "initialization、global context"
+    },
+    "HB9": {
+     "status": "yes"
+    },
+    "HB10": {
+     "status": "yes"
+    },
+    "HA06": {
+     "status": "yes",
+     "how": "**LSP**：诊断等信息提供给 Agent"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks**：输入输出格式、执行方式有独立文档"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**技能、命令、Bash 插件**：插件是 Bash 脚本，可从 GitHub 安装，有信任控制"
+    },
+    "HA18": {
+     "status": "yes",
+     "how": "**技能、命令、Bash 插件**：插件是 Bash 脚本，可从 GitHub 安装，有信任控制"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**技能、命令、Bash 插件**：插件是 Bash 脚本，可从 GitHub 安装，有信任控制"
+    },
+    "HA21": {
+     "status": "yes"
+    },
+    "HA28": {
+     "status": "yes",
+     "how": "底层「对外接入」：HTTP API：workspaces、events、prompts、宿主集成端点；`crush run` 非交互"
+    },
+    "HA39": {
+     "status": "yes",
+     "how": "**指标**：metrics"
+    },
+    "HA43": {
+     "status": "yes",
+     "how": "**共享工作区**：多个客户端按解析后的 `--cwd` 归入同一工作区，共享会话列表、消息、审批队列、LSP 与 MCP 状态"
+    }
+   }
+  },
+  {
+   "id": "017",
+   "name": "Kilo Code",
+   "url": "https://github.com/Kilo-Org/kilocode",
+   "note": "harness/017-kilocode.md",
+   "stars": 28267,
+   "tags": [
+    "编码",
+    "TypeScript"
+   ],
+   "summary": "OpenCode 分支 + IDE",
+   "features": {
+    "HB1": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB2": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB3": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB4": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB5": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB6": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "**自主模式**：面向 CI/CD 的 Autonomous Mode"
+    },
+    "HB10": {
+     "status": "partial",
+     "how": "来自底座，未单独核实"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**模式**：Plan 等模式（先写方案和计划，再写代码）"
+    },
+    "HA07": {
+     "status": "yes",
+     "how": "**代码索引**：`kilo-indexing`"
+    },
+    "HA14": {
+     "status": "yes",
+     "how": "**记忆**：`kilo-memory`"
+    },
+    "HA19": {
+     "status": "yes",
+     "how": "**模式**：Plan 等模式（先写方案和计划，再写代码）"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "**ACP 服务端**：CLI 通过标准输入输出对接 ACP，内部连接本地 Kilo 服务"
+    },
+    "HA34": {
+     "status": "yes",
+     "how": "**PR 评审**：在 app.kilo.ai 配置自动评审"
+    },
+    "HA37": {
+     "status": "yes",
+     "how": "**PR 评审**：在 app.kilo.ai 配置自动评审"
+    },
+    "HA41": {
+     "status": "yes",
+     "how": "**云 Agent**：Cloud Agent"
+    },
+    "HA42": {
+     "status": "yes"
+    }
+   }
+  },
+  {
+   "id": "018",
+   "name": "mini-swe-agent",
+   "url": "https://github.com/SWE-agent/mini-swe-agent",
+   "note": "harness/018-mini-swe-agent.md",
+   "stars": 10482,
+   "tags": [
+    "评测基线",
+    "Python"
+   ],
+   "summary": "约 100 行的极简 Agent",
+   "features": {
+    "HB1": {
+     "status": "partial",
+     "how": "只经 bash"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "唯一的工具"
+    },
+    "HB3": {
+     "status": "partial",
+     "how": "经 bash"
+    },
+    "HB4": {
+     "status": "partial",
+     "how": "交互模式可逐条确认"
+    },
+    "HB5": {
+     "status": "no",
+     "how": "线性历史"
+    },
+    "HB6": {
+     "status": "no",
+     "how": "线性历史"
+    },
+    "HB7": {
+     "status": "yes"
+    },
+    "HB8": {
+     "status": "no"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "批量运行"
+    },
+    "HB10": {
+     "status": "no"
+    },
+    "HA22": {
+     "status": "partial",
+     "how": "底层「工具执行与隔离」：环境可换：本机、Docker / Podman、Singularity / Apptainer、bubblewrap、contree"
+    },
+    "HA29": {
+     "status": "yes",
+     "how": "底层「对外接入」：Python 库；批量评测脚本"
+    }
+   }
+  },
+  {
+   "id": "019",
+   "name": "Kimi Code",
+   "url": "https://github.com/MoonshotAI/kimi-code",
+   "note": "harness/019-kimi-code.md",
+   "stars": 8403,
+   "tags": [
+    "编码",
+    "TypeScript"
+   ],
+   "summary": "Kimi Code CLI，接替已归档的 kimi-cli",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "另有 shell 模式"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "另有 shell 模式"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "另有 shell 模式"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "三档：默认逐项问 / `--yolo`（Ask When Needed：常规编辑与命令自动，风险操作、提问、计划仍问）/ `--auto`（Never Ask，只有 Plan 模式的计划等待评审）"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "`-S`、`-c`；可分叉、导出"
+    },
+    "HB6": {
+     "status": "yes"
+    },
+    "HB7": {
+     "status": "partial",
+     "how": "以 Kimi 为主，模型别名"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "print 模式，定义了退出码"
+    },
+    "HB10": {
+     "status": "yes",
+     "how": "`/mcp-config` 对话式添加、编辑、认证"
+    },
+    "HA01": {
+     "status": "yes",
+     "how": "**子 Agent**：内置 `coder`、`explore`、`plan`，隔离上下文"
+    },
+    "HA02": {
+     "status": "yes",
+     "how": "**计划模式**：`--plan`"
+    },
+    "HA05": {
+     "status": "yes",
+     "how": "**视频输入**：拖入录屏或视频"
+    },
+    "HA12": {
+     "status": "yes"
+    },
+    "HA15": {
+     "status": "yes",
+     "how": "**导入其他 Agent 的会话**：从 Claude Code、Codex 导入会话"
+    },
+    "HA16": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件市场**：安装时显示信任级别"
+    },
+    "HA17": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件市场**：安装时显示信任级别"
+    },
+    "HA19": {
+     "status": "yes",
+     "how": "**自定义 Agent**：`--agent`、`--agent-file`（Markdown）"
+    },
+    "HA20": {
+     "status": "yes",
+     "how": "**Hooks、技能、插件市场**：安装时显示信任级别"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "底层「对外接入」：**`kimi -p … --output-format stream-json`**（参数名与 Claude Code 相同）；`kimi acp`。"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "底层「对外接入」：**`kimi -p … --output-format stream-json`**（参数名与 Claude Code 相同）；`kimi acp`。"
+    },
+    "HA31": {
+     "status": "yes",
+     "how": "**Tower（实验）**：主 Agent 变为塔台，把任务拆成 mission；每个 mission 一个分支和 worktree，worker 并行开发并提交；构建类 mission 另派独立评审；提供合并检查与清理命令"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "**Tower（实验）**：主 Agent 变为塔台，把任务拆成 mission；每个 mission 一个分支和 worktree，worker 并行开发并提交；构建类 mission 另派独立评审；提供合并检查与清理命令\n**Worktree**：`-w [name]`、`--worktree-base <ref>`"
+    },
+    "HA34": {
+     "status": "yes",
+     "how": "**Tower（实验）**：主 Agent 变为塔台，把任务拆成 mission；每个 mission 一个分支和 worktree，worker 并行开发并提交；构建类 mission 另派独立评审；提供合并检查与清理命令"
+    },
+    "HA41": {
+     "status": "yes",
+     "how": "**远程**：remote control、remote environment"
+    }
+   }
+  },
+  {
+   "id": "loom",
+   "name": "Loom",
+   "self": true,
+   "tags": [
+    "桌面",
+    "Swift"
+   ],
+   "summary": "macOS 原生客户端，经后台服务 loomd 驱动已安装的各个 Agent",
+   "features": {
+    "HB1": {
+     "status": "yes",
+     "how": "由所接 Agent 提供；自带的 Loom Agent 有读写与编辑工具"
+    },
+    "HB2": {
+     "status": "yes",
+     "how": "同上，经审批后执行"
+    },
+    "HB3": {
+     "status": "yes",
+     "how": "同上"
+    },
+    "HB4": {
+     "status": "yes",
+     "how": "三档权限加自动审核，按各 Agent 能力映射"
+    },
+    "HB5": {
+     "status": "yes",
+     "how": "保存原生会话标识，下一回合续接"
+    },
+    "HB6": {
+     "status": "partial",
+     "how": "交给各 Agent"
+    },
+    "HB7": {
+     "status": "yes",
+     "how": "从各 CLI 读取模型列表"
+    },
+    "HB8": {
+     "status": "yes",
+     "how": "由各 Agent 自行读取"
+    },
+    "HB9": {
+     "status": "yes",
+     "how": "`loom` CLI"
+    },
+    "HB10": {
+     "status": "no",
+     "how": "不采用：Chat 禁用 MCP"
+    },
+    "HA02": {
+     "status": "partial",
+     "how": "只读 Research"
+    },
+    "HA10": {
+     "status": "partial",
+     "how": "loomd 下一轮排队，未接原生引导"
+    },
+    "HA11": {
+     "status": "yes",
+     "how": "每回合前后记录 Git 树，可撤销和重做"
+    },
+    "HA12": {
+     "status": "partial",
+     "how": "可编辑早先消息后重发；没有分叉"
+    },
+    "HA13": {
+     "status": "no"
+    },
+    "HA15": {
+     "status": "no"
+    },
+    "HA16": {
+     "status": "partial",
+     "how": "Claude hooks 经启动参数注入，只用于终端页"
+    },
+    "HA19": {
+     "status": "partial",
+     "how": "Agent 设置"
+    },
+    "HA21": {
+     "status": "no"
+    },
+    "HA23": {
+     "status": "yes",
+     "how": "“自动审核”档"
+    },
+    "HA25": {
+     "status": "yes",
+     "how": "作为宿主读取 Claude 与 OpenCode 的流式 JSON"
+    },
+    "HA26": {
+     "status": "yes",
+     "how": "作为宿主驱动 Codex app-server"
+    },
+    "HA27": {
+     "status": "yes",
+     "how": "作为宿主驱动通用 ACP Agent"
+    },
+    "HA28": {
+     "status": "no",
+     "how": "不采用：本机 Unix socket"
+    },
+    "HA31": {
+     "status": "no"
+    },
+    "HA32": {
+     "status": "no"
+    },
+    "HA33": {
+     "status": "yes",
+     "how": "新建、合并、移除与恢复；名称和分支常驻显示"
+    },
+    "HA34": {
+     "status": "partial",
+     "how": "改动面板人工评审并把行评论交给 Agent；没有自动评审"
+    },
+    "HA35": {
+     "status": "no"
+    },
+    "HA37": {
+     "status": "no"
+    },
+    "HA38": {
+     "status": "yes",
+     "how": "每回合 token、上下文与费用"
+    },
+    "HA43": {
+     "status": "partial",
+     "how": "App 与 CLI 共用会话"
+    }
+   }
+  }
+ ]
+}

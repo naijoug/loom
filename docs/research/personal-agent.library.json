@@ -1,0 +1,2295 @@
+{
+ "format": "loom-library/1",
+ "title": "个人 Agent",
+ "summary": "长期运行的助理：记忆、主动任务、IM 渠道与多端使用。",
+ "updated": "2026-12-23",
+ "report": "personal-agent-feature-report.md",
+ "groups": [
+  {
+   "id": "basic",
+   "title": "基础功能"
+  },
+  {
+   "id": "g1",
+   "title": "记忆与人格"
+  },
+  {
+   "id": "g2",
+   "title": "自我改进"
+  },
+  {
+   "id": "g3",
+   "title": "主动性"
+  },
+  {
+   "id": "g4",
+   "title": "回合控制"
+  },
+  {
+   "id": "g5",
+   "title": "多 Agent"
+  },
+  {
+   "id": "g6",
+   "title": "执行与安全"
+  },
+  {
+   "id": "g7",
+   "title": "设备与多端"
+  },
+  {
+   "id": "g8",
+   "title": "集成"
+  },
+  {
+   "id": "g9",
+   "title": "运维与访问"
+  }
+ ],
+ "features": [
+  {
+   "id": "B1",
+   "title": "多模型 provider",
+   "group": "basic"
+  },
+  {
+   "id": "B2",
+   "title": "IM 渠道",
+   "group": "basic"
+  },
+  {
+   "id": "B3",
+   "title": "跨会话的持久记忆",
+   "group": "basic"
+  },
+  {
+   "id": "B4",
+   "title": "工具：shell、文件、网页",
+   "group": "basic"
+  },
+  {
+   "id": "B5",
+   "title": "技能",
+   "group": "basic",
+   "summary": "SKILL.md 等"
+  },
+  {
+   "id": "B6",
+   "title": "定时任务",
+   "group": "basic"
+  },
+  {
+   "id": "B7",
+   "title": "会话管理",
+   "group": "basic"
+  },
+  {
+   "id": "B8",
+   "title": "审批与访问控制",
+   "group": "basic",
+   "summary": "命令审批、私信配对、白名单"
+  },
+  {
+   "id": "A01",
+   "title": "人格文件",
+   "group": "g1"
+  },
+  {
+   "id": "A02",
+   "title": "用户画像",
+   "group": "g1"
+  },
+  {
+   "id": "A03",
+   "title": "后台记忆整理",
+   "group": "g1"
+  },
+  {
+   "id": "A04",
+   "title": "混合检索",
+   "group": "g1"
+  },
+  {
+   "id": "A05",
+   "title": "知识库 / Wiki / RAG",
+   "group": "g1"
+  },
+  {
+   "id": "A06",
+   "title": "事件触发的前瞻记忆",
+   "group": "g1"
+  },
+  {
+   "id": "A07",
+   "title": "自动沉淀与改进技能",
+   "group": "g2"
+  },
+  {
+   "id": "A08",
+   "title": "技能 / 插件市场",
+   "group": "g2"
+  },
+  {
+   "id": "A09",
+   "title": "从其他 Agent 迁移导入",
+   "group": "g2"
+  },
+  {
+   "id": "A10",
+   "title": "心跳与持续运行",
+   "group": "g3"
+  },
+  {
+   "id": "A11",
+   "title": "Webhook、邮件等事件触发",
+   "group": "g3"
+  },
+  {
+   "id": "A12",
+   "title": "持续目标",
+   "group": "g3",
+   "summary": "goal 循环"
+  },
+  {
+   "id": "A13",
+   "title": "回合中 steer / 排队",
+   "group": "g4"
+  },
+  {
+   "id": "A14",
+   "title": "检查点与回退",
+   "group": "g4"
+  },
+  {
+   "id": "A15",
+   "title": "子 Agent 委派",
+   "group": "g5"
+  },
+  {
+   "id": "A16",
+   "title": "多 Agent 路由、团队",
+   "group": "g5"
+  },
+  {
+   "id": "A17",
+   "title": "驱动外部编码 Agent",
+   "group": "g5"
+  },
+  {
+   "id": "A18",
+   "title": "容器 / OS 沙箱",
+   "group": "g6"
+  },
+  {
+   "id": "A19",
+   "title": "WASM 沙箱",
+   "group": "g6"
+  },
+  {
+   "id": "A20",
+   "title": "凭据隔离",
+   "group": "g6"
+  },
+  {
+   "id": "A21",
+   "title": "不可信内容与注入防护",
+   "group": "g6"
+  },
+  {
+   "id": "A22",
+   "title": "原生 / 桌面 App",
+   "group": "g7"
+  },
+  {
+   "id": "A23",
+   "title": "手机 App",
+   "group": "g7"
+  },
+  {
+   "id": "A24",
+   "title": "设备节点",
+   "group": "g7"
+  },
+  {
+   "id": "A25",
+   "title": "语音",
+   "group": "g7"
+  },
+  {
+   "id": "A26",
+   "title": "浏览器自动化 / 计算机使用",
+   "group": "g7"
+  },
+  {
+   "id": "A27",
+   "title": "嵌入式与低资源硬件",
+   "group": "g7"
+  },
+  {
+   "id": "A28",
+   "title": "MCP",
+   "group": "g8"
+  },
+  {
+   "id": "A29",
+   "title": "插件 SDK",
+   "group": "g8"
+  },
+  {
+   "id": "A30",
+   "title": "对外接口",
+   "group": "g8",
+   "summary": "OpenAI 兼容、ACP 服务端、A2A"
+  },
+  {
+   "id": "A31",
+   "title": "应用连接器",
+   "group": "g8"
+  },
+  {
+   "id": "A32",
+   "title": "Web 控制台",
+   "group": "g9"
+  },
+  {
+   "id": "A33",
+   "title": "用量与成本",
+   "group": "g9"
+  },
+  {
+   "id": "A34",
+   "title": "多用户",
+   "group": "g9"
+  },
+  {
+   "id": "A35",
+   "title": "复用订阅登录",
+   "group": "g9"
+  },
+  {
+   "id": "A36",
+   "title": "远程访问",
+   "group": "g9",
+   "summary": "隧道、SSH、配对"
+  }
+ ],
+ "products": [
+  {
+   "id": "001",
+   "name": "OpenClaw",
+   "url": "https://github.com/openclaw/openclaw",
+   "note": "personal-agent/001-openclaw.md",
+   "stars": 395963,
+   "tags": [
+    "Gateway",
+    "全平台 App",
+    "TypeScript"
+   ],
+   "summary": "本机 Gateway，20+ IM 渠道，macOS / iOS / Android 节点",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "provider、model、runtime 分层；模型故障时切换"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "群聊按 @ 激活；私信默认要求配对"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "只有写进 Markdown 的才算记住，「没有隐藏状态」；每个文件有来源记录，来源不可信的文件不自动载入"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "exec、浏览器、网页搜索、apply-patch、PDF、图片 / 视频生成等"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "内置、托管、工作区三类技能；ClawHub 分享"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "`openclaw automations`：一次性、周期、webhook、Gmail PubSub；结果投递到渠道或 webhook"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "私聊合并进共享的 `main`，群聊默认隔离"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "exec approvals：deny / allowlist / ask / auto / full；审批只能收紧配置，不能放宽"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**人格与用户画像**：`SOUL.md` 决定语气；`USER.md` 记偏好，单独的小额度预算"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "**人格与用户画像**：`SOUL.md` 决定语气；`USER.md` 记偏好，单独的小额度预算"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**Dreaming**：默认开启的后台记忆整理，分 light、deep、REM 三阶段，写 Dream Diary"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：工作区 Markdown（`SOUL.md`、`USER.md`、`MEMORY.md`）；Agent 级 SQLite（standing intents 等）"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：工作区 Markdown（`SOUL.md`、`USER.md`、`MEMORY.md`）；Agent 级 SQLite（standing intents 等）"
+    },
+    "A06": {
+     "status": "yes",
+     "how": "**Standing intents**：事件条件触发的「前瞻记忆」，存 SQLite，只有渠道 owner 能创建；文档区分时间触发、事件触发、长期愿望三档"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**自学习技能**：前台 Agent 修补误导它的技能；后台回顾对话沉淀技能；30 天未用归档；可改成 `propose` 模式先出草稿"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**自学习技能**：前台 Agent 修补误导它的技能；后台回顾对话沉淀技能；30 天未用归档；可改成 `propose` 模式先出草稿"
+    },
+    "A09": {
+     "status": "yes",
+     "how": "**迁移**：`migrate-claude`、`migrate-hermes` 插件"
+    },
+    "A10": {
+     "status": "yes"
+    },
+    "A11": {
+     "status": "yes"
+    },
+    "A12": {
+     "status": "yes",
+     "how": "**goal 工具**：持续目标"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**Steering queue**：详见「值得参考」"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**子 Agent、多 Agent 路由**：按工作区或发送者隔离会话；swarm、并行专家通道"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**子 Agent、多 Agent 路由**：按工作区或发送者隔离会话；swarm、并行专家通道"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**驱动外部 Agent**：Codex harness、ACP agents（`acpx`）"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "底层「执行隔离」：默认在宿主执行主会话工具；可配置沙箱；节点执行受 exec approvals 约束"
+    },
+    "A20": {
+     "status": "yes"
+    },
+    "A21": {
+     "status": "partial"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**原生 App 与设备节点**：菜单栏 App 有 Quick Chat（⌥Space）、通知、语音、hosted widget 面板；iOS / Android 节点提供相机、录屏、定位、语音唤醒"
+    },
+    "A23": {
+     "status": "yes",
+     "how": "**原生 App 与设备节点**：菜单栏 App 有 Quick Chat（⌥Space）、通知、语音、hosted widget 面板；iOS / Android 节点提供相机、录屏、定位、语音唤醒"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**原生 App 与设备节点**：菜单栏 App 有 Quick Chat（⌥Space）、通知、语音、hosted widget 面板；iOS / Android 节点提供相机、录屏、定位、语音唤醒"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**原生 App 与设备节点**：菜单栏 App 有 Quick Chat（⌥Space）、通知、语音、hosted widget 面板；iOS / Android 节点提供相机、录屏、定位、语音唤醒"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "**浏览器 / 计算机使用**：浏览器控制、Chrome 扩展、computer-use 节点"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A29": {
+     "status": "yes"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**对外接口**：A2A、admin HTTP RPC"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：macOS 菜单栏 App（Swift，需 macOS 26.2+）、iOS / Android 节点、浏览器 Control UI、CLI、TUI、WebChat"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**用量**：usage tracking"
+    },
+    "A34": {
+     "status": "yes",
+     "how": "**多人**：同一个 Gateway 可改成 multiplayer claw，只差配置"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "底层「模型」：上百个 provider 插件；Codex 等订阅可经 OAuth 登录；vLLM、Ollama、llama.cpp 等本地端点"
+    },
+    "A36": {
+     "status": "yes"
+    }
+   }
+  },
+  {
+   "id": "002",
+   "name": "Hermes Agent",
+   "url": "https://github.com/NousResearch/hermes-agent",
+   "note": "personal-agent/002-hermes-agent.md",
+   "stars": 270061,
+   "tags": [
+    "CLI",
+    "TUI",
+    "Gateway",
+    "Python"
+   ],
+   "summary": "内置学习循环：自建技能、用户画像、会话搜索",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "`hermes model` 切换；辅助任务（视觉、压缩）有独立的 fallback"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "CLI 与消息平台共用一套斜杠命令（`/new`、`/model`、`/retry`、`/undo`、`/compress`、`/usage`）"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "`MEMORY.md` 上限 2200 字符，`USER.md` 上限 1375 字符；会话搜索"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "40 多个工具，按 toolset 分组、按平台开关"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "渐进披露，兼容 agentskills.io；Agent 可增删改任何技能"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "自然语言或 cron 表达式；可挂技能、投递到任意平台、暂停 / 恢复"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "`/retry`、`/undo`；SQLite 会话谱系"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "命令审批、私信配对、容器隔离"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**`SOUL.md` 与 `/personality`**：`SOUL.md` 是 system prompt 的第一段；可按会话切换人格预设"
+    },
+    "A02": {
+     "status": "yes"
+    },
+    "A03": {
+     "status": "partial",
+     "how": "**技能自改进与 Curator**：Agent 解决新问题后存为技能；Curator 统计技能的查看、使用、修补次数，按 active → stale → archived 迁移，并定期让辅助模型提出合并建议"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：SQLite + FTS5 存会话（含会话谱系）；`MEMORY.md`、`USER.md`；技能目录 `~/.hermes/skills/`"
+    },
+    "A05": {
+     "status": "partial",
+     "how": "底层「存储与记忆」：SQLite + FTS5 存会话（含会话谱系）；`MEMORY.md`、`USER.md`；技能目录 `~/.hermes/skills/`"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**技能自改进与 Curator**：Agent 解决新问题后存为技能；Curator 统计技能的查看、使用、修补次数，按 active → stale → archived 迁移，并定期让辅助模型提出合并建议"
+    },
+    "A08": {
+     "status": "yes"
+    },
+    "A09": {
+     "status": "yes",
+     "how": "**从其他 Agent 导入**：`hermes setup` 检测 `~/.openclaw`、`~/.claude`、`~/.codex`、`~/.cursor`，先预览再导入人格、记忆、技能、命令白名单、渠道设置；API key 需加 `--migrate-secrets` 才导入"
+    },
+    "A10": {
+     "status": "yes",
+     "how": "**`/loop`**：`/heartbeat` 已并入 `/loop … --later --forever`"
+    },
+    "A11": {
+     "status": "partial"
+    },
+    "A12": {
+     "status": "yes",
+     "how": "**`/goal`**：每回合后由一个轻量评审模型判断目标是否达成，未达成就自动续写；文档说明灵感来自 Codex CLI 的 `/goal`（Ralph loop）"
+    },
+    "A13": {
+     "status": "partial"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**检查点**：修改文件前自动给工作目录快照，`/rollback` 回退"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**`delegate_task`**：子 Agent 有独立上下文、受限 toolset 和自己的终端，默认最多 10 个并发"
+    },
+    "A16": {
+     "status": "partial"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**Codex app-server runtime**：可选：OpenAI 回合交给 Codex app-server，以使用 ChatGPT 订阅；终端、文件编辑、沙箱、MCP 都由 Codex 执行；默认关闭，不自动切换"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "底层「执行隔离」：多种终端后端（本地、Docker、SSH 等）；`execute_code` 在沙箱 RPC 中执行"
+    },
+    "A20": {
+     "status": "yes"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**桌面端**：Electron"
+    },
+    "A23": {
+     "status": "partial",
+     "how": "底层「客户端」：CLI、React TUI（`ui-tui/`）、Electron 桌面端（`apps/desktop/`）、Web dashboard；社区另有 iOS、Mac 客户端（见排名页「周边生态」）"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**语音**：Voice mode、唤醒词「Hey Hermes」、十种 TTS"
+    },
+    "A26": {
+     "status": "yes"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**MCP、插件**：插件分三类：普通插件、记忆 provider、context engine"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**MCP、插件**：插件分三类：普通插件、记忆 provider、context engine"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**对外接口**：OpenAI 兼容 API server；ACP 服务端，在 VS Code、Zed、JetBrains 中显示工具活动和 diff"
+    },
+    "A31": {
+     "status": "partial"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：CLI、React TUI（`ui-tui/`）、Electron 桌面端（`apps/desktop/`）、Web dashboard；社区另有 iOS、Mac 客户端（见排名页「周边生态」）"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**用量**：`/usage`、`/insights --days N`"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "底层「模型」：Nous Portal、OpenRouter、OpenAI 等；provider routing、fallback、credential pools"
+    },
+    "A36": {
+     "status": "partial"
+    }
+   }
+  },
+  {
+   "id": "003",
+   "name": "nanobot",
+   "url": "https://github.com/HKUDS/nanobot",
+   "note": "personal-agent/003-nanobot.md",
+   "stars": 50677,
+   "tags": [
+    "Web",
+    "Gateway",
+    "Python"
+   ],
+   "summary": "轻量个人 Agent，多栏 WebUI",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "WebUI 中以「模型预设」配置"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "可以在聊天中让 nanobot 帮忙接入渠道"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "见下文 Dream"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "MCP presets 与 apps"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "SkillsLoader 解析来源和元数据",
+     "sources": [
+      "https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/agent/skills.py"
+     ]
+    },
+    "B6": {
+     "status": "yes",
+     "how": "Scheduled Tasks & Triggers"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "多会话分屏；跨会话 `@` 引用"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "渠道入口按允许名单和配对记录核对发送者，不能据此推断逐工具审批",
+     "sources": [
+      "https://github.com/HKUDS/nanobot/blob/d595697ff98eb1b6cd1c6597fc46b7f27630833f/nanobot/channels/base.py"
+     ]
+    },
+    "A01": {
+     "status": "yes"
+    },
+    "A02": {
+     "status": "yes"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**Dream**：对话变长、空闲或 `/compact` 时压缩为摘要；周期性或 `/dream` 时把新摘要提炼进长期记忆；**每次 Dream 的修改用 git 记录在 Agent 工作区，可检查和回滚**"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：四层：会话历史 → `memory/history.jsonl` 摘要 → `SOUL.md`、`USER.md`、`memory/MEMORY.md` 常驻记忆 → `memory/wiki/` 按需读取"
+    },
+    "A10": {
+     "status": "partial"
+    },
+    "A11": {
+     "status": "yes"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**回合中排队**：流式输出时可以排队后续消息"
+    },
+    "A15": {
+     "status": "partial"
+    },
+    "A18": {
+     "status": "partial",
+     "how": "底层「执行隔离」：工作区路径限制与 shell 沙箱是两项设置。Linux 支持 bwrap，macOS 支持 Seatbelt。配置说明 · 后端识别"
+    },
+    "A26": {
+     "status": "partial"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**ACP、Python SDK**：可作为 ACP Agent 被其他客户端使用"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：WebUI（最多四栏分屏）、TUI，两者共用同一个 gateway 和历史"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "底层「模型」：OpenRouter、Anthropic、OpenAI、DeepSeek；Codex / Copilot OAuth；Ollama、vLLM、LM Studio"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**远程实例**：服务器上 `nanobot webui --no-open`，本地 WebUI 通过 Remote Instances 连接"
+    }
+   }
+  },
+  {
+   "id": "004",
+   "name": "CowAgent",
+   "url": "https://github.com/zhayujie/CowAgent",
+   "note": "personal-agent/004-cowagent.md",
+   "stars": 48299,
+   "tags": [
+    "Web",
+    "桌面",
+    "移动",
+    "Python"
+   ],
+   "summary": "国内 IM 覆盖最全；三层记忆、知识库、自我进化",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**Deep Dream**：每晚把零散记忆提炼为长期条目，并生成叙事日记"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：三层记忆：对话上下文 → 每日记忆 → `MEMORY.md`；关键词 + 向量混合检索；向量后端可替换"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**个人知识库**：按主题整理成 Markdown wiki，维护交叉引用，Web 控制台可浏览知识图谱"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**Self-Evolution**：自动回顾对话：改进技能、跟进未完成任务、整合记忆与知识"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**Skill Hub**：自有市场，也能从 GitHub、ClawHub、URL 安装；`skill-creator` 在对话中生成技能"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**子 Agent、Agent 团队**：每个 Agent 有自己的角色、模型、技能、知识和工作区，可在同一对话中协作"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**子 Agent、Agent 团队**：每个 Agent 有自己的角色、模型、技能、知识和工作区，可在同一对话中协作"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**桌面与手机**：手机 App 可本机运行 Agent，也可扫码连接电脑或服务器上的实例"
+    },
+    "A23": {
+     "status": "yes",
+     "how": "**桌面与手机**：手机 App 可本机运行 Agent，也可扫码连接电脑或服务器上的实例"
+    },
+    "A25": {
+     "status": "partial"
+    },
+    "A26": {
+     "status": "yes"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**Agent Chat API、嵌入式聊天窗**：2.2.1、2.2.2"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：Web 控制台（默认 `:9899`）、macOS / Windows 桌面端（内置后端）、手机 App（可扫码连接电脑上的实例）、`cow` CLI"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "底层「模型」：十几家；聊天、视觉、生图、ASR / TTS、embedding 可分别指定厂商；可用 Codex 订阅"
+    }
+   }
+  },
+  {
+   "id": "005",
+   "name": "AstrBot",
+   "url": "https://github.com/AstrBotDevs/AstrBot",
+   "note": "personal-agent/005-astrbot.md",
+   "stars": 48244,
+   "tags": [
+    "IM",
+    "Python"
+   ],
+   "summary": "3000+ 插件，QQ / 微信 / 飞书 / 钉钉",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "主流模型服务"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "国内 IM 覆盖广"
+    },
+    "B3": {
+     "status": "partial",
+     "how": "知识库检索已核，跨会话画像未核"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "沙箱执行代码与 shell"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "SKILL.md、资源与技能管理器"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "FutureTaskTool 与 Cron 管理器"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "命令过滤器 区分成员、管理员和群管理员。工具执行确认另行判断",
+     "sources": [
+      "https://github.com/AstrBotDevs/AstrBot/blob/a00a06e7b3a0e308fd4219f245cb295ad4669617/astrbot/core/star/filter/permission.py"
+     ]
+    },
+    "A05": {
+     "status": "partial"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**插件市场**：3000 多个插件，一键安装"
+    },
+    "A15": {
+     "status": "partial"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "**Agent Sandbox**：隔离执行，会话级复用"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**桌面端**：主要用于 ChatUI，不建议用于服务器场景"
+    },
+    "A25": {
+     "status": "partial"
+    },
+    "A26": {
+     "status": "partial"
+    },
+    "A28": {
+     "status": "partial"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**插件市场**：3000 多个插件，一键安装"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "Web ChatUI"
+    }
+   }
+  },
+  {
+   "id": "006",
+   "name": "QwenPaw",
+   "url": "https://github.com/agentscope-ai/QwenPaw",
+   "note": "personal-agent/006-qwenpaw.md",
+   "stars": 38677,
+   "tags": [
+    "Console",
+    "桌面",
+    "Python"
+   ],
+   "summary": "阿里 AgentScope；端侧模型；安全功能最全",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A03": {
+     "status": "partial"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**知识库**：ReMe 驱动，对话和资料持续沉淀"
+    },
+    "A08": {
+     "status": "yes"
+    },
+    "A09": {
+     "status": "yes",
+     "how": "**PawPort**：导入 Codex、Qoder 的数据（2.2.2）"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**工作区检查点**：2.1.0"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**多 Agent、子 Agent**：独立 Agent 各有记忆与技能；运行时生成子 Agent"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**多 Agent、子 Agent**：独立 Agent 各有记忆与技能；运行时生成子 Agent"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**Codex / Qoder 集成**：作为可选插件后端；ACP 用于跨系统编排"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "**沙箱与安全扫描**：内核级 Sandbox、Skill Scanner"
+    },
+    "A21": {
+     "status": "partial",
+     "how": "**沙箱与安全扫描**：内核级 Sandbox、Skill Scanner"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "底层「客户端」：浏览器 Console（`127.0.0.1:8088`）、TUI、桌面端（Beta）"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "**Browser-use、Computer-use**：2.1.0"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A29": {
+     "status": "yes"
+    },
+    "A30": {
+     "status": "partial"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：浏览器 Console（`127.0.0.1:8088`）、TUI、桌面端（Beta）"
+    },
+    "A34": {
+     "status": "yes",
+     "how": "**QwenPaw Hub**：自托管多用户（2.2.0）"
+    }
+   }
+  },
+  {
+   "id": "007",
+   "name": "Khoj",
+   "url": "https://github.com/khoj-ai/khoj",
+   "note": "personal-agent/007-khoj.md",
+   "stars": 38411,
+   "tags": [
+    "Web",
+    "多端",
+    "Python"
+   ],
+   "summary": "AI 第二大脑，个人文档检索",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "llama、qwen、gemma、gpt、claude、gemini、deepseek 等"
+    },
+    "B2": {
+     "status": "partial",
+     "how": "只有 WhatsApp"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "认证用户可查看、编辑或删除个人记忆，独立于文档搜索"
+    },
+    "B4": {
+     "status": "partial"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "自动化研究，把个人简报和提醒发到邮箱"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "语义搜索；在个人文档上做 RAG"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "语义搜索；在个人文档上做 RAG"
+    },
+    "A16": {
+     "status": "partial",
+     "how": "可创建带知识、人格、模型、工具的自定义 Agent"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "桌面、手机"
+    },
+    "A23": {
+     "status": "yes",
+     "how": "桌面、手机"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "语音输入与朗读"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "Web 应用；另有云服务和企业版"
+    }
+   }
+  },
+  {
+   "id": "008",
+   "name": "ZeroClaw",
+   "url": "https://github.com/zeroclaw-labs/zeroclaw",
+   "note": "personal-agent/008-zeroclaw.md",
+   "stars": 33731,
+   "tags": [
+    "单二进制",
+    "Rust"
+   ],
+   "summary": "30+ 渠道、OS 沙箱、硬件外设、SOP 引擎",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "**SOP 引擎**：MQTT、webhook、文件系统、AMQP 和 cron 可触发。外设和日历事件 已定义，尚无实时驱动",
+     "sources": [
+      "https://github.com/zeroclaw-labs/zeroclaw/blob/669cf079548e309a10c652f8ba91b4459e2a5414/crates/zeroclaw-runtime/src/sop/types.rs#L168"
+     ]
+    },
+    "A18": {
+     "status": "yes",
+     "how": "**OS 沙箱**：macOS 用 Seatbelt"
+    },
+    "A21": {
+     "status": "partial",
+     "how": "**Tool receipts**：给工具执行生成加密回执"
+    },
+    "A27": {
+     "status": "yes",
+     "how": "**硬件外设**：通过 `Peripheral` trait 支持树莓派、STM32、Arduino、ESP32 的 GPIO / I2C / SPI / USB"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**ACP**：编辑器集成"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "**dashboard**：聊天、记忆浏览、配置编辑、cron 管理、工具检查"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "**复用 Codex / Claude 订阅**：见上"
+    }
+   }
+  },
+  {
+   "id": "009",
+   "name": "NanoClaw",
+   "url": "https://github.com/nanocoai/nanoclaw",
+   "note": "personal-agent/009-nanoclaw.md",
+   "stars": 31253,
+   "tags": [
+    "后台服务",
+    "容器",
+    "TypeScript"
+   ],
+   "summary": "小到能看懂；默认 Claude Agent SDK，每个 Agent 一个容器",
+   "features": {
+    "B1": {
+     "status": "partial",
+     "how": "通过选择 runtime 决定模型"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "每个渠道可接独立 Agent，也可多渠道共用一个 Agent 或一个会话"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "按 Agent 组隔离"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "继承 Claude Code 的工具"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "渠道、provider 本身都以技能形式分发"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "可加「脚本门」：先跑脚本判断有没有活，没有就不唤醒 Agent"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "容器隔离；凭据网关按 Agent 设策略"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**团队成员**：在聊天中创建队友，每个有自己的 bot 身份、容器、记忆，共享房间和画布"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**驱动编码 Agent**：runtime 本身就是 Claude Agent SDK 或 Codex"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "底层「执行隔离」：每个会话一个 Docker 容器，只能看到显式挂载的目录；bash 在容器内执行"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "**凭据网关**：Agent 拿不到原始 API key；出站请求经网关在请求时注入凭据"
+    },
+    "A29": {
+     "status": "partial"
+    },
+    "A35": {
+     "status": "yes"
+    }
+   }
+  },
+  {
+   "id": "010",
+   "name": "PicoClaw",
+   "url": "https://github.com/sipeed/picoclaw",
+   "note": "personal-agent/010-picoclaw.md",
+   "stars": 30210,
+   "tags": [
+    "单二进制",
+    "Go"
+   ],
+   "summary": "10 美元硬件、<10 MB 内存",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "加载器区分工作区、全局和内置技能，可列举、按名读取和生成摘要",
+     "sources": [
+      "https://github.com/sipeed/picoclaw/blob/bbf6893ca7afad27f1d00a0f5a45982a549c6ed6/pkg/skills/loader.go"
+     ]
+    },
+    "B6": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "`.security.yml`、敏感数据过滤、cron 安全门"
+    },
+    "A11": {
+     "status": "partial"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "Steering（v0.2.4）"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "子 Agent 与 `spawn_status` 状态查询"
+    },
+    "A22": {
+     "status": "partial",
+     "how": "底层「客户端」：WebUI Launcher（`localhost:18800`）、系统托盘（Windows、Linux）、Android APK、CLI"
+    },
+    "A23": {
+     "status": "yes",
+     "how": "Android APK，不需要 Termux"
+    },
+    "A27": {
+     "status": "yes",
+     "how": "LicheeRV-Nano、NanoKVM、MaixCAM 等硬件"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "MCP；Web UI 管理 MCP 服务器；`picoclaw mcp add / test`"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "WebUI Launcher"
+    }
+   }
+  },
+  {
+   "id": "011",
+   "name": "OpenJarvis",
+   "url": "https://github.com/open-jarvis/OpenJarvis",
+   "note": "personal-agent/011-openjarvis.md",
+   "stars": 21177,
+   "tags": [
+    "CLI",
+    "桌面",
+    "Python"
+   ],
+   "summary": "斯坦福，本地优先，能耗为一等指标",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "渠道默认关闭，配置后由不同适配器直接连接平台，如 Telegram",
+     "sources": [
+      "https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/docs/user-guide/channels.md",
+      "https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/channels/telegram.py"
+     ]
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "技能即工具，Agent 从目录中发现并调用；遵循 agentskills.io"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "`scheduled-monitor` 预设：带记忆的定时 Agent"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "partial",
+     "how": "能力策略定义工具访问授权，交互审批范围未核",
+     "sources": [
+      "https://github.com/open-jarvis/OpenJarvis/blob/a5d7e75c56eef882298f54b265cb41f2fe0561cf/src/openjarvis/security/capabilities.py"
+     ]
+    },
+    "A08": {
+     "status": "yes",
+     "how": "/ 部分。`jarvis skill install hermes:arxiv`：可导入 Hermes（约 150 个）和 OpenClaw（约 1.37 万个）技能"
+    },
+    "A09": {
+     "status": "partial",
+     "how": "/ 部分。`jarvis skill install hermes:arxiv`：可导入 Hermes（约 150 个）和 OpenClaw（约 1.37 万个）技能"
+    },
+    "A10": {
+     "status": "yes",
+     "how": "持续运行的 operative Agent"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "底层「客户端」：`jarvis` CLI；`jarvis gui` 启动本机 API 服务与浏览器界面；桌面安装包（dmg、exe、deb 等）"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "晨间简报生成语音"
+    },
+    "A28": {
+     "status": "partial"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "`jarvis connect gdrive`：一次 OAuth 覆盖 Gmail、日历、任务"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "能耗与成本是一等指标"
+    }
+   }
+  },
+  {
+   "id": "012",
+   "name": "Leon",
+   "url": "https://github.com/leon-ai/leon",
+   "note": "personal-agent/012-leon.md",
+   "stars": 17773,
+   "tags": [
+    "Web",
+    "TypeScript"
+   ],
+   "summary": "2017 年起的个人助手，自研 Agent 循环",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "工具声明自己的函数、设置、依赖和二进制，准备好后可复用；「原生技能」按显式动作执行，「Agent 技能」引导循环处理灵活任务，两者共用工具系统"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "工具声明自己的函数、设置、依赖和二进制，准备好后可复用；「原生技能」按显式动作执行，「Agent 技能」引导循环处理灵活任务，两者共用工具系统"
+    },
+    "B6": {
+     "status": "partial"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "partial"
+    },
+    "A04": {
+     "status": "partial",
+     "how": "按需检索相关记录"
+    },
+    "A18": {
+     "status": "partial",
+     "how": "工具在隔离 worker 中运行"
+    },
+    "A22": {
+     "status": "partial",
+     "how": "底层「客户端」：新 Web App（`localhost:5366/web-app/`）；桌面端规划中"
+    },
+    "A25": {
+     "status": "partial"
+    },
+    "A26": {
+     "status": "partial"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：新 Web App（`localhost:5366/web-app/`）；桌面端规划中"
+    }
+   }
+  },
+  {
+   "id": "013",
+   "name": "OpenHarness / ohmo",
+   "url": "https://github.com/HKUDS/OpenHarness",
+   "note": "personal-agent/013-openharness.md",
+   "stars": 16306,
+   "tags": [
+    "Harness",
+    "IM",
+    "Python"
+   ],
+   "summary": "`oh` harness 与个人 Agent `ohmo`",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "CronCreate 校验时区、时间表达式和消息或命令负载",
+     "sources": [
+      "https://github.com/HKUDS/OpenHarness/blob/6007fcc371541e3d37fc617965378b532e194698/src/openharness/tools/cron_create_tool.py"
+     ]
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "PermissionChecker 内置敏感路径保护；权限弹窗串行化，避免吞输入"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "soul / identity / user 三个文件"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "soul / identity / user 三个文件"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "子进程队友在 headless worker 模式运行，可轮询；Agent 团队"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "子进程队友在 headless worker 模式运行，可轮询；Agent 团队"
+    },
+    "A17": {
+     "status": "partial",
+     "how": "ohmo 自己完成开分支到开 PR 的全流程"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "MCP HTTP 传输、断线自动重连；按 JSON Schema 推断工具参数"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "Claude / Codex 订阅"
+    }
+   }
+  },
+  {
+   "id": "014",
+   "name": "Octop",
+   "url": "https://github.com/TencentCloud/Octop",
+   "note": "personal-agent/014-octop.md",
+   "stars": 13244,
+   "tags": [
+    "Web",
+    "桌面",
+    "Python"
+   ],
+   "summary": "腾讯云；多用户、专家团队、ACP 双向",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "partial"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "JWT 多用户隔离、工具审批、shell 护栏、PII 脱敏"
+    },
+    "A01": {
+     "status": "partial",
+     "how": "16 种 MBTI 人格模板和测试"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "文档 RAG，部署内可共享"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "AgentTeams（Beta）：协调者调度多个专家"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**ACP 双向**：入站 `octop acp --agent main` 让 Zed、OpenCode 使用 Octop；出站把任务委派给 OpenCode、CodeBuddy、Claude Code、Codex，带权限门"
+    },
+    "A18": {
+     "status": "yes"
+    },
+    "A21": {
+     "status": "partial"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "底层「客户端」：Web 控制台（React + Ant Design）、Windows / macOS / Linux 桌面端、飞牛 NAS 包、CLI"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "Browser AI+（无头 Chromium）、远程桌面"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A29": {
+     "status": "yes"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**ACP 双向**：入站 `octop acp --agent main` 让 Zed、OpenCode 使用 Octop；出站把任务委派给 OpenCode、CodeBuddy、Claude Code、Codex，带权限门"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "腾讯文档、会议等连接器；OAuth 与 MCP 网关"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：Web 控制台（React + Ant Design）、Windows / macOS / Linux 桌面端、飞牛 NAS 包、CLI"
+    },
+    "A34": {
+     "status": "yes",
+     "how": "多用户"
+    },
+    "A36": {
+     "status": "partial",
+     "how": "与另一个 Octop 实例互联，浏览和使用对方的专家，历史留在对方"
+    }
+   }
+  },
+  {
+   "id": "015",
+   "name": "IronClaw",
+   "url": "https://github.com/nearai/ironclaw",
+   "note": "personal-agent/015-ironclaw.md",
+   "stars": 12724,
+   "tags": [
+    "后台服务",
+    "Web",
+    "Rust"
+   ],
+   "summary": "安全优先：WASM 沙箱、凭据注入、注入防护",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "技能激活与信任层级，CLI 可列出本机技能",
+     "sources": [
+      "https://github.com/nearai/ironclaw/blob/b0b999d96781516ee05e6ba961d6f3ead900da96/docs/capabilities/skills.mdx",
+      "https://github.com/nearai/ironclaw/blob/b0b999d96781516ee05e6ba961d6f3ead900da96/crates/app/ironclaw_cli/src/commands/skills.rs"
+     ]
+    },
+    "B6": {
+     "status": "yes",
+     "how": "Routines：cron、事件、webhook；心跳系统用于后台监控"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "partial"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：本地应用状态；工作区文件系统；全文 + 向量混合检索（RRF 融合）；身份文件"
+    },
+    "A07": {
+     "status": "partial",
+     "how": "描述需求后由 IronClaw 构建成 WASM 工具"
+    },
+    "A10": {
+     "status": "yes",
+     "how": "Routines：cron、事件、webhook；心跳系统用于后台监控"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "Routines：cron、事件、webhook；心跳系统用于后台监控"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "底层「执行隔离」：不可信工具在 WASM 中运行；另有 Docker 沙箱，按任务发令牌，orchestrator / worker 模式"
+    },
+    "A19": {
+     "status": "yes",
+     "how": "能力授权：HTTP、密钥、工具调用都要显式开启；内存、CPU、时间上限；按工具限流"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "密钥在宿主边界注入，工具代码看不到；请求和响应都扫描是否泄露密钥；AES-256-GCM 加密存储"
+    },
+    "A21": {
+     "status": "yes",
+     "how": "模式检测、内容转义、策略分级（Block / Warn / Review / Sanitize），工具输出包装后再进上下文"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A29": {
+     "status": "yes"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：REPL、Web gateway（SSE / WebSocket 流式）、WASM 渠道（Telegram、Slack）、HTTP webhook"
+    }
+   }
+  },
+  {
+   "id": "016",
+   "name": "Brigade",
+   "url": "https://github.com/spinabot/brigade",
+   "note": "personal-agent/016-brigade.md",
+   "stars": 11389,
+   "tags": [
+    "TUI",
+    "IM",
+    "TypeScript"
+   ],
+   "summary": "组织架构式 Agent 团队，共享记忆 Tideline",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "放一个含 `SKILL.md` 的目录，下一回合即被发现；六个发现根按优先级合并，按 OS、所需二进制、环境变量过滤；内置 56 个"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "cron 表达式（IANA 时区、错峰）、固定间隔、一次性；负载可以是主会话中的系统事件、隔离会话中的完整回合，或一段 shell 脚本；重启后保留"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "特权操作等待批准；Telegram 内联按钮审批"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "Tideline：事实存 `facts.jsonl` 并标注来源（owner 或渠道里的其他人），分三档衰减，写入时去重；BM25 + 向量混合召回、类型化链接图、每晚反思整合"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "Tideline：事实存 `facts.jsonl` 并标注来源（owner 或渠道里的其他人），分三档衰减，写入时去重；BM25 + 向量混合召回、类型化链接图、每晚反思整合"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "`spawn_agent` / `spawn_agents`；深度上限 3、子 Agent 数上限 5；中止级联；子 Agent 全部结束后唤醒父 Agent"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "组织架构（成员、部门、汇报线），据此推导 A2A 消息权限；`brigade org show / explain / doctor`"
+    },
+    "A21": {
+     "status": "partial",
+     "how": "来源写入门：不可信来源不能覆盖用户的身份和偏好；自动召回只注入来源匹配的事实"
+    },
+    "A23": {
+     "status": "partial",
+     "how": "底层「客户端」：聊天 TUI；WhatsApp、Telegram、Slack、Discord、iMessage、BlueBubbles；手表、Meta 眼镜、Quest"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "提供 MCP 记忆服务器"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "Composio 1000+ 应用连接器，仅 owner 可用"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "底层「模型」：Claude、GPT、Gemini、Llama、Ollama；可用 Claude / ChatGPT / Copilot 订阅登录"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "`brigade expose`：经 Cloudflare 或自建中继（bore、frp、sish）暴露到公网"
+    }
+   }
+  },
+  {
+   "id": "017",
+   "name": "NullClaw",
+   "url": "https://github.com/nullclaw/nullclaw",
+   "note": "personal-agent/017-nullclaw.md",
+   "stars": 8254,
+   "tags": [
+    "单二进制",
+    "Zig"
+   ],
+   "summary": "678 KB、~1 MB 内存",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A15": {
+     "status": "yes"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "底层「执行隔离」：landlock、firejail、bubblewrap、docker；配对、白名单、工作区范围、加密密钥"
+    },
+    "A25": {
+     "status": "yes"
+    },
+    "A27": {
+     "status": "yes"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A32": {
+     "status": "partial"
+    },
+    "A36": {
+     "status": "yes"
+    }
+   }
+  },
+  {
+   "id": "018",
+   "name": "Nod",
+   "url": "https://github.com/n8n-io/nod",
+   "note": "personal-agent/018-nod.md",
+   "stars": 7336,
+   "tags": [
+    "后台服务",
+    "桌面",
+    "TypeScript"
+   ],
+   "summary": "n8n 出品；服务端信任检查、Vault、花费上限",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "技能说明支持学习、手写、导入和删除，保存受记忆开关影响。导入与学习分开处理",
+     "sources": [
+      "https://github.com/n8n-io/nod/blob/4740700850d6cd698ec4225dec09dbcb6337d65e/docs/src/content/docs/use/skills.md",
+      "https://github.com/n8n-io/nod/blob/4740700850d6cd698ec4225dec09dbcb6337d65e/src/server/added-skills.ts",
+      "https://github.com/n8n-io/nod/blob/4740700850d6cd698ec4225dec09dbcb6337d65e/src/server/learned-skills.ts"
+     ]
+    },
+    "B6": {
+     "status": "yes",
+     "how": "Schedules；运行 Nod 的电脑开着才执行"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**服务端信任检查**：每个应用操作、每个可能产生改动的网页步骤，都对照用户的请求和规则检查，不在范围内的等用户确认"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "Vault 在网站上私下填入密码、验证码和卡号，模型看不到"
+    },
+    "A21": {
+     "status": "yes",
+     "how": "应用、网页、浏览器的结果标记为数据而非指令"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "底层「客户端」：Electron App；Telegram、WhatsApp"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "浏览器操作真实网站"
+    },
+    "A28": {
+     "status": "yes"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "Composio 连接应用，连接服务默认由 n8n 托管"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "Usage 记录每个动作和登录、每个任务的花费，API 模型可设月度上限"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "底层「模型」：OpenAI、Anthropic、Gemini、OpenRouter、Bedrock、Vertex、Azure 等 20 多家；可用 ChatGPT Plus / Pro 登录"
+    }
+   }
+  },
+  {
+   "id": "019",
+   "name": "LobsterAI",
+   "url": "https://github.com/netease-youdao/LobsterAI",
+   "note": "personal-agent/019-lobsterai.md",
+   "stars": 6451,
+   "tags": [
+    "桌面",
+    "TypeScript"
+   ],
+   "summary": "网易有道；桌面 Cowork + IM + 定时任务",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "`LobsterScheduler`：模板、运行日志、每个任务独立工作目录、结果自动发到 IM"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "**Cowork 会话**：长任务流式进度、工具时间线、会话分叉、自动压缩；权限预设 `read-only` / `workspace-write` / full，加交互式审批"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**Cowork 会话**：长任务流式进度、工具时间线、会话分叉、自动压缩；权限预设 `read-only` / `workspace-write` / full，加交互式审批"
+    },
+    "A01": {
+     "status": "yes"
+    },
+    "A02": {
+     "status": "yes"
+    },
+    "A03": {
+     "status": "partial"
+    },
+    "A08": {
+     "status": "partial"
+    },
+    "A14": {
+     "status": "partial",
+     "how": "会话分叉"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "独立人格、模型、技能、工作目录的多个 Agent；Expert Plaza；子 Agent 与跨 Agent 委派可见"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "独立人格、模型、技能、工作目录的多个 Agent；Expert Plaza；子 Agent 与跨 Agent 委派可见"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "桌面端；悬浮球用于快捷提问、截图、对选中文本操作（翻译、朗读）"
+    },
+    "A25": {
+     "status": "partial"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "内置浏览器（标签页、保存登录、passkey、可视标注）；桌面 GUI 自动化"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "本地 stdio 或远程 Streamable HTTP / SSE MCP，OAuth 登录，按服务器过滤工具"
+    },
+    "A29": {
+     "status": "yes"
+    },
+    "A31": {
+     "status": "partial"
+    }
+   }
+  },
+  {
+   "id": "020",
+   "name": "Moltis",
+   "url": "https://github.com/moltis-org/moltis",
+   "note": "personal-agent/020-moltis.md",
+   "stars": 3000,
+   "tags": [
+    "后台服务",
+    "桌面",
+    "Rust"
+   ],
+   "summary": "单二进制 Agent 服务器，沙箱、Vault、ACP 双向",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：SQLite + 全文 + 向量；按 Agent 分记忆工作区；会话自动压缩；JSONL / Markdown 投影"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "技能自动改进"
+    },
+    "A09": {
+     "status": "yes",
+     "how": "**导入 OpenClaw**：`moltis-openclaw-import`"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "**邮件与日历**：Gmail、Himalaya 邮件、本地持久 CalDAV"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**检查点**：修改技能和记忆前自动建检查点，可恢复；会话分支"
+    },
+    "A15": {
+     "status": "yes"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**ACP 双向**：驱动外部 ACP Agent（`codex-acp`、`claude-agent-acp`、Cursor）；`moltis acp` 作为 ACP 服务端"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "底层「执行隔离」：Docker / Podman / Apple Container，按会话隔离；WASM 工具"
+    },
+    "A19": {
+     "status": "yes",
+     "how": "**WASM、Vault**：静态加密 Vault（XChaCha20-Poly1305 + Argon2id）；`secrecy::Secret` 在释放时清零，并从工具输出中脱敏"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "**WASM、Vault**：静态加密 Vault（XChaCha20-Poly1305 + Argon2id）；`secrecy::Secret` 在释放时清零，并从工具输出中脱敏"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**原生桌面端**：钥匙串保存有作用域的 API key、证书锁定、原生 Markdown 流式渲染、**审批弹系统通知**"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**语音**：内置 STT、TTS"
+    },
+    "A26": {
+     "status": "yes"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**MCP、hooks**：stdio + HTTP/SSE；15 种生命周期 hook，带断路器；破坏性命令守卫"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**ACP 双向**：驱动外部 ACP Agent（`codex-acp`、`claude-agent-acp`、Cursor）；`moltis acp` 作为 ACP 服务端"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "底层「客户端」：Web UI（命令面板）；**原生桌面端（Rust / gpui）连接正在运行的 daemon，可走本机、HTTPS 或 SSH 隧道**；`moltis-swift-bridge`、`moltis-node-host` 支持原生宿主"
+    },
+    "A35": {
+     "status": "partial",
+     "how": "底层「模型」：多 provider，含 OpenAI Codex、GitHub Copilot、本地模型"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**远程**：Tailscale；SSH 或节点远程执行；托管部署密钥并固定主机"
+    }
+   }
+  },
+  {
+   "id": "021",
+   "name": "Boop",
+   "url": "https://github.com/raroque/boop-agent",
+   "note": "personal-agent/021-boop.md",
+   "stars": 1397,
+   "tags": [
+    "iMessage",
+    "TypeScript"
+   ],
+   "summary": "Claude Agent SDK / Codex app-server，复用订阅",
+   "features": {
+    "B1": {
+     "status": "partial"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "技能说明区分 Claude 与 Codex 的技能目录，执行 Agent承担实际操作，调度者不直接加载",
+     "sources": [
+      "https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/README.md#L353",
+      "https://github.com/raroque/boop-agent/blob/31979130b1371acd9defbea115279a06c63c1fb4/server/execution-agent.ts"
+     ]
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**先起草再发送**：任何对外操作先生成草稿，用户确认后才执行"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "每日三阶段对抗式记忆整合：提议者 → 反对者 → 评判者，合并重复、解决矛盾、清理噪声"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "底层「存储与记忆」：Convex 实时数据库；向量检索，本地 BGE-large 兜底"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**调度者 + 工人**：交互 Agent 只有记忆、派生、自动化、草稿工具，网页、文件和集成都禁用；具体工作交给按任务派生的子 Agent"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "见 U3"
+    },
+    "A26": {
+     "status": "partial",
+     "how": "可选：基于 Patchright 的本地 Chrome 配置，默认关闭"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "Composio；也可在 `server/integrations/` 加自己的 MCP"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "调试面板：用量、已知成本、token、Agent 状态与时间线、记忆表格与力导图"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "调试面板：用量、已知成本、token、Agent 状态与时间线、记忆表格与力导图"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "见 U3"
+    }
+   }
+  },
+  {
+   "id": "022",
+   "name": "PhoneClaw",
+   "url": "https://github.com/kellyvv/PhoneClaw",
+   "note": "personal-agent/022-phoneclaw.md",
+   "stars": 1304,
+   "tags": [
+    "移动",
+    "Gateway",
+    "Swift"
+   ],
+   "summary": "端侧模型；iPhone 配对 Mac 使用 Mac 上的 CLI",
+   "features": {
+    "B1": {
+     "status": "partial"
+    },
+    "B2": {
+     "status": "no"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "原生移动技能：日历、提醒、通讯录、健康、翻译、网页搜索"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "原生移动技能：日历、提醒、通讯录、健康、翻译、网页搜索"
+    },
+    "B6": {
+     "status": "no"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "时间、标题、联系人不明确，或删除、批量操作时，先追问或确认"
+    },
+    "A17": {
+     "status": "partial",
+     "how": "经 Mac Gateway 使用 Codex CLI 推理"
+    },
+    "A23": {
+     "status": "yes",
+     "how": "iPhone App；健康数据区间报告（步数、心率、睡眠、HRV 等）"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "iPhone App；健康数据区间报告（步数、心率、睡眠、HRV 等）"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "LIVE 模式：语音、实时相机识别"
+    },
+    "A27": {
+     "status": "partial"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "Bonjour 发现 + Mac 端批准配对"
+    }
+   }
+  },
+  {
+   "id": "loom",
+   "name": "Loom",
+   "self": true,
+   "tags": [
+    "桌面",
+    "Swift"
+   ],
+   "summary": "macOS 原生客户端，经后台服务 loomd 驱动已安装的各个 Agent",
+   "features": {
+    "B1": {
+     "status": "partial",
+     "how": "模型由所接的各 Agent 提供；Loom Agent 可配置 provider"
+    },
+    "B2": {
+     "status": "no"
+    },
+    "B3": {
+     "status": "no"
+    },
+    "B4": {
+     "status": "partial",
+     "how": "由各 Agent 提供"
+    },
+    "B5": {
+     "status": "partial",
+     "how": "由各 Agent 提供"
+    },
+    "B6": {
+     "status": "no"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "loomd 保存会话，App 与 CLI 共用"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "三档权限加审批卡片"
+    },
+    "A13": {
+     "status": "partial",
+     "how": "下一轮排队，没有回合中引导"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "每回合前后记录 Git 树，可撤销和重做文件改动"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "核心能力：驱动 Codex、Claude Code、OpenCode 与 ACP Agent"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "SwiftUI 原生 App"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "每回合 token、上下文与费用"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "沿用各 CLI 已有的登录"
+    }
+   }
+  }
+ ]
+}

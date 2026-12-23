@@ -22,6 +22,7 @@ struct WorkspaceView: View {
           } else {
             ChatPage(workspace: workspace)
           }
+        case .library: LibraryPage(workspace: workspace, model: workspace.library)
         case .terminals: TerminalPage(workspace: workspace)
         case .settings: SettingsPage(workspace: workspace)
         }

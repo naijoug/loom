@@ -1,15 +1,18 @@
 # Loom 产品调研导读
 
-2026-12-14 更新。**[按产品阅读功能与架构](products.md)** · [按主题检索官方资料](sources.html) · [按场景找源码](#按场景找源码)
+2026-12-23 更新。**[按产品阅读功能与架构](products.md)** · [按主题检索官方资料](sources.html) · [按场景找源码](#按场景找源码)
 
-每篇笔记先按功能说明用户入口、操作结果、限制和模块分工，再保留具体案例与 Loom 验收建议。调研覆盖 61 个产品，统计口径和未取得正文的项目见[资料缺口](products.md#资料缺口)。
+每篇笔记先按功能说明用户入口、操作结果、限制和模块分工，再保留具体案例与 Loom 验收建议。调研覆盖 61 个 Agent 产品和 15 个研究工具，统计口径和未取得正文的项目见[资料缺口](products.md#资料缺口)。
 
 | 想查什么 | 产品范围 | 功能矩阵 |
 |---|---|---|
 | 工作台怎样管理多个 Agent、终端与代码变更 | [19 个 ADE](ade-products.md) | [工作区、通信、评审与并行任务](ade-feature-report.md) |
 | 运行时怎样执行工具、控制回合与保存上下文 | [19 个 Harness](harness-products.md) | [协议、权限、模型和扩展](harness-feature-report.md) |
 | 长期运行、主动任务、记忆和多端使用 | [22 个个人 Agent](personal-agent-products.md) | [渠道、记忆、任务和配对](personal-agent-feature-report.md) |
+| 从提问、计划到读报告、复用资料 | 15 个研究工具 | [计划、来源、引用与对照数据](research-tools-report.md) |
 | 桌面端如何接入已经安装的 CLI | [Orca、Herdr、Paseo](local-agent-discovery.md) | [Orca](ade/orca.md)、[Herdr Core](ade/herdr-core.md)、[Paseo](ade/paseo.md) |
+
+四个主题都有资料库文件（`*.library.json`，[格式](research-tools-report.md#5-资料库格式)）：产品、标签、功能和每个产品的做法。在 Loom 的“资料库”中按产品或功能浏览，或运行 `loom library list`。
 
 [打开可搜索的官方资料目录](sources.html)。在本地浏览器打开此 HTML 即可检索，无需运行服务。可以按正文主题、产品、资料来源和引用范围过滤，也可以输入多个路径关键词。主题由程序匹配，具体行为请回笔记核对。正文与代码在原站打开。GitHub 文件预览会显示 HTML 源文件，可下载后用浏览器打开。
 

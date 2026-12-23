@@ -57,6 +57,13 @@ struct TurnFooter: View {
           .accessibilityIdentifier("turn-usage")
       }
       Spacer(minLength: 0)
+      if !turn.answer.isEmpty && !chat && turn.status != "running" {
+        Button { workspace.exportReport(turn) } label: { Image(systemName: "square.and.arrow.down") }
+          .buttonStyle(IconButtonStyle(size: 22))
+          .help("存为 Markdown 文件")
+          .accessibilityLabel("存为 Markdown 文件")
+          .accessibilityIdentifier("report-export")
+      }
       if !turn.answer.isEmpty {
         Button {
           copyToPasteboard(turn.answer)
@@ -69,7 +76,7 @@ struct TurnFooter: View {
           Image(systemName: copied ? "checkmark" : "doc.on.doc")
         }
         .buttonStyle(IconButtonStyle(size: 22))
-        .help("复制")
+        .help(chat ? "复制" : "复制报告全文")
         .accessibilityLabel("复制回答")
       }
     }

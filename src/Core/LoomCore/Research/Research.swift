@@ -1,26 +1,8 @@
 import CryptoKit
-import Darwin
 import Foundation
 
-// Research mode: the read-only research prompt, citations and source excerpts, and checking
-// that every cited file range really exists before a report is saved.
-
-func researchPrompt(_ question: String, hasProject: Bool) -> String {
-  let evidence =
-    hasProject
-    ? """
-    Read the relevant files. Cite evidence using Markdown links [path:lines](loom-src:relative/path#L1-L3).
-    Include precise line numbers. External links must be HTTP(S). Acknowledge gaps.
-    """
-    : "There is no project. State the limits of your evidence. Include external URLs only when known."
-  return """
-    Answer the research question in its language. Work read-only. Return a Markdown report with
-    conclusions, supporting evidence, sources and unresolved questions.
-    \(evidence)
-
-    \(question)
-    """
-}
+// Citations and source excerpts of research reports, and checking that every cited file range
+// really exists before a report is saved. The prompt is in ResearchBrief.swift.
 
 public struct Citation: Codable, Identifiable {
   public let path: String
@@ -136,33 +118,8 @@ extension Store {
   }
 }
 
-// Resolve each component relative to an open directory. A symlink swapped in during a read cannot escape the project.
 private func sourceLines(_ root: URL, path: String) throws -> [String] {
-  let parts = path.components(separatedBy: "/")
-  guard !path.contains("\0"), path.utf8.count <= 4096,
-    parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." })
-  else { throw LoomError("Invalid source range or path") }
-  var fd = open(root.path, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC)
-  guard fd >= 0 else { throw LoomError("Project unavailable") }
-  defer { close(fd) }
-  for (i, part) in parts.enumerated() {
-    let flags = O_NOFOLLOW | O_RDONLY | O_CLOEXEC | O_NONBLOCK
-    let next = openat(fd, part, i < parts.count - 1 ? flags | O_DIRECTORY : flags)
-    guard next >= 0 else { throw LoomError("Source missing or outside project") }
-    close(fd)
-    fd = next
-  }
-  var info = stat()
-  let limit = 4 * 1024 * 1024
-  guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size <= limit else {
-    throw LoomError("Unsupported source file")
-  }
-  let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-  let data = try handle.read(upToCount: limit + 1) ?? Data()
-  guard data.count <= limit, let text = String(data: data, encoding: .utf8) else {
-    throw LoomError("Unsupported source encoding or size")
-  }
-  var lines = text.components(separatedBy: "\n")
+  var lines = try ProjectFiles.text(root, path: path).components(separatedBy: "\n")
   if lines.last == "" { lines.removeLast() }
   return lines
 }

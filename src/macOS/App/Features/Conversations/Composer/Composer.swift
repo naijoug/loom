@@ -78,37 +78,40 @@ struct Composer: View {
             .font(Typo.caption)
             .foregroundStyle(Palette.warning)
         }
-        HStack(spacing: 6) {
-          if workspace.selected == nil {
-            options
-          } else if workspace.canPickChatModel {
-            ModelChoice(workspace: workspace)
-          } else if workspace.kind == .chat && workspace.activeAgent.isCustomACP {
-            Text("此 ACP 会话不支持换模").font(Typo.caption).foregroundStyle(Palette.text3)
-          }
-          if workspace.pendingModel != nil {
-            Button { workspace.cancelModelChange() } label: {
-              Image(systemName: "xmark.circle.fill")
+        HStack(alignment: .bottom, spacing: 8) {
+          // A narrow window moves the last controls to a second line.
+          FlowLayout(spacing: 6) {
+            if workspace.selected == nil {
+              options
+            } else if workspace.canPickChatModel {
+              ModelChoice(workspace: workspace)
+            } else if workspace.kind == .chat && workspace.activeAgent.isCustomACP {
+              Text("此 ACP 会话不支持换模").font(Typo.caption).foregroundStyle(Palette.text3)
             }
-            .buttonStyle(.plain)
-            .help("撤销换模")
-            .accessibilityLabel("撤销换模")
-            .accessibilityIdentifier("cancel-model-change")
-            .disabled(workspace.modelBusy)
-          }
-          access
-          if workspace.projectPath != nil {
-            Button {
-              insertAtTrigger()
-            } label: {
-              ControlLabel(text: "文件", symbol: "at", chevron: false).fixedSize()
+            if workspace.pendingModel != nil {
+              Button { workspace.cancelModelChange() } label: {
+                Image(systemName: "xmark.circle.fill")
+              }
+              .buttonStyle(.plain)
+              .help("撤销换模")
+              .accessibilityLabel("撤销换模")
+              .accessibilityIdentifier("cancel-model-change")
+              .disabled(workspace.modelBusy)
             }
-            .buttonStyle(.plain)
-            .help("引用项目文件（输入 @ 搜索）")
-            .accessibilityLabel("引用项目文件")
-            .accessibilityIdentifier("composer-at-file")
+            access
+            if workspace.projectPath != nil {
+              Button {
+                insertAtTrigger()
+              } label: {
+                ControlLabel(text: "文件", symbol: "at", chevron: false).fixedSize()
+              }
+              .buttonStyle(.plain)
+              .help("引用项目文件（输入 @ 搜索）")
+              .accessibilityLabel("引用项目文件")
+              .accessibilityIdentifier("composer-at-file")
+            }
           }
-          Spacer(minLength: 8)
+          .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
           if running {
             if workspace.canSteer { steerButton }
             if workspace.chatQueueSupported && workspace.selected != nil {
@@ -228,6 +231,9 @@ struct Composer: View {
         ? "运行中：⇧⌘↩ 引导这一轮，\(key) 排到下一轮"
         : "运行中：输入下一条消息，\(key) 加入队列"
     }
+    if workspace.kind == .research, workspace.selected != nil, workspace.brief.planFirst {
+      return "说说计划要怎样调整，\(key) 重新列计划"
+    }
     return workspace.kind == .chat
       ? "给 \(name) 发消息，\(key) 发送，@ 引用项目文件"
       : "向 \(name) 提出研究问题，\(key) 发送"
@@ -237,7 +243,7 @@ struct Composer: View {
     if workspace.kind == .chat {
       AccessChoice(workspace: workspace)
     } else {
-      ControlLabel(text: "只读", symbol: "lock", chevron: false).fixedSize()
+      BriefChoice(workspace: workspace)
     }
   }
 

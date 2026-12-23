@@ -5,10 +5,15 @@ import SwiftUI
 
 struct MarkdownBlocks: View {
   let blocks: [Markdown.Block]
+  var anchor: String? = nil
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-        BlockView(block: block, first: index == 0)
+        if let anchor, case .heading = block {
+          BlockView(block: block, first: index == 0).id(AnswerText.headingID(anchor, index))
+        } else {
+          BlockView(block: block, first: index == 0)
+        }
       }
     }
   }

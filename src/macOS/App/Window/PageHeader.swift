@@ -7,6 +7,8 @@ import SwiftUI
 struct PageHeader<Subtitle: View, Actions: View>: View {
   @ObservedObject var workspace: Workspace
   let title: String
+  /// Shown before the title on pages opened from another one.
+  var back: (() -> Void)? = nil
   @ViewBuilder var subtitle: () -> Subtitle
   @ViewBuilder var actions: () -> Actions
   var body: some View {
@@ -21,6 +23,10 @@ struct PageHeader<Subtitle: View, Actions: View>: View {
         .help("显示侧栏（⌃⌘S）")
         .accessibilityLabel("显示侧栏")
         .padding(.leading, 70)
+      }
+      if let back {
+        Button(action: back) { Image(systemName: "chevron.left") }
+          .buttonStyle(.icon).help("返回").accessibilityLabel("返回").accessibilityIdentifier("page-back")
       }
       VStack(alignment: .leading, spacing: 3) {
         Text(title)

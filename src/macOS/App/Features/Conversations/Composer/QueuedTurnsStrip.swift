@@ -69,7 +69,7 @@ struct QueuedTurnsStrip: View {
             .foregroundStyle(Palette.text3)
             .frame(width: 18, alignment: .trailing)
           VStack(alignment: .leading, spacing: 3) {
-            Text(item.question)
+            Text(workspace.kind == .research ? ResearchBrief.parse(item.question).question : item.question)
               .font(Typo.ui)
               .foregroundStyle(Palette.text)
               .lineLimit(3)

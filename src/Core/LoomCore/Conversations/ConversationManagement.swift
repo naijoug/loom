@@ -164,3 +164,11 @@ extension Checkpoints {
     }
   }
 }
+
+enum ConversationTitle {
+  /// The first words of the question on one line, without its research brief.
+  static func from(_ question: String) -> String {
+    let lines = ResearchBrief.parse(question).question.split(whereSeparator: \.isNewline)
+    return String(lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ").prefix(68))
+  }
+}

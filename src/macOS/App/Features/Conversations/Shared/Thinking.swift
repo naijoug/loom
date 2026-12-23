@@ -12,7 +12,9 @@ struct StartingTurn: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       if research {
-        Text(question).font(Typo.heading).lineSpacing(3).textSelection(.enabled)
+        let asked = ResearchBrief.parse(question)
+        Text(asked.question).font(Typo.heading).lineSpacing(3).textSelection(.enabled)
+        BriefChips(brief: asked.brief)
       } else {
         HStack {
           Spacer(minLength: 96)

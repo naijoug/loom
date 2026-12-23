@@ -1,0 +1,1405 @@
+{
+ "format": "loom-library/1",
+ "title": "研究工具",
+ "summary": "深度研究、资料库问答和学术检索工具：从提出问题到读报告、复用资料的每一步怎样做。",
+ "updated": "2026-12-23",
+ "report": "research-tools-report.md",
+ "groups": [
+  {
+   "id": "scope",
+   "title": "界定问题"
+  },
+  {
+   "id": "control",
+   "title": "过程控制"
+  },
+  {
+   "id": "source",
+   "title": "来源"
+  },
+  {
+   "id": "read",
+   "title": "报告阅读"
+  },
+  {
+   "id": "data",
+   "title": "结构化结果"
+  },
+  {
+   "id": "reuse",
+   "title": "继续使用"
+  }
+ ],
+ "features": [
+  {
+   "id": "R01",
+   "title": "开始前追问",
+   "group": "scope",
+   "summary": "范围不清时先问，再开始"
+  },
+  {
+   "id": "R02",
+   "title": "可修改的调研计划",
+   "group": "scope",
+   "summary": "先给计划，确认后执行"
+  },
+  {
+   "id": "R03",
+   "title": "实时进度与步骤",
+   "group": "control"
+  },
+  {
+   "id": "R04",
+   "title": "运行中调整或中断",
+   "group": "control"
+  },
+  {
+   "id": "R05",
+   "title": "后台运行与完成通知",
+   "group": "control"
+  },
+  {
+   "id": "R06",
+   "title": "并行子 Agent",
+   "group": "control"
+  },
+  {
+   "id": "R07",
+   "title": "本地文件、项目资料",
+   "group": "source"
+  },
+  {
+   "id": "R08",
+   "title": "限定网站或来源类型",
+   "group": "source"
+  },
+  {
+   "id": "R09",
+   "title": "连接器、MCP",
+   "group": "source"
+  },
+  {
+   "id": "R10",
+   "title": "来源评估",
+   "group": "source",
+   "summary": "质量评分、去除不可靠来源、校验"
+  },
+  {
+   "id": "R11",
+   "title": "行内引用",
+   "group": "read"
+  },
+  {
+   "id": "R12",
+   "title": "引用原文摘录",
+   "group": "read",
+   "summary": "点引用看到原文段落"
+  },
+  {
+   "id": "R13",
+   "title": "目录导航",
+   "group": "read"
+  },
+  {
+   "id": "R14",
+   "title": "来源列表",
+   "group": "read",
+   "summary": "集中列出用过的来源"
+  },
+  {
+   "id": "R15",
+   "title": "对照表、数据表",
+   "group": "data",
+   "summary": "每行一个对象，每列一个问题"
+  },
+  {
+   "id": "R16",
+   "title": "思维导图",
+   "group": "data"
+  },
+  {
+   "id": "R17",
+   "title": "其他形式",
+   "group": "data",
+   "summary": "音频、幻灯片、测验、图表等"
+  },
+  {
+   "id": "R18",
+   "title": "报告追问",
+   "group": "reuse"
+  },
+  {
+   "id": "R19",
+   "title": "编辑、改写报告",
+   "group": "reuse"
+  },
+  {
+   "id": "R20",
+   "title": "资料库与复用",
+   "group": "reuse",
+   "summary": "来源、笔记和报告跨课题复用"
+  },
+  {
+   "id": "R21",
+   "title": "导出",
+   "group": "reuse"
+  },
+  {
+   "id": "R22",
+   "title": "分享",
+   "group": "reuse"
+  },
+  {
+   "id": "R23",
+   "title": "定期更新",
+   "group": "reuse"
+  },
+  {
+   "id": "R24",
+   "title": "用量与成本",
+   "group": "reuse"
+  }
+ ],
+ "products": [
+  {
+   "id": "chatgpt",
+   "name": "ChatGPT deep research",
+   "url": "https://chatgpt.com",
+   "tags": [
+    "托管",
+    "通用调研"
+   ],
+   "summary": "先给可编辑计划，运行中可打断，结果是带目录和来源区的全屏报告",
+   "features": {
+    "R01": {
+     "status": "yes",
+     "how": "范围不清时先提澄清问题",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R02": {
+     "status": "yes",
+     "how": "先列出调研计划，可在开始前修改",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R03": {
+     "status": "yes",
+     "how": "运行时显示进度，结束后保留活动记录",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R04": {
+     "status": "yes",
+     "how": "可随时打断，改方向或换来源",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "可上传文件",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "“管理网站”限定域名；也可只作优先，仍允许搜索全网",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "读取已连接的应用，只读",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "结论附引用",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R13": {
+     "status": "yes",
+     "how": "全屏报告带目录",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R14": {
+     "status": "yes",
+     "how": "报告有单独的“使用的来源”区",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "Markdown、Word、PDF",
+     "sources": [
+      "https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt"
+     ]
+    }
+   }
+  },
+  {
+   "id": "gemini",
+   "name": "Gemini Deep Research",
+   "url": "https://gemini.google.com",
+   "tags": [
+    "托管",
+    "通用调研"
+   ],
+   "summary": "先确认计划，离开页面也继续，结果进入 Canvas 后可转成音频或文档",
+   "features": {
+    "R02": {
+     "status": "yes",
+     "how": "“编辑计划”后再点“开始研究”",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R05": {
+     "status": "yes",
+     "how": "可离开对话，完成后通知，通常 5–10 分钟",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "上传文件，或选 NotebookLM 笔记本作来源",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R08": {
+     "status": "partial",
+     "how": "可取消 Google 搜索，只用所选来源",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "Gmail、Drive",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R17": {
+     "status": "yes",
+     "how": "Canvas 中生成音频概览；部分套餐的报告含图表与模拟",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R20": {
+     "status": "partial",
+     "how": "在历史记录中找回旧报告",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "导出到 Google Docs，或复制",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    },
+    "R22": {
+     "status": "yes",
+     "how": "分享 Canvas",
+     "sources": [
+      "https://support.google.com/gemini/answer/15719111"
+     ]
+    }
+   }
+  },
+  {
+   "id": "claude-research",
+   "name": "Claude Research",
+   "url": "https://claude.ai",
+   "tags": [
+    "托管",
+    "通用调研",
+    "多 Agent"
+   ],
+   "summary": "主 Agent 定计划并派出并行子 Agent，由单独的引用 Agent 标注出处",
+   "features": {
+    "R06": {
+     "status": "yes",
+     "how": "主 Agent 按问题难度决定子 Agent 数：简单问题 1 个、3–10 次调用；多 Agent 约用 15 倍于普通对话的 token",
+     "sources": [
+      "https://www.anthropic.com/engineering/multi-agent-research-system"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "使用已连接的连接器，不逐次审批；不支持本机 MCP 服务",
+     "sources": [
+      "https://support.claude.com/en/articles/11088861-using-research-in-claude"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "写完后由单独的 CitationAgent 把结论对应到来源位置",
+     "sources": [
+      "https://www.anthropic.com/engineering/multi-agent-research-system"
+     ]
+    }
+   }
+  },
+  {
+   "id": "notebooklm",
+   "name": "Gemini Notebook（原 NotebookLM）",
+   "url": "https://notebooklm.google.com",
+   "tags": [
+    "托管",
+    "资料库",
+    "问答"
+   ],
+   "summary": "只依据所选来源回答；同一批来源可以变成数据表、思维导图和音频",
+   "features": {
+    "R05": {
+     "status": "yes",
+     "how": "快速研究当场返回；深度研究在后台运行，完成后把来源与报告导入笔记本",
+     "sources": [
+      "https://blog.google/technology/google-labs/notebooklm-deep-research-file-types/"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "上传文件、网页、文档作来源",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "每次提问可勾选用哪些来源；来源满 5 个时自动加标签",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "每处引用对应来源中的一段原文",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R12": {
+     "status": "yes",
+     "how": "悬停看完整引文，点击跳到原文所在位置",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R14": {
+     "status": "yes",
+     "how": "来源常驻左栏",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R15": {
+     "status": "yes",
+     "how": "用一句话描述行和列即生成数据表，可导出到 Sheets，并附引用页",
+     "sources": [
+      "https://blog.google/technology/google-labs/notebooklm-data-tables/"
+     ]
+    },
+    "R16": {
+     "status": "yes",
+     "how": "点节点即就该主题提问",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R17": {
+     "status": "yes",
+     "how": "学习指南、常见问题、简报、音频与视频",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "围绕来源继续提问",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R20": {
+     "status": "yes",
+     "how": "回答可存成笔记，来源留在笔记本中反复使用",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    },
+    "R22": {
+     "status": "yes",
+     "how": "按查看者、编辑者分享，或公开",
+     "sources": [
+      "https://support.google.com/gemininotebook/answer/16179559"
+     ]
+    }
+   }
+  },
+  {
+   "id": "perplexity",
+   "name": "Perplexity Deep Research",
+   "url": "https://www.perplexity.ai",
+   "tags": [
+    "托管",
+    "通用调研",
+    "搜索"
+   ],
+   "summary": "几分钟内反复搜索并自行修正计划，强调速度",
+   "features": {
+    "R02": {
+     "status": "no",
+     "how": "计划由模型自行修正，用户不能编辑",
+     "sources": [
+      "https://www.perplexity.ai/hub/blog/introducing-perplexity-deep-research"
+     ]
+    },
+    "R03": {
+     "status": "yes",
+     "how": "显示正在进行的搜索与阅读",
+     "sources": [
+      "https://www.perplexity.ai/hub/blog/introducing-perplexity-deep-research"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "编号引用",
+     "sources": [
+      "https://www.perplexity.ai/hub/blog/introducing-perplexity-deep-research"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "PDF 或文档",
+     "sources": [
+      "https://www.perplexity.ai/hub/blog/introducing-perplexity-deep-research"
+     ]
+    },
+    "R22": {
+     "status": "yes",
+     "how": "转成可分享的 Page",
+     "sources": [
+      "https://www.perplexity.ai/hub/blog/introducing-perplexity-deep-research"
+     ]
+    }
+   }
+  },
+  {
+   "id": "elicit",
+   "name": "Elicit",
+   "url": "https://elicit.com",
+   "tags": [
+    "托管",
+    "学术",
+    "数据表"
+   ],
+   "summary": "把文献调研做成一张表：每篇论文一行，每个问题一列，每格都能查到依据",
+   "features": {
+    "R02": {
+     "status": "yes",
+     "how": "系统综述分设定、收集、筛选、抽取、报告几步，中途可改设定",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R04": {
+     "status": "yes",
+     "how": "可人工改写纳入或排除的判断",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "上传 PDF",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "论文库、PubMed、ClinicalTrials.gov",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R12": {
+     "status": "yes",
+     "how": "点任一单元格看支持它的原文",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R15": {
+     "status": "yes",
+     "how": "核心界面。每列是名称加提取说明，可选是否、多选等类型；用对话或按钮加列，列组合可存为预设",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "在表旁对话，让它加列或汇总",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R20": {
+     "status": "yes",
+     "how": "个人文献库",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "任一步骤都能导出 CSV",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    },
+    "R22": {
+     "status": "yes",
+     "how": "只读分享链接；高级套餐可协作",
+     "sources": [
+      "https://support.elicit.com/en/articles/906049"
+     ]
+    }
+   }
+  },
+  {
+   "id": "gpt-researcher",
+   "name": "GPT Researcher",
+   "url": "https://github.com/assafelovic/gpt-researcher",
+   "stars": 31305,
+   "tags": [
+    "开源",
+    "通用调研",
+    "多 Agent",
+    "Python"
+   ],
+   "summary": "规划者拆问题、执行者并行抓取，再汇总成长报告",
+   "features": {
+    "R02": {
+     "status": "partial",
+     "how": "多 Agent 流程可让人审阅计划并给意见，默认流程没有",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/multi_agents/agents/human.py",
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/frontend/nextjs/components/HumanFeedback.tsx"
+     ]
+    },
+    "R03": {
+     "status": "yes",
+     "how": "网页端逐条显示日志和已读来源",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/frontend/nextjs/components/ResearchBlocks/LogsSection.tsx"
+     ]
+    },
+    "R06": {
+     "status": "yes",
+     "how": "深度模式按广度和深度递归展开子问题",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/skills/deep_research.py"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "可只用本地文档，或与网页混用",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/agent.py"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "填写域名白名单，传给支持该参数的搜索引擎",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/frontend/nextjs/components/Task/DomainFilter.tsx"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "MCP 作为一种检索器",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/tree/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/retrievers/mcp"
+     ]
+    },
+    "R10": {
+     "status": "partial",
+     "how": "可让模型筛选来源，默认关闭",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/config/variables/default.py"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "报告内附链接引用",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/prompts.py"
+     ]
+    },
+    "R13": {
+     "status": "yes",
+     "how": "从标题生成目录",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/actions/markdown_processing.py"
+     ]
+    },
+    "R14": {
+     "status": "yes",
+     "how": "来源卡片区",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/frontend/nextjs/components/ResearchBlocks/Sources.tsx"
+     ]
+    },
+    "R17": {
+     "status": "partial",
+     "how": "可为报告配图",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/frontend/nextjs/components/ResearchBlocks/ImageSection.tsx"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "针对报告继续对话",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/backend/chat/chat.py"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "Markdown、PDF、Word",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/backend/utils.py"
+     ]
+    },
+    "R24": {
+     "status": "yes",
+     "how": "累计模型调用成本",
+     "sources": [
+      "https://github.com/assafelovic/gpt-researcher/blob/972de01cdb27dd5008f165d54cf813189b2a2d2e/gpt_researcher/agent.py"
+     ]
+    }
+   }
+  },
+  {
+   "id": "storm",
+   "name": "STORM / Co-STORM",
+   "url": "https://github.com/stanford-oval/storm",
+   "stars": 32085,
+   "tags": [
+    "开源",
+    "通用调研",
+    "多 Agent",
+    "Python"
+   ],
+   "summary": "从多个视角提问，先成提纲再写长文；Co-STORM 让用户加入讨论",
+   "features": {
+    "R03": {
+     "status": "yes",
+     "how": "演示界面显示当前阶段",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/frontend/demo_light/demo_util.py"
+     ]
+    },
+    "R04": {
+     "status": "yes",
+     "how": "Co-STORM 中用户可随时插话，改变讨论方向",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/knowledge_storm/collaborative_storm/engine.py"
+     ]
+    },
+    "R06": {
+     "status": "yes",
+     "how": "不同视角的作者与专家轮流问答",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/knowledge_storm/collaborative_storm/engine.py"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "文内编号引用",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/frontend/demo_light/demo_util.py"
+     ]
+    },
+    "R13": {
+     "status": "yes",
+     "how": "从标题生成目录",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/frontend/demo_light/demo_util.py"
+     ]
+    },
+    "R16": {
+     "status": "yes",
+     "how": "讨论内容组织成可重排的层级导图，再据此成文",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/knowledge_storm/dataclass.py"
+     ]
+    },
+    "R20": {
+     "status": "partial",
+     "how": "“我的文章”列表",
+     "sources": [
+      "https://github.com/stanford-oval/storm/blob/fb951af7744dab086e34962e9bc6fe878e145f83/frontend/demo_light/pages_util/MyArticles.py"
+     ]
+    }
+   }
+  },
+  {
+   "id": "open_deep_research",
+   "name": "Open Deep Research",
+   "url": "https://github.com/langchain-ai/open_deep_research",
+   "stars": 12668,
+   "tags": [
+    "开源",
+    "通用调研",
+    "多 Agent",
+    "Python",
+    "已归档"
+   ],
+   "summary": "LangGraph 参考实现，仓库已归档",
+   "features": {
+    "R01": {
+     "status": "yes",
+     "how": "`allow_clarification` 打开时先问一轮",
+     "sources": [
+      "https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/open_deep_research/configuration.py"
+     ]
+    },
+    "R02": {
+     "status": "partial",
+     "how": "旧版图流程在计划处中断，等用户反馈；现版本没有",
+     "sources": [
+      "https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/legacy/graph.py"
+     ]
+    },
+    "R06": {
+     "status": "yes",
+     "how": "监督者分派并行研究者，可设上限",
+     "sources": [
+      "https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/open_deep_research/configuration.py"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "配置 MCP 服务",
+     "sources": [
+      "https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/open_deep_research/configuration.py"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "报告附编号来源",
+     "sources": [
+      "https://github.com/langchain-ai/open_deep_research/blob/1b7d2e80db9faa586165c60e09096dbbfd483a64/src/open_deep_research/prompts.py"
+     ]
+    }
+   }
+  },
+  {
+   "id": "deer-flow",
+   "name": "DeerFlow",
+   "url": "https://github.com/bytedance/deer-flow",
+   "stars": 86740,
+   "tags": [
+    "开源",
+    "通用调研",
+    "多 Agent",
+    "Python",
+    "Harness"
+   ],
+   "summary": "第 2 版改为通用 Agent 底座，调研由技能完成",
+   "features": {
+    "R01": {
+     "status": "yes",
+     "how": "`ask_clarification` 工具向用户提问",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/backend/packages/harness/deerflow/tools/builtins/clarification_tool.py"
+     ]
+    },
+    "R02": {
+     "status": "partial",
+     "how": "计划模式列出待办，不要求先确认",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/backend/docs/plan_mode_usage.md"
+     ]
+    },
+    "R05": {
+     "status": "yes",
+     "how": "长任务与定时任务由服务端运行",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/docs/guide/scheduled-tasks.md"
+     ]
+    },
+    "R06": {
+     "status": "yes",
+     "how": "主 Agent 派子 Agent",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/docs/guide/subagents.md"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "配置 MCP 服务",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/docs/guide/mcp.md"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "从回答中解析引用并显示来源",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/frontend/src/core/citations/sources.ts"
+     ]
+    },
+    "R17": {
+     "status": "yes",
+     "how": "幻灯片、播客、图表等技能",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/skills/public/ppt-generation/SKILL.md"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "回答后给出追问建议",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/backend/app/gateway/routers/suggestions.py"
+     ]
+    },
+    "R22": {
+     "status": "yes",
+     "how": "会话分享链接",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/docs/guide/sharing.md"
+     ]
+    },
+    "R23": {
+     "status": "yes",
+     "how": "定时任务",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/docs/guide/scheduled-tasks.md"
+     ]
+    },
+    "R24": {
+     "status": "yes",
+     "how": "显示 token 用量",
+     "sources": [
+      "https://github.com/bytedance/deer-flow/blob/64c63b17dd4e060f3cb8dbc69d5476f9439329d1/frontend/src/core/messages/usage.ts"
+     ]
+    }
+   }
+  },
+  {
+   "id": "local-deep-research",
+   "name": "Local Deep Research",
+   "url": "https://github.com/LearningCircuit/local-deep-research",
+   "stars": 9872,
+   "tags": [
+    "开源",
+    "通用调研",
+    "本地",
+    "学术",
+    "Python"
+   ],
+   "summary": "可完全在本地运行，来源评估与后续更新做得最全",
+   "features": {
+    "R03": {
+     "status": "yes",
+     "how": "逐步显示搜索与阅读",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    },
+    "R04": {
+     "status": "yes",
+     "how": "运行中下达指令：聚焦、避开来源、加问题；每条都回复“已采用”或“未采用”",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/steering.md"
+     ]
+    },
+    "R05": {
+     "status": "yes",
+     "how": "自动研究分批进行，可中断后续跑",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/auto-research.md"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "本地资料库参与检索",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/library-and-rag.md"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "选择 arXiv、PubMed、GitHub 等搜索引擎",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    },
+    "R09": {
+     "status": "partial",
+     "how": "自己作为 MCP 服务供其他 Agent 调用",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/mcp-server.md"
+     ]
+    },
+    "R10": {
+     "status": "yes",
+     "how": "按期刊质量评分，剔除掠夺性期刊",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/journal-quality.md"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "编号引用，对应文末参考文献",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    },
+    "R13": {
+     "status": "yes",
+     "how": "报告自动带目录",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    },
+    "R14": {
+     "status": "yes",
+     "how": "参考文献列表",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "基于旧研究继续",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    },
+    "R20": {
+     "status": "yes",
+     "how": "文献进资料库并分集合，供后续研究检索",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/library-and-rag.md"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "PDF、ODT、LaTeX、Quarto、RIS",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/tree/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/src/local_deep_research/exporters"
+     ]
+    },
+    "R23": {
+     "status": "yes",
+     "how": "订阅主题，按计划运行并通知",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/news-subscriptions.md"
+     ]
+    },
+    "R24": {
+     "status": "yes",
+     "how": "成本与调用面板",
+     "sources": [
+      "https://github.com/LearningCircuit/local-deep-research/blob/79f0960e9cc2a35a3f9558248303f194fe3ac1ca/docs/features.md"
+     ]
+    }
+   }
+  },
+  {
+   "id": "open-notebook",
+   "name": "Open Notebook",
+   "url": "https://github.com/lfnovo/open-notebook",
+   "stars": 43145,
+   "tags": [
+    "开源",
+    "资料库",
+    "问答",
+    "本地",
+    "TypeScript"
+   ],
+   "summary": "自托管的笔记本：逐个来源决定给模型看多少",
+   "features": {
+    "R07": {
+     "status": "yes",
+     "how": "文件、网页、音视频",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/adding-sources.md"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "每个来源可选不用、只用摘要、用全文，并显示预计 token",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/chat-effectively.md"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "编号引用，链接到来源条目",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/citations.md"
+     ]
+    },
+    "R12": {
+     "status": "partial",
+     "how": "引用只指到整份来源，不指到段落",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/citations.md"
+     ]
+    },
+    "R15": {
+     "status": "partial",
+     "how": "“转换”把同一提示词用于每个来源，各得一份摘录；不合成表",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/transformations.md"
+     ]
+    },
+    "R17": {
+     "status": "yes",
+     "how": "1–4 人播客",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/creating-podcasts.md"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "围绕所选来源连续对话",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/chat-effectively.md"
+     ]
+    },
+    "R20": {
+     "status": "yes",
+     "how": "来源、笔记和回答都留在笔记本，可全文或向量检索",
+     "sources": [
+      "https://github.com/lfnovo/open-notebook/blob/f8a0c6765345bfaf3fd29d48c6b357d961f94e15/docs/3-USER-GUIDE/search.md"
+     ]
+    }
+   }
+  },
+  {
+   "id": "surfsense",
+   "name": "SurfSense",
+   "url": "https://github.com/MODSetter/SurfSense",
+   "stars": 17561,
+   "tags": [
+    "开源",
+    "资料库",
+    "本地",
+    "桌面",
+    "Python"
+   ],
+   "summary": "本地桌面应用：左边资料，中间对话，右边引用与成品",
+   "features": {
+    "R07": {
+     "status": "yes",
+     "how": "把本机文件夹作来源，在本地建索引",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/README.md"
+     ]
+    },
+    "R09": {
+     "status": "yes",
+     "how": "MCP 插件，允许后才启用",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/README.md"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "引用标记可点开",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/chat/citation-panel.tsx"
+     ]
+    },
+    "R12": {
+     "status": "yes",
+     "how": "引用指到段落，点开侧栏看原文",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/chat/citation-panel.tsx"
+     ]
+    },
+    "R16": {
+     "status": "yes",
+     "how": "Studio 的一种成品",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/studio/studio-formats.ts"
+     ]
+    },
+    "R17": {
+     "status": "yes",
+     "how": "Studio 生成 Word、幻灯片、表格、网页、测验、播客等",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/studio/studio-formats.ts"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "在同一工作区继续对话",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/README.md"
+     ]
+    },
+    "R19": {
+     "status": "yes",
+     "how": "对成品下修改指令，每次生成一个可切换的版本",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/studio/refine-box.tsx",
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/studio/artifact-versions.ts"
+     ]
+    },
+    "R20": {
+     "status": "yes",
+     "how": "来源、对话和成品同在一个工作区",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/README.md"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "按成品格式下载",
+     "sources": [
+      "https://github.com/MODSetter/SurfSense/blob/5d9e1294f59d58e8f037072fff5501885380101c/surfsense_local/frontend/src/features/studio/studio-formats.ts"
+     ]
+    }
+   }
+  },
+  {
+   "id": "paper-qa",
+   "name": "PaperQA2",
+   "url": "https://github.com/Future-House/paper-qa",
+   "stars": 9820,
+   "tags": [
+    "开源",
+    "学术",
+    "CLI",
+    "Python"
+   ],
+   "summary": "面向论文的证据检索：先给每段证据打分，再据此作答",
+   "features": {
+    "R07": {
+     "status": "yes",
+     "how": "索引本机论文文件夹",
+     "sources": [
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/README.md"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "论文与临床试验",
+     "sources": [
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/src/paperqa/agents/tools.py"
+     ]
+    },
+    "R10": {
+     "status": "yes",
+     "how": "期刊质量与撤稿检查；每段证据有相关性分数",
+     "sources": [
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/src/paperqa/clients/journal_quality.py",
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/src/paperqa/clients/retractions.py"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "引用带页码",
+     "sources": [
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/src/paperqa/types.py"
+     ]
+    },
+    "R12": {
+     "status": "yes",
+     "how": "保留证据段落及其摘要",
+     "sources": [
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/src/paperqa/types.py"
+     ]
+    },
+    "R24": {
+     "status": "yes",
+     "how": "记录 token 与成本",
+     "sources": [
+      "https://github.com/Future-House/paper-qa/blob/c692d0dfeac4a0296599f7fe21a253a58b7ac12a/src/paperqa/types.py"
+     ]
+    }
+   }
+  },
+  {
+   "id": "vane",
+   "name": "Vane（原 Perplexica）",
+   "url": "https://github.com/ItzCrazyKns/Vane",
+   "stars": 38653,
+   "tags": [
+    "开源",
+    "搜索",
+    "本地",
+    "TypeScript"
+   ],
+   "summary": "自托管的答案引擎：过程和来源都摊开显示",
+   "features": {
+    "R03": {
+     "status": "yes",
+     "how": "推理、搜索、阅读分步展开",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/AssistantSteps.tsx"
+     ]
+    },
+    "R07": {
+     "status": "yes",
+     "how": "上传文件",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/MessageInputActions/Attach.tsx"
+     ]
+    },
+    "R08": {
+     "status": "yes",
+     "how": "网页、讨论、学术三类来源",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/MessageInputActions/Sources.tsx"
+     ]
+    },
+    "R11": {
+     "status": "yes",
+     "how": "编号引用，链接到来源",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/MessageBox.tsx"
+     ]
+    },
+    "R14": {
+     "status": "yes",
+     "how": "回答顶部列出来源卡片",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/MessageSources.tsx"
+     ]
+    },
+    "R18": {
+     "status": "yes",
+     "how": "回答后给出追问建议",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/app/api/suggestions/route.ts"
+     ]
+    },
+    "R19": {
+     "status": "partial",
+     "how": "可整篇重写",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/MessageActions/Rewrite.tsx"
+     ]
+    },
+    "R20": {
+     "status": "partial",
+     "how": "历史记录页",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/app/library/page.tsx"
+     ]
+    },
+    "R21": {
+     "status": "yes",
+     "how": "Markdown、PDF",
+     "sources": [
+      "https://github.com/ItzCrazyKns/Vane/blob/81b04e803e4b286f5be6b4a937d4d5904542b298/src/components/Navbar.tsx"
+     ]
+    }
+   }
+  },
+  {
+   "id": "loom",
+   "name": "Loom",
+   "self": true,
+   "tags": [
+    "桌面",
+    "本地",
+    "Swift"
+   ],
+   "summary": "用已安装的编码 Agent 调研项目与网页，文件引用能核对到行",
+   "features": {
+    "R02": {
+     "status": "yes",
+     "how": "可选“先列计划”；计划下方直接开始，或回复调整"
+    },
+    "R03": {
+     "status": "yes",
+     "how": "显示步骤与工具卡片"
+    },
+    "R04": {
+     "status": "partial",
+     "how": "可停止或排队下一条，不能中途改方向"
+    },
+    "R05": {
+     "status": "yes",
+     "how": "由后台服务运行，完成后系统通知"
+    },
+    "R07": {
+     "status": "yes",
+     "how": "只读访问所选项目"
+    },
+    "R08": {
+     "status": "yes",
+     "how": "全部、只看项目或只看网页，可限定网站"
+    },
+    "R10": {
+     "status": "partial",
+     "how": "核对文件行号，标出之后有改动的来源"
+    },
+    "R11": {
+     "status": "yes"
+    },
+    "R12": {
+     "status": "yes",
+     "how": "点文件引用，在旁边显示对应行"
+    },
+    "R13": {
+     "status": "yes",
+     "how": "报告旁显示目录，点击跳到章节"
+    },
+    "R14": {
+     "status": "yes",
+     "how": "报告下方列出引用的文件与网页"
+    },
+    "R15": {
+     "status": "yes",
+     "how": "“产品对比”报告附对照表：产品 × 功能"
+    },
+    "R18": {
+     "status": "yes",
+     "how": "在同一研究中继续提问"
+    },
+    "R20": {
+     "status": "yes",
+     "how": "资料库：按产品、标签和功能浏览，逐个查看做法"
+    },
+    "R21": {
+     "status": "yes",
+     "how": "报告存为 Markdown，资料库存为 JSON"
+    },
+    "R24": {
+     "status": "yes",
+     "how": "每回合 token、耗时与费用"
+    }
+   }
+  }
+ ]
+}

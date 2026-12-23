@@ -162,7 +162,7 @@ extension Store {
         }
         try rows(
           "UPDATE conversations SET title=? WHERE id=? AND title=''",
-          [String(question.prefix(68)), id])
+          [ConversationTitle.from(question), id])
         // Continuing an archived conversation brings it back to the list.
         try rows("UPDATE conversation_meta SET archived=0 WHERE conversation=? AND archived=1", [id])
       }

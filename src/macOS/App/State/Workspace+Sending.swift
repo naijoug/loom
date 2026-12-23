@@ -11,6 +11,12 @@ extension Workspace {
       guard unsentMessage == text else { return }
       unsent[draftKey]?.removeFirst()
     }
+    var text = text
+    if kind == .research {
+      let parsed = ResearchBrief.parse(text)
+      text = parsed.question
+      if parsed.brief != ResearchBrief() { brief = parsed.brief }
+    }
     draft = append && !draft.isEmpty ? draft + "\n\n" + text : text
     focusRequest += 1
   }
@@ -68,8 +74,9 @@ extension Workspace {
 
   func enqueue() {
     guard chatQueueSupported, let db, let id = selected, let c = item else { return }
-    let question = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !question.isEmpty else { return }
+    let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !typed.isEmpty else { return }
+    let question = briefed(typed)
     let change = modelChanges[id]
     if change != nil, !canPickChatModel {
       self.error = "后台暂不支持切换模型，请撤销选择后再排队。"
@@ -159,10 +166,13 @@ extension Workspace {
     }
   }
 
-  func send(retry: Turn? = nil) {
+  /// `text` sends that instead of the draft, which stays as it is.
+  func send(retry: Turn? = nil, text: String? = nil) {
     guard let db else { return }
-    let question = retry?.question ?? draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !question.isEmpty else { return }
+    let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard retry != nil || text != nil || !typed.isEmpty else { return }
+    let question = retry?.question ?? text ?? briefed(typed)
+    let fromDraft = retry == nil && text == nil
     do {
       let oldKey = draftKey
       guard selected == nil || item != nil else { throw LoomError("请重新选择要继续的会话。") }
@@ -185,7 +195,12 @@ extension Workspace {
       starting[id] = question
       let submittedDraft = drafts[oldKey]
       let editAtSubmission = draftEdits[id, default: 0]
-      if retry == nil { drafts[oldKey] = "" }
+      if fromDraft {
+        drafts[oldKey] = ""
+        // Kept under the conversation until the send succeeds, in case the draft comes back.
+        let used = briefs.removeValue(forKey: oldKey)
+        if kind == .research { briefs[id] = used }
+      }
       if creating {
         resetHistory()
         rememberAgent(c.agent)
@@ -205,9 +220,10 @@ extension Workspace {
               modelChange: change)
           }.value
           if change != nil { modelChanges[id] = nil }
+          if fromDraft { briefs[id] = nil }
         } catch {
           self.error = error.localizedDescription
-          if retry == nil, let submittedDraft {
+          if fromDraft, let submittedDraft {
             if draftEdits[id, default: 0] == editAtSubmission, drafts[id, default: ""].isEmpty {
               drafts[id] = submittedDraft
             } else {

@@ -1,0 +1,2017 @@
+{
+ "format": "loom-library/1",
+ "title": "ADE 工作台",
+ "summary": "管理多个编码 Agent 的桌面与终端工作台：怎样隔离工作区、展示改动、处理审批和并行任务。",
+ "updated": "2026-12-23",
+ "report": "ade-feature-report.md",
+ "groups": [
+  {
+   "id": "basic",
+   "title": "基础功能"
+  },
+  {
+   "id": "g1",
+   "title": "Git 与评审"
+  },
+  {
+   "id": "g2",
+   "title": "回合控制"
+  },
+  {
+   "id": "g3",
+   "title": "审批"
+  },
+  {
+   "id": "g4",
+   "title": "状态与可观测"
+  },
+  {
+   "id": "g5",
+   "title": "会话与资料"
+  },
+  {
+   "id": "g6",
+   "title": "可靠性"
+  },
+  {
+   "id": "g7",
+   "title": "自动化与编排"
+  },
+  {
+   "id": "g8",
+   "title": "集成与扩展"
+  },
+  {
+   "id": "g9",
+   "title": "跨设备与协作"
+  },
+  {
+   "id": "g10",
+   "title": "其他"
+  }
+ ],
+ "features": [
+  {
+   "id": "B1",
+   "title": "接入多个 Agent",
+   "group": "basic"
+  },
+  {
+   "id": "B2",
+   "title": "会话管理：新建、续聊、历史",
+   "group": "basic"
+  },
+  {
+   "id": "B3",
+   "title": "结构化消息流与工具活动显示",
+   "group": "basic"
+  },
+  {
+   "id": "B4",
+   "title": "工具审批与权限档位",
+   "group": "basic"
+  },
+  {
+   "id": "B5",
+   "title": "多会话并行",
+   "group": "basic"
+  },
+  {
+   "id": "B6",
+   "title": "项目 / 工作区",
+   "group": "basic"
+  },
+  {
+   "id": "B7",
+   "title": "模型选择",
+   "group": "basic"
+  },
+  {
+   "id": "B8",
+   "title": "内置终端",
+   "group": "basic"
+  },
+  {
+   "id": "A01",
+   "title": "Worktree 隔离",
+   "group": "g1"
+  },
+  {
+   "id": "A02",
+   "title": "Diff 审阅与行评论回送",
+   "group": "g1"
+  },
+  {
+   "id": "A03",
+   "title": "提交、推送与 PR",
+   "group": "g1"
+  },
+  {
+   "id": "A04",
+   "title": "CI 与评审意见回送 Agent",
+   "group": "g1"
+  },
+  {
+   "id": "A05",
+   "title": "AI 辅助评审",
+   "group": "g1"
+  },
+  {
+   "id": "A06",
+   "title": "回合中排队 / 引导",
+   "group": "g2",
+   "summary": "steer"
+  },
+  {
+   "id": "A07",
+   "title": "分叉、编辑早先消息",
+   "group": "g2"
+  },
+  {
+   "id": "A08",
+   "title": "检查点与回退",
+   "group": "g2"
+  },
+  {
+   "id": "A09",
+   "title": "侧问",
+   "group": "g2"
+  },
+  {
+   "id": "A10",
+   "title": "计划评审",
+   "group": "g2"
+  },
+  {
+   "id": "A11",
+   "title": "审批规则",
+   "group": "g3",
+   "summary": "白名单、本会话始终允许、超时"
+  },
+  {
+   "id": "A12",
+   "title": "模型自动审核档",
+   "group": "g3"
+  },
+  {
+   "id": "A13",
+   "title": "通知与注意力分级",
+   "group": "g4"
+  },
+  {
+   "id": "A14",
+   "title": "用量与额度",
+   "group": "g4"
+  },
+  {
+   "id": "A15",
+   "title": "错误归类与运行诊断",
+   "group": "g4"
+  },
+  {
+   "id": "A16",
+   "title": "全局状态总览",
+   "group": "g4",
+   "summary": "菜单栏、浮层、跨项目看板"
+  },
+  {
+   "id": "A17",
+   "title": "导入 / 发现原生 CLI 会话",
+   "group": "g5"
+  },
+  {
+   "id": "A18",
+   "title": "全局搜索",
+   "group": "g5"
+  },
+  {
+   "id": "A19",
+   "title": "项目知识与规格",
+   "group": "g5"
+  },
+  {
+   "id": "A20",
+   "title": "后台升级或重启不中断",
+   "group": "g6"
+  },
+  {
+   "id": "A21",
+   "title": "Agent 休眠与恢复",
+   "group": "g6"
+  },
+  {
+   "id": "A22",
+   "title": "终端界面与结构化聊天互相切换",
+   "group": "g6"
+  },
+  {
+   "id": "A23",
+   "title": "会话目标与自动继续",
+   "group": "g7"
+  },
+  {
+   "id": "A24",
+   "title": "定时任务与事件自动化",
+   "group": "g7"
+  },
+  {
+   "id": "A25",
+   "title": "多 Agent 编排、团队、工作流",
+   "group": "g7"
+  },
+  {
+   "id": "A26",
+   "title": "Agent 间消息",
+   "group": "g7"
+  },
+  {
+   "id": "A27",
+   "title": "多模型并跑",
+   "group": "g7"
+  },
+  {
+   "id": "A28",
+   "title": "把 App 能力开放给外部 Agent",
+   "group": "g8",
+   "summary": "CLI / SDK / MCP"
+  },
+  {
+   "id": "A29",
+   "title": "MCP 与技能管理",
+   "group": "g8"
+  },
+  {
+   "id": "A30",
+   "title": "自定义 Agent、预设",
+   "group": "g8"
+  },
+  {
+   "id": "A31",
+   "title": "并发配置隔离与多账号",
+   "group": "g8"
+  },
+  {
+   "id": "A32",
+   "title": "插件 / 扩展",
+   "group": "g8"
+  },
+  {
+   "id": "A33",
+   "title": "远程、Web、手机访问",
+   "group": "g9"
+  },
+  {
+   "id": "A34",
+   "title": "IM 渠道",
+   "group": "g9"
+  },
+  {
+   "id": "A35",
+   "title": "多人协作",
+   "group": "g9"
+  },
+  {
+   "id": "A36",
+   "title": "内置浏览器与预览",
+   "group": "g10"
+  },
+  {
+   "id": "A37",
+   "title": "项目脚本",
+   "group": "g10",
+   "summary": "setup、dev server"
+  },
+  {
+   "id": "A38",
+   "title": "任务看板与任务模型",
+   "group": "g10"
+  }
+ ],
+ "products": [
+  {
+   "id": "001",
+   "name": "T3 Code",
+   "url": "https://github.com/pingdotgg/t3code",
+   "note": "ade/001-t3code.md",
+   "stars": 95485,
+   "tags": [
+    "桌面",
+    "Web",
+    "移动",
+    "TypeScript"
+   ],
+   "summary": "从任意电脑或手机控制 Claude Code、Codex",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "**活动日志**：工具调用摘要可展开；显示模式：全部、隐藏成功、全部隐藏、Zen（只看提示和最终回复）；审批、提问、错误始终显示"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "四档。**四档权限**：Supervised / Auto-accept edits / Auto（交给 provider 的自动审核）/ Full access；按线程设置，项目可覆盖，管理策略可设上限；文档列出各 provider 的差异与回退（另见 A12）；**子 Agent 审批上浮**：子 Agent 的审批请求显示在父对话中，标出子 Agent 名称"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "**多仓库项目**：一个项目包含多个仓库"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**Git 与 PR**：每个线程可用 worktree；一键提交、推送、开 PR；`#` 引用 PR"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**Git 与 PR**：每个线程可用 worktree；一键提交、推送、开 PR；`#` 引用 PR"
+    },
+    "A06": {
+     "status": "yes",
+     "how": "**排队与引导**：工作中发送可选 Queue（服务端保存到下一回合）或 Steer（注入当前回合）；排队消息可立即发送、编辑、删除"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**编辑早先的提示**：只回退对话，或连同文件回退到该消息前的检查点（仅限 worktree 且无共享目录时）\n**跨 provider 交接**：中途换 provider 或 fork 时按预算转移历史：保留原始请求和最近回合，不截断新提示，省略部分可由 Agent 用工具读取"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**编辑早先的提示**：只回退对话，或连同文件回退到该消息前的检查点（仅限 worktree 且无共享目录时）"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "**推送 hook 确认**：低于 Full access 时，内置 PR 工具推送若会执行本地 git hook，每次都要确认，不提供「总是允许」"
+    },
+    "A12": {
+     "status": "yes",
+     "how": "**四档权限**：见上方基础功能 B4"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**定时任务、用量、语音、HTML 渲染**：配套功能"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**定时任务、用量、语音、HTML 渲染**：配套功能"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**多阶段工作流**：Labs 脚本工作流，支持多阶段执行和检查点恢复"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**外部 Agent 经 MCP 接入**：Claude Code / Codex / ChatGPT 通过 MCP 读线程、启动并发消息、看事件；首次连接需批准，有只读等权限级别"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "**多账号实例**：同一 Agent 用不同 `CLAUDE_CONFIG_DIR` 建多个实例"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**远程与移动端**：局域网、Tailscale、T3 Connect；iOS / Android；离线排队"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "**访客协作**：Labs 限定单个线程，访客输入需主人同意"
+    }
+   }
+  },
+  {
+   "id": "002",
+   "name": "Warp",
+   "url": "https://github.com/warpdotdev/warp",
+   "note": "ade/002-warp.md",
+   "stars": 66277,
+   "tags": [
+    "终端",
+    "Rust"
+   ],
+   "summary": "源自终端的 ADE",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "自带 + CLI。**第三方 CLI Agent 会话**：识别终端中运行的 Agent，显示状态、提问、工具使用；**内置 Agent 与执行配置**：自带 Agent、模型选择、执行权限配置（execution profiles）"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "partial",
+     "how": "blocks"
+    },
+    "B4": {
+     "status": "partial",
+     "how": "自带 Agent"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**Blocks**：每条命令及其输出是一个可选中、可分享、可作为 Agent 上下文的块"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**代码评审内容生成、块标题生成**：AI 辅助"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**用量统计**：`warp_harness_usage` 解析 Claude / Codex 用量"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**错误归类**：额度、限额、密钥、登录问题单独提示"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**后台任务提示**：Agent 停止时报告仍在运行的后台任务与定时唤醒\n**Agent 管理视图**：集中查看本机与云端 Agent 会话"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**事件与计划任务**：通过 CLI schedule 管理定时运行",
+     "sources": [
+      "https://github.com/warpdotdev/warp/blob/e66785261e56db054a56bdc265eb51831ff1ef0e/crates/warp_cli/src/schedule.rs"
+     ]
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**Warp Factories / 云 Agent**：云端流水线与环境"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**MCP、skills、规则**：统一管理"
+    }
+   }
+  },
+  {
+   "id": "003",
+   "name": "AionUi",
+   "url": "https://github.com/iOfficeAI/AionUi",
+   "note": "ade/003-aionui.md",
+   "stars": 34772,
+   "tags": [
+    "桌面",
+    "TypeScript"
+   ],
+   "summary": "面向 Claude Code、Codex、OpenCode 等 20+ CLI Agent 的 Cowork App",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "**自动检测 CLI Agent**：识别已安装的 CLI，统一界面；**内置 Agent**：无需安装 CLI，API key 即用"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "**YOLO 模式**：取决于所选 Agent"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "**并行会话**：多 Agent 各自上下文同时运行"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "**审批三选项**：允许 / 始终允许（同类型 + 同对象，当前会话内）/ 拒绝；30 分钟未响应自动拒绝（PRD 标注尚未实现）；停止时取消审批；多个请求依次显示"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**定时任务**：cron 无人值守运行"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**团队模式**：Leader 拆分任务，通过内置 Team MCP 委派给 Teammate；异步信箱共享结果；共享目录；每个 Agent 独立审批，侧栏显示待审批角标；沉默的成员自动标为失败"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "**团队模式**：Leader 拆分任务，通过内置 Team MCP 委派给 Teammate；异步信箱共享结果；共享目录；每个 Agent 独立审批，侧栏显示待审批角标；沉默的成员自动标为失败"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**统一 MCP 管理**：按各 Agent 能力注入或同步 MCP"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "**扩展**：主题、ACP 适配器、助手、技能"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**WebUI 与聊天平台**：浏览器、Telegram、飞书、钉钉、微信远程控制"
+    },
+    "A34": {
+     "status": "yes",
+     "how": "**WebUI 与聊天平台**：浏览器、Telegram、飞书、钉钉、微信远程控制"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**预览面板**：直接预览生成的文档、图片、网页"
+    }
+   }
+  },
+  {
+   "id": "004",
+   "name": "cmux",
+   "url": "https://github.com/manaflow-ai/cmux",
+   "note": "ade/004-cmux.md",
+   "stars": 29142,
+   "tags": [
+    "终端",
+    "Swift"
+   ],
+   "summary": "基于 Ghostty 的终端，竖向标签和 Agent 通知",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "任意 CLI"
+    },
+    "B2": {
+     "status": "partial",
+     "how": "恢复。**会话恢复**：按记录的启动参数和会话 ID 重新启动"
+    },
+    "B3": {
+     "status": "no",
+     "how": "原生界面"
+    },
+    "B4": {
+     "status": "partial",
+     "how": "Feed 与终端。Feed 可接收权限、计划和问题，见 socket 分派",
+     "sources": [
+      "https://github.com/manaflow-ai/cmux/blob/046874b34187e9a1b50eb6f49de60ea2d9b85bc6/docs/feed.md",
+      "https://github.com/manaflow-ai/cmux/blob/046874b34187e9a1b50eb6f49de60ea2d9b85bc6/Sources/TerminalController.swift#L1853"
+     ]
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**分屏**：横竖分屏"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**通知环与通知面板**：需要关注时面板出现蓝色描边、标签点亮；面板集中列出待处理通知，跳到最近未读\n**通知分类**：按「需要输入 / 权限 / 等待 / 完成 / 错误」分别受设置控制；识别否定句（「没有失败」不算失败）；不编造「需要你关注」文案"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**竖向标签元数据**：显示 git 分支、关联 PR 状态、工作目录、监听端口、最新通知文本"
+    },
+    "A21": {
+     "status": "yes",
+     "how": "**Agent 休眠**：后台空闲且可恢复的 Agent 超过上限时结束进程，回到标签时用保存的会话恢复；有后台任务时不休眠"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**事件与计划任务**：进程内事件触发通知、RPC、命令和 webhook，可限频"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**Claude Teams**：`cmux claude-teams` 把队友模式的成员开成原生分屏"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "**Agent 间消息**：`cmux agent message` 发给另一个工作区的 Agent，排队 → 送达 → 已读；等待人工答复时暂缓；正文前加「这不是操作者的指令」提示；可按全局、Agent、工作区关闭"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**CLI 与 socket API**：创建工作区、分屏、发送按键、打开 URL"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**SSH 工作区**：`cmux ssh` 远程工作区，浏览器流量走远端网络\n**云端工作区、iOS App**：云 VM，手机查看"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**内置浏览器**：可脚本化（移植 agent-browser）：可访问性树快照、点击、填表、执行 JS；可导入浏览器 cookie"
+    },
+    "A37": {
+     "status": "yes",
+     "how": "**自定义命令**：项目 `cmux.json` 中的命令出现在命令面板"
+    }
+   }
+  },
+  {
+   "id": "005",
+   "name": "Vibe Kanban",
+   "url": "https://github.com/BloopAI/vibe-kanban",
+   "note": "ade/005-vibe-kanban.md",
+   "stars": 28960,
+   "tags": [
+    "看板",
+    "Web",
+    "Rust"
+   ],
+   "summary": "用任务看板驱动 Claude Code、Codex 等",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "**多 Agent 执行器**：Claude、Codex、Gemini、Copilot、Amp、Cursor、OpenCode、Droid、Qwen 等"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "可选。**审批服务**：执行器把工具审批交给服务层"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**Issue → 工作区**：每个工作区一个分支、终端、dev server"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "**Diff 流与行内评论**：实时 diff，评论发给 Agent"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**停止时提醒提交**：Stop hook 检查未提交的改动\n**PR 生成与监视**：AI 写 PR 描述、监视 PR 状态"
+    },
+    "A06": {
+     "status": "yes",
+     "how": "**排队消息**：每个会话一个内存待发位，新消息覆盖旧消息"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**回到指定消息继续**：`--resume-session-at`"
+    },
+    "A10": {
+     "status": "yes",
+     "how": "**计划模式**：Claude plan 模式，退出后切换权限"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**通知**：`services` 中的通知服务"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**MCP 服务**：让外部 Agent 操作看板"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**云端与中继**：团队同步、远程访问"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**预览浏览器**：devtools、元素检查、设备模拟"
+    },
+    "A37": {
+     "status": "yes",
+     "how": "**Issue → 工作区**：每个工作区一个分支、终端、dev server\n**项目脚本**：setup、dev server、cleanup 脚本"
+    },
+    "A38": {
+     "status": "yes",
+     "how": "**看板 issue**：创建、排序、分配；个人或团队"
+    }
+   }
+  },
+  {
+   "id": "006",
+   "name": "Happy",
+   "url": "https://github.com/slopus/happy",
+   "note": "ade/006-happy.md",
+   "stars": 25026,
+   "tags": [
+    "移动",
+    "桌面",
+    "Swift"
+   ],
+   "summary": "一个 App 编排 Claude、Codex、Grok",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "**多模型、子 Agent 委派**：每个任务选合适的模型"
+    },
+    "B8": {
+     "status": "partial",
+     "how": "包装"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "Codex 线程分叉",
+     "sources": [
+      "https://github.com/slopus/happy/blob/104ff1e33f29883853076e8ec6a2077bf186b664/packages/happy-cli/src/codex/codexThreadFork.ts"
+     ]
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**手机端**：查看会话、发消息、审批、推送"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**本地 ↔ 远程模式切换**：同一会话在原生 TUI 与程序驱动之间来回"
+    },
+    "A23": {
+     "status": "partial",
+     "how": "只显示 goal 状态\n**Claude goal 状态**：从会话 JSONL 读取 goal 状态"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**手机端**：查看会话、发消息、审批、推送\n**端到端加密同步**：中继只见密文"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "**多人会话**：邀请他人观看和操控"
+    }
+   }
+  },
+  {
+   "id": "007",
+   "name": "opcode",
+   "url": "https://github.com/winfunc/opcode",
+   "note": "ade/007-opcode.md",
+   "stars": 22496,
+   "tags": [
+    "桌面",
+    "TypeScript"
+   ],
+   "summary": "Claude Code GUI：自定义 Agent、会话管理、后台 Agent",
+   "features": {
+    "B1": {
+     "status": "no",
+     "how": "仅 Claude"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "no",
+     "how": "跳过权限"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "**后台运行与执行历史**：Agent 在独立进程运行，记录日志、用时和 token"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "no"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**检查点与时间线**：任意消息处建检查点，分支时间线、恢复、从检查点分叉、检查点间 diff"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**检查点与时间线**：任意消息处建检查点，分支时间线、恢复、从检查点分叉、检查点间 diff"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**用量与花费统计**：解析 JSONL 中的 usage，按模型、项目、日期汇总并按价格表估算成本"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**项目与会话浏览**：扫描 `~/.claude/projects/`，按项目列出历史会话、首条消息和时间，可续聊"
+    },
+    "A19": {
+     "status": "yes",
+     "how": "**CLAUDE.md 编辑**：扫描项目中的 CLAUDE.md，内置编辑和预览"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**MCP 管理**：列表、添加、导入 Claude Desktop 配置、连通测试\n**Slash 命令管理**：读取并编辑自定义 slash 命令"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**自定义 Agent（CC Agents）**：名称、图标、系统提示、模型、读写/网络权限；保存为 `.opcode.json`，可导入导出"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**Web 远程模式**：浏览器/手机访问同一后端"
+    }
+   }
+  },
+  {
+   "id": "008",
+   "name": "Paradev",
+   "url": "https://github.com/ParadevAI/Paradev",
+   "note": "ade/008-paradev.md",
+   "stars": 17341,
+   "tags": [
+    "桌面",
+    "TypeScript"
+   ],
+   "summary": "开源 Codex App / Conductor 替代，并行编排 Agent",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "任意 CLI。**多 Agent**：Claude Code、Codex、OpenCode、Gemini、Cursor Agent 等任意 CLI"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "partial"
+    },
+    "B4": {
+     "status": "partial",
+     "how": "Chat 与终端。支持的 Agent 可在聊天中点击批准或拒绝，其他 CLI 使用原生界面"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**并行 worktree 工作区**：每任务独立 worktree + 分支 + 终端；明确说明 worktree 不隔离进程"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "**Diff 查看器**：查看、评论、直接编辑；选中 diff 行发给 Agent"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**PR 检查与合并**：应用内看检查状态、合并"
+    },
+    "A06": {
+     "status": "yes",
+     "how": "**中途引导和排队**：聊天默认尝试引导，无法接收则排队。快捷键可临时反转。适配器会在压缩完成后重新检查回合状态。",
+     "sources": [
+      "https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/apps/docs/content/docs/chat.mdx#L36",
+      "https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/packages/chat-runtime/src/harness/acp/acpAdapter.ts#L650"
+     ]
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**原生分叉**：按 Agent 配置组合分叉参数，原会话保持运行",
+     "sources": [
+      "https://github.com/ParadevAI/Paradev/blob/1ec7b86c304bb783b136dcc67abd91ca970f46a0/packages/host-service/src/trpc/router/agents/agents.ts#L97"
+     ]
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**Agent 状态与提醒**：侧栏指示、完成提示音、Dock 角标、托盘"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "**升级不中断终端**：pty-daemon 升级时把 PTY master fd 交给新进程，见「底层与通信」"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**终端与聊天互换**：支持的 CLI 可切到 Chat 复用原会话；未达到所需版本时显示升级提示"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**自动化**：定时或事件触发（评审请求、Slack、Linear、Sentry、webhook），每次运行开一个工作区"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**CLI / SDK / MCP**：外部程序与 Agent 可创建工作区、启动 Agent、读终端"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "**插件**：扩展面板与命令"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**云端工作区**：每个工作区一台云机器\n**移动端**：iOS / Android 跟进、看 diff、合并"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**内置浏览器**：自动发现工作区端口；Design 模式点选元素交给 Agent；Agent 可操作页面"
+    },
+    "A37": {
+     "status": "yes",
+     "how": "**终端脚本**：项目定义的 setup / run 脚本"
+    }
+   }
+  },
+  {
+   "id": "009",
+   "name": "Plannotator",
+   "url": "https://github.com/backnotprop/plannotator",
+   "note": "ade/009-plannotator.md",
+   "stars": 17126,
+   "tags": [
+    "计划",
+    "审阅",
+    "TypeScript"
+   ],
+   "summary": "计划标注、代码审阅，一键把反馈发回 Agent",
+   "features": {
+    "B1": {
+     "status": "no",
+     "how": "评审层"
+    },
+    "B4": {
+     "status": "partial",
+     "how": "计划"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "**代码评审**：本地改动或远程 PR；行评论和建议代码发回 Agent；支持 Git、GitButler、jj、Perforce、GitHub、GitLab"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**引导式评审**：Agent 把大 diff 按重要性分章节，每章概述配原始 diff"
+    },
+    "A10": {
+     "status": "yes",
+     "how": "**计划评审**：拦截 `ExitPlanMode`，人批注后批准或退回\n**文档 / 消息批注**：对计划、规格、Agent 回复逐段评论后发回"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**事件与计划任务**：Inbox Routines 按计划启动 Agent 并把结果送入原线程"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**Inbox**：Agent 留下问题、文件、评审，不阻塞；人一次性回复，作为下一回合输入"
+    }
+   }
+  },
+  {
+   "id": "010",
+   "name": "cc-haha",
+   "url": "https://github.com/NanmiCoder/cc-haha",
+   "note": "ade/010-cc-haha.md",
+   "stars": 15793,
+   "tags": [
+    "桌面",
+    "TypeScript"
+   ],
+   "summary": "Claude Code / Agent 桌面工作台：多 Agent、worktree、diff、技能市场",
+   "features": {
+    "B1": {
+     "status": "partial"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "**会话活动面板**：任务进度、后台任务、SubAgent、来源"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "五档。**五档权限模式**：从「询问」到「跳过」，危险命令、工具、AI 反问都在桌面端审批"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "**多会话工作台**：标签页、项目切换、终端入口、会话历史"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "**多模型供应商**：官方账号、第三方 API 预设、本地模型"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**分支 / Worktree 启动**：新会话选择分支，决定当前工作树还是隔离 Worktree"
+    },
+    "A02": {
+     "status": "partial",
+     "how": "只看 diff\n**逐文件 Diff，整轮撤销**：右栏列出本轮改动，可整轮回滚"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**逐文件 Diff，整轮撤销**：右栏列出本轮改动，可整轮回滚"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**定时任务与用量统计**：独立会话执行计划任务；本机 Token 趋势"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**模型请求追踪**：本地记录每轮请求的状态与耗时，定位卡死或失败的调用"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "**全局搜索**：Cmd+K 全文搜索所有会话并跳到命中位置"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**定时任务与用量统计**：独立会话执行计划任务；本机 Token 趋势"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**SubAgent、Agent Teams、Workflow**：可视化创建子 Agent、团队泳道、模型编写的编排脚本"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**MCP 图形化管理、技能市场**：三种传输、三种作用域；第三方技能"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**SubAgent、Agent Teams、Workflow**：可视化创建子 Agent、团队泳道、模型编写的编排脚本"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**手机 App、H5、IM**：扫码连接，审批、回答、派任务、停止"
+    },
+    "A34": {
+     "status": "yes",
+     "how": "**手机 App、H5、IM**：扫码连接，审批、回答、派任务、停止"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "内置浏览器、图片生成、Computer Use、桌面宠物"
+    }
+   }
+  },
+  {
+   "id": "011",
+   "name": "Agent Orchestrator",
+   "url": "https://github.com/OrchestratorInc/agent-orchestrator",
+   "note": "ade/011-agent-orchestrator.md",
+   "stars": 15734,
+   "tags": [
+    "桌面",
+    "移动",
+    "TypeScript"
+   ],
+   "summary": "从任务到合并 PR，规划、运行和监督一组 Agent",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "**ACP 与多种 harness**：Claude、Codex、Gemini、Amp、Pi 等，另有 ACP 绑定"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "**无项目会话**：项目外的聊天"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "**中途换 Agent / 模型 / 推理强度**：会话内切换"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**编排 Agent**：主 Agent 拆分任务、启动 worker、汇总"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**CI / 评审回送**：失败检查、评审意见、冲突回送给对应 worker"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "**CI / 评审回送**：失败检查、评审意见、冲突回送给对应 worker"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**评审 Agent**：PR 在人工之前先由 Agent 评审"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**Claude 会话分叉**：Chat 模式的 Claude ACP 驱动支持分叉，",
+     "sources": [
+      "https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/adapters/chatdriver/claudeacp/fork_session.go"
+     ]
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**移动端**：推送提问与审批，回复、批准、打开终端、启动 worker"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**会话看板**：按 Agent 状态、PR、CI、评审自动分道，需要人的排在最前"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "**重启不中断回合**：provider host 独立于 daemon，见「底层与通信」"
+    },
+    "A21": {
+     "status": "yes",
+     "how": "**Chat 休眠**：满足条件时停止空闲会话的 provider host，打开、发送时唤醒"
+    },
+    "A22": {
+     "status": "yes",
+     "how": "**TUI ↔ Chat 切换**：同一会话在终端 UI 和结构化聊天之间交接"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**事件与计划任务**：由 daemon 调度重复或外部触发的会话",
+     "sources": [
+      "https://github.com/OrchestratorInc/agent-orchestrator/blob/b7b948156ae3f374fba6c6b3603c24902f06e505/backend/internal/service/automation/scheduler.go"
+     ]
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**编排 Agent**：主 Agent 拆分任务、启动 worker、汇总"
+    },
+    "A28": {
+     "status": "yes",
+     "how": "**MCP 服务**：daemon 内置 `mcpserver`，供 Agent 调用"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**移动端**：推送提问与审批，回复、批准、打开终端、启动 worker"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**每个 worker 一个浏览器**：预览与测试应用"
+    }
+   }
+  },
+  {
+   "id": "012",
+   "name": "CloudCLI",
+   "url": "https://github.com/siteboon/claudecodeui",
+   "note": "ade/012-cloudcli.md",
+   "stars": 14966,
+   "tags": [
+    "Web",
+    "移动",
+    "TypeScript"
+   ],
+   "summary": "CloudCLI：网页和手机管理 Claude Code、Codex 等会话",
+   "features": {
+    "B1": {
+     "status": "yes"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "**模型目录**：内置精选模型与用户自定义模型合并"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**内置终端**：浏览器中的 PTY shell"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**Worktree**：列出、创建、删除 worktree"
+    },
+    "A02": {
+     "status": "partial",
+     "how": "**Git 面板**：status、diff、暂存、提交、AI 生成提交信息、分支、fetch/pull/push、撤销"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**Git 面板**：status、diff、暂存、提交、AI 生成提交信息、分支、fetch/pull/push、撤销"
+    },
+    "A06": {
+     "status": "yes",
+     "how": "**回合中插话**：把用户消息投递进正在运行的回合，模型在下一个工具调用边界读取"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**会话分叉**：把对话截到某条消息，生成新的原生 provider 会话"
+    },
+    "A09": {
+     "status": "yes",
+     "how": "**侧问（side question）**：回合进行中另开一个分叉问一个问题，不打断主回合"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**运行通知**：桌面通知与 Webhook（回合结束、等待审批）"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**认证状态**：每个 provider 报告登录状态"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**后台任务列表**：列出回合结束后仍在运行的后台任务，可单独停止"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**原生会话自动发现**：同步 Claude、Codex、Cursor、OpenCode 本机已有会话，在 UI 中续聊"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**定时消息**：预约在某时刻向会话发送消息"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**MCP / Skills 管理**：读写各 CLI 的配置\n**工具开关**：Claude 工具默认全部禁用，用户逐项开启"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "**插件系统**：插件可加标签页和后端服务"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**Web 与移动端**：自托管 Web / 移动端，另有桌面伴侣 App 与云托管版"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**浏览器任务**：打开受控浏览器会话做调研或测试"
+    }
+   }
+  },
+  {
+   "id": "013",
+   "name": "OpenChamber",
+   "url": "https://github.com/openchamber/openchamber",
+   "note": "ade/013-openchamber.md",
+   "stars": 13657,
+   "tags": [
+    "桌面",
+    "Web",
+    "TypeScript"
+   ],
+   "summary": "基于 OpenCode 的 ADE",
+   "features": {
+    "B1": {
+     "status": "no",
+     "how": "仅 OpenCode"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "三档。**权限三档**：Ask every time / Safety net（模型审核常规操作）/ Accept everything；只改变谁回答 ask，不解除 deny；会话中途可切换（另见 A12）"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**Worktree 会话**：新分支、已有分支、从 PR/issue 创建；Quick worktree 自动命名后重命名分支；自定义创建命令（写时复制工具）"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**GitHub 流程**：从 issue/PR 开会话，回送失败检查与评审意见，更新或合并 PR"
+    },
+    "A04": {
+     "status": "yes",
+     "how": "**GitHub 流程**：从 issue/PR 开会话，回送失败检查与评审意见，更新或合并 PR"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**Changes Walkthrough**：AI 把 diff 分组排序成「站点」，标注关键改动 / 背景，并列出决策、成本、限制、未测试等观察；与 Review 分开"
+    },
+    "A12": {
+     "status": "yes",
+     "how": "**权限三档**：见上方基础功能 B4"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**通知、主题、语音、技能目录、MCP**：常规配套"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**用量与额度**：各 provider 当前窗口用量、按模型拆分、消耗速度；可选给 Agent 读取的用量工具"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**跨项目状态总览**：工作中 / 等待 / 完成 / 失败、待审批、定时任务、额度、token 与费用；会话文件夹"
+    },
+    "A19": {
+     "status": "yes",
+     "how": "**项目知识面板**：项目级笔记、待办、计划；钉住的笔记加入当前会话上下文；待办可一键派给新会话 / worktree"
+    },
+    "A23": {
+     "status": "yes",
+     "how": "**Session Goals**：把一条提示设为目标；每回合后用小模型审核「继续 / 完成 / 卡住」，自动发送继续提示；有 token 预算、续跑次数上限、出错即停；停止按钮永远优先"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**定时任务**：一次、每日、每周、cron；可与 Goals 组合"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**多阶段工作流**：脚本运行多个 Agent 并暂停提问，持久保存运行。默认关闭",
+     "sources": [
+      "https://github.com/openchamber/openchamber/blob/aa45f5e7b1a1c4f6caa1c581e027b3f7250bf087/packages/web/server/lib/workflows/store.ts"
+     ]
+    },
+    "A27": {
+     "status": "yes",
+     "how": "**Multi-run**：同一提示发给最多 5 个模型，可各自独立 worktree；单个启动失败不影响其他\n**Fusion**：合并多次运行中最好的部分到新会话"
+    },
+    "A29": {
+     "status": "yes",
+     "how": "**通知、主题、语音、技能目录、MCP**：常规配套"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**跨设备继续**：Desktop、Web/PWA、VS Code、iOS、Android 打开同一会话，可重新连接运行中的终端\n**把会话移到另一台机器**：move-session-to-machine"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**预览与元素拾取**：应用预览，点选元素把截图、样式、位置、浏览器错误发给 Agent"
+    }
+   }
+  },
+  {
+   "id": "014",
+   "name": "HumanLayer",
+   "url": "https://github.com/humanlayer/humanlayer",
+   "note": "ade/014-humanlayer.md",
+   "stars": 13024,
+   "tags": [
+    "多人工作区",
+    "TypeScript"
+   ],
+   "summary": "多人协作的编码 Agent 工作区",
+   "features": {
+    "B1": {
+     "status": "partial",
+     "how": "Claude、Codex"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "白名单"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**多仓库 worktree**：一次为多个兄弟仓库建 worktree"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "**Diff 评审与行内评论**：变更文件树，全屏 diff，评论回送给 Agent"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "**审批白名单**：产物目录读写、特定命令前缀、评论 MCP 工具自动放行"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**用量统计**：统计 token 使用"
+    },
+    "A19": {
+     "status": "yes",
+     "how": "**任务产物同步**：研究、设计、计划文档存为任务文件，可在线评论"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**自动化会话**：`humanlayer automation run` 在 CI 中运行一个会话"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**RPI 工作流**：问题 → 调研 → 设计讨论 → 结构大纲 → 实现 → PR；另有 PRD/TDD、Oneshot、Freeform\n**工作流 skills**：`/rpi:create-research` 等成对的 create / iterate 命令"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**远程 daemon 与无头运行**：Linux / Windows / 私网主机；只用远程主机"
+    },
+    "A35": {
+     "status": "yes",
+     "how": "**多人同时输入**：多个成员在同一个会话中提示"
+    },
+    "A37": {
+     "status": "yes",
+     "how": "**setup 命令与文件复制**：新 worktree 自动运行 `bun install`，复制 `.env` 等"
+    },
+    "A38": {
+     "status": "yes",
+     "how": "**任务 > 会话两层模型**：一个任务下多个阶段会话，共享产物与评论"
+    }
+   }
+  },
+  {
+   "id": "015",
+   "name": "Ekko Studio",
+   "url": "https://github.com/EKKOLearnAI/ekko-studio",
+   "note": "ade/015-ekko-studio.md",
+   "stars": 11933,
+   "tags": [
+    "通用工作台",
+    "TypeScript"
+   ],
+   "summary": "多 Agent 对话、编码、可视化流程",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "**多 Agent 运行时**：Claude Code、Codex、Pi、OpenCode、Qwen、Kimi、Copilot CLI、Cursor、Antigravity 等，内置 Agent Manager 安装与更新；**发送前选择 Agent、工作区、权限模式**：并记住上次的选择"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "**任务卡片**：实时步骤进度、审批、澄清问题"
+    },
+    "B4": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**Web 终端、文件浏览器、Agent 浏览器**："
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**每回合用量**：Token、缓存命中、估算费用、生成速度；部分运行时显示上下文用量与压缩"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "**会话搜索**：Ctrl+K 搜索本地会话库"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**BOT 助手、IM 渠道、计划任务**：10 个平台"
+    },
+    "A25": {
+     "status": "yes",
+     "how": "**可视化工作流**：有向边、条件、成功 / 失败路由、循环、审批关口"
+    },
+    "A26": {
+     "status": "yes",
+     "how": "**群聊**：多个 Agent 在同一房间对话"
+    },
+    "A31": {
+     "status": "yes",
+     "how": "**按会话隔离配置目录**：scoped 模式为每个会话设置独立配置目录，见「底层与通信」"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "**插件中心**：增加 Agent、工具、页面"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**Web、自托管与手机**：桌面或 Web 打开，npm / Docker 自托管，手机端跟进"
+    },
+    "A34": {
+     "status": "yes",
+     "how": "**BOT 助手、IM 渠道、计划任务**：10 个平台"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**生成文件预览**：HTML、PDF、Office、图片、Markdown"
+    }
+   }
+  },
+  {
+   "id": "016",
+   "name": "Claude Squad",
+   "url": "https://github.com/smtg-ai/claude-squad",
+   "note": "ade/016-claude-squad.md",
+   "stars": 8960,
+   "tags": [
+    "TUI",
+    "Go"
+   ],
+   "summary": "管理多个终端 Agent",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "任意命令"
+    },
+    "B2": {
+     "status": "partial",
+     "how": "**带初始提示创建**：`N` 新建时直接附第一条指令"
+    },
+    "B3": {
+     "status": "no"
+    },
+    "B4": {
+     "status": "no",
+     "how": "**AutoYes**：自动接受所有提示，含后台守护"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "tmux"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**一任务一 worktree**：自动建分支和 worktree，记录 base commit，实例间互不干扰\n**暂停 / 恢复**：提交后释放 worktree 但保留分支，节省磁盘\n**从已有分支创建**：分支选择器，支持搜索远程分支"
+    },
+    "A02": {
+     "status": "partial",
+     "how": "**预览 / Diff 双标签**：选中实例时右侧在终端预览和相对 base 的 diff 之间切换，附增删统计"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**提交并推送**：`s` 一键 commit + push，可打开分支页面"
+    },
+    "A30": {
+     "status": "yes",
+     "how": "**Profiles**：多套启动命令，新建时左右切换"
+    }
+   }
+  },
+  {
+   "id": "017",
+   "name": "ThinkRail",
+   "url": "https://github.com/JetBrains/thinkrail",
+   "note": "ade/017-thinkrail.md",
+   "stars": 8588,
+   "tags": [
+    "IDE",
+    "TypeScript"
+   ],
+   "summary": "越用越好的 Agentic IDE",
+   "features": {
+    "B1": {
+     "status": "no",
+     "how": "仅 pi"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "**多会话**：每个工作区多个聊天、各自模型；评审草稿可发给指定聊天"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "**无项目聊天**：每个聊天一个临时目录"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "**自定义模型服务**：OpenAI 兼容端点"
+    },
+    "B8": {
+     "status": "yes"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**Worktree 工作区**：每个工作区一个分支；PR 合并或关闭后，或静默一周后「沉降」，再次使用时恢复；可设天数后提示删除"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**分支与 PR 状态**：顶栏显示与 `origin` 的差距和 PR 状态；可发布、推送、生成 PR 描述；看 CI 与评审结论、合并"
+    },
+    "A05": {
+     "status": "yes",
+     "how": "**评审他人 PR**：`/skill:reviewing-a-pr` 选择开放 PR 建工作区评审"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**Insights**：分析过往会话的表现"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "**全局搜索面板**：`⌘K` 搜聊天及消息、工作区、文件、规格、计划，带预览"
+    },
+    "A19": {
+     "status": "yes",
+     "how": "**规格图**：`SPEC.md` 图谱，Agent 用 `spec_*` 工具读、搜、维护；只读规格视图\n**产物目录**：Agent 产出（设计、图、报告）默认写到 git 忽略的 `.thinkrail/context/`"
+    },
+    "A32": {
+     "status": "yes",
+     "how": "**扩展系统**：安装 pi 包或 ThinkRail 扩展（server + web 两半）"
+    },
+    "A33": {
+     "status": "yes",
+     "how": "**手机访问**：移动优先的 Web 客户端，经 Tailscale 连接"
+    }
+   }
+  },
+  {
+   "id": "018",
+   "name": "Morph Code",
+   "url": "https://github.com/anymorph-ai/morph-code",
+   "note": "ade/018-morph-code.md",
+   "stars": 4061,
+   "tags": [
+    "桌面",
+    "Swift"
+   ],
+   "summary": "SwiftUI + Go 的 Agent 工作室：网页预览、worktree、PTY 终端",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "**内置 Agent 与自定义 provider**：API key、OpenAI/Anthropic 兼容端点"
+    },
+    "B2": {
+     "status": "yes"
+    },
+    "B3": {
+     "status": "yes"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "三档 + 规则。**审批卡片 + 规则**：行内审批、命令前缀白名单、Allow/Ask/Deny 规则、Plan / Default / Full Access 三档（另见 A11）"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "**多线程 + worktree 并行**：多仓库、多 worktree 同时运行独立线程（另见 A01）"
+    },
+    "B6": {
+     "status": "yes"
+    },
+    "B7": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "**PTY 终端**：每个项目或 worktree 的交互 shell，可分屏"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "**多线程 + worktree 并行**：见上方基础功能 B5"
+    },
+    "A02": {
+     "status": "partial",
+     "how": "**Git 面板**：行内 hunk diff、暂存/撤销 hunk、提交、分支、worktree、`gh` PR 检查与日志"
+    },
+    "A03": {
+     "status": "yes",
+     "how": "**Git 面板**：行内 hunk diff、暂存/撤销 hunk、提交、分支、worktree、`gh` PR 检查与日志\n**PR 监视**：跟踪 PR 检查状态"
+    },
+    "A06": {
+     "status": "yes",
+     "how": "**追问排队**：回合进行中输入的消息进入队列托盘，依次发送\n**回合中引导（steer）**：`POST /threads/{id}/steer`，消息经 stdin 送进运行中的 Claude 回合"
+    },
+    "A07": {
+     "status": "yes",
+     "how": "**线程分叉**：原生 fork（Claude `--fork-session`、Codex、agy）"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "**每回合检查点与回退**：列出回合改动的文件，一键还原"
+    },
+    "A09": {
+     "status": "yes",
+     "how": "**侧聊（Side Chat）**：从父线程会话分叉出只读子线程提问，不影响父线程；可转为独立线程"
+    },
+    "A11": {
+     "status": "yes",
+     "how": "**审批卡片 + 规则**：见上方基础功能 B4"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**菜单栏**：MenuBarExtra 显示状态"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**CLI 会话导入**：导入本机 Claude Code / Codex 会话（⌘⇧I）"
+    },
+    "A20": {
+     "status": "yes",
+     "how": "**重启后自动续跑**：优雅退出时暂停回合，新 daemon 自动续跑，崩溃续跑有次数上限，见「底层与通信」"
+    },
+    "A24": {
+     "status": "yes",
+     "how": "**定时运行**：RRULE 定时任务"
+    },
+    "A36": {
+     "status": "yes",
+     "how": "**网页预览**：内置 WKWebView：视口切换、元素拾取、截图到输入框、Console/Network"
+    }
+   }
+  },
+  {
+   "id": "019",
+   "name": "Open Island",
+   "url": "https://github.com/Octane0411/open-vibe-island",
+   "note": "ade/019-open-vibe-island.md",
+   "stars": 2123,
+   "tags": [
+    "macOS 控制中心",
+    "Swift"
+   ],
+   "summary": "监控会话、审批操作、一键跳回",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "旁观"
+    },
+    "B2": {
+     "status": "partial",
+     "how": "发现"
+    },
+    "B3": {
+     "status": "no"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "浮层审批。**浮层审批与提问**：权限请求直接在浮层允许/拒绝（另见 A13）"
+    },
+    "B5": {
+     "status": "yes"
+    },
+    "B8": {
+     "status": "no",
+     "how": "外部"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "**通知音**：可配置系统提示音\n**子 Agent 生命周期**：显示子 Agent 开始和结束\n**浮层审批与提问**：见上方基础功能 B4"
+    },
+    "A14": {
+     "status": "yes",
+     "how": "**用量面板**：Claude、Codex 额度与用量"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "**hook 安装 / 卸载 / 健康检查**：写入各 Agent 配置；检查过期路径和第三方 hook 冲突"
+    },
+    "A16": {
+     "status": "yes",
+     "how": "**全局会话总览**：刘海浮层列出所有 Agent 会话及状态"
+    },
+    "A17": {
+     "status": "yes",
+     "how": "**外部会话发现**：从 `~/.claude/projects/` 等 transcript 和 `ps`/`lsof` 进程发现活跃会话"
+    }
+   }
+  },
+  {
+   "id": "loom",
+   "name": "Loom",
+   "self": true,
+   "tags": [
+    "桌面",
+    "Swift"
+   ],
+   "summary": "macOS 原生客户端，经后台服务 loomd 驱动已安装的各个 Agent",
+   "features": {
+    "B1": {
+     "status": "yes",
+     "how": "Codex 走 app-server，Claude Code 走 stream-json，OpenCode 走 ACP 或 run，另支持登记通用 ACP Agent"
+    },
+    "B2": {
+     "status": "yes",
+     "how": "loomd 把会话存入 SQLite，App 与 CLI 共用"
+    },
+    "B3": {
+     "status": "yes",
+     "how": "各 Agent 的事件统一成消息、工具卡片与审批"
+    },
+    "B4": {
+     "status": "yes",
+     "how": "三档权限加自动审核，审批卡片在对话中处理"
+    },
+    "B5": {
+     "status": "yes",
+     "how": "每个会话独立运行，侧栏显示状态"
+    },
+    "B6": {
+     "status": "yes",
+     "how": "项目即工作目录，对话按项目分组"
+    },
+    "B7": {
+     "status": "yes",
+     "how": "从各 CLI 读取模型列表，可搜索"
+    },
+    "B8": {
+     "status": "yes",
+     "how": "终端页，可分离窗口"
+    },
+    "A01": {
+     "status": "yes",
+     "how": "新对话可选新建 Worktree；对话标题与侧栏都显示名称和分支；可合并回主分支、移除后保留分支再恢复"
+    },
+    "A02": {
+     "status": "yes",
+     "how": "改动面板按文件显示 diff，选中一行写评论，合并成一条消息发给 Agent"
+    },
+    "A03": {
+     "status": "partial",
+     "how": "可提交选中的改动；没有推送与 PR"
+    },
+    "A04": {
+     "status": "no"
+    },
+    "A05": {
+     "status": "no"
+    },
+    "A06": {
+     "status": "partial",
+     "how": "loomd 保存下一轮消息，当前回合正常结束后投递；没有回合中引导"
+    },
+    "A07": {
+     "status": "partial",
+     "how": "可把早先的消息填回输入框重发；没有会话分叉"
+    },
+    "A08": {
+     "status": "yes",
+     "how": "每回合前后记录 Git 树，可撤销和重做一个回合的文件改动"
+    },
+    "A09": {
+     "status": "no"
+    },
+    "A10": {
+     "status": "no"
+    },
+    "A11": {
+     "status": "no"
+    },
+    "A12": {
+     "status": "yes",
+     "how": "“自动审核”档由模型判断"
+    },
+    "A13": {
+     "status": "yes",
+     "how": "侧栏关注状态、系统通知内允许或拒绝、Dock 角标"
+    },
+    "A14": {
+     "status": "partial",
+     "how": "每回合 token、上下文、耗时与费用；没有额度"
+    },
+    "A15": {
+     "status": "yes",
+     "how": "每回合失败分类，`loom agent doctor` 诊断"
+    },
+    "A16": {
+     "status": "partial",
+     "how": "菜单栏列出待处理会话与审批数"
+    },
+    "A17": {
+     "status": "no"
+    },
+    "A18": {
+     "status": "yes",
+     "how": "侧栏搜索对话标题与内容"
+    },
+    "A19": {
+     "status": "partial",
+     "how": "Research 报告与产品资料库；没有通用知识库"
+    },
+    "A20": {
+     "status": "partial",
+     "how": "重启后标为中断，下一回合续接"
+    },
+    "A21": {
+     "status": "partial",
+     "how": "空闲 5 分钟回收进程"
+    },
+    "A22": {
+     "status": "no",
+     "how": "终端页与 Chat 分开"
+    },
+    "A23": {
+     "status": "no"
+    },
+    "A24": {
+     "status": "no"
+    },
+    "A25": {
+     "status": "no"
+    },
+    "A26": {
+     "status": "no"
+    },
+    "A27": {
+     "status": "no"
+    },
+    "A28": {
+     "status": "partial",
+     "how": "`loom` CLI 可供其他 Agent 调用"
+    },
+    "A29": {
+     "status": "no",
+     "how": "不采用：Chat 禁用 MCP，以保持权限可控"
+    },
+    "A30": {
+     "status": "partial",
+     "how": "Agent 设置"
+    },
+    "A31": {
+     "status": "no"
+    },
+    "A32": {
+     "status": "no"
+    },
+    "A33": {
+     "status": "no"
+    },
+    "A34": {
+     "status": "no"
+    },
+    "A35": {
+     "status": "no"
+    },
+    "A36": {
+     "status": "no"
+    },
+    "A37": {
+     "status": "yes",
+     "how": "项目检查：保存测试、构建命令，回合后手动或自动运行，失败可交回 Agent"
+    },
+    "A38": {
+     "status": "no",
+     "how": "对话按项目组织"
+    }
+   }
+  }
+ ]
+}

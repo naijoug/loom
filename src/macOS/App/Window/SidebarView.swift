@@ -62,6 +62,12 @@ struct SidebarView: View {
         Kind.research.title, symbol: "doc.text.magnifyingglass", id: "section-research",
         selected: workspace.page == .conversations && workspace.kind == .research
       ) { workspace.change(.research) }
+      if workspace.librarySupported {
+        navRow(
+          "资料库", symbol: "books.vertical", id: "open-library", selected: workspace.page == .library,
+          detail: nil
+        ) { workspace.page = .library }
+      }
       if workspace.botSupported {
         let bot = workspace.bots.first
         let state = bot?.conversation.flatMap { workspace.statuses[$0]?.attention } ?? .idle

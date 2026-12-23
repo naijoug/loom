@@ -100,7 +100,7 @@ extension CLI {
         }
         agent = first.agent
       }
-      question = kind == .research ? try a.question() : ""
+      question = kind == .research ? try a.researchQuestion() : ""
       if kind == .chat {
         c = try db.create(
           kind, project: a.options["--project"], agent: agent, model: a.options["--model"],
@@ -205,7 +205,7 @@ extension CLI {
         question = original.question
       } else {
         guard w[1] == (kind == .chat ? "send" : "ask") else { throw Usage("Unknown action") }
-        question = try a.question()
+        question = try kind == .research ? a.researchQuestion() : a.question()
       }
     }
     return try streamTurn(

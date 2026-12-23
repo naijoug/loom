@@ -70,8 +70,9 @@ struct LoomApp: App {
       CommandMenu("前往") {
         Button("Chat") { workspace.change(.chat) }.keyboardShortcut("1")
         Button("Research") { workspace.change(.research) }.keyboardShortcut("2")
-        Button("终端") { workspace.page = .terminals }.keyboardShortcut("3")
-        Button("设置") { workspace.page = .settings }.keyboardShortcut("4")
+        Button("资料库") { workspace.page = .library }.keyboardShortcut("3")
+        Button("终端") { workspace.page = .terminals }.keyboardShortcut("4")
+        Button("设置") { workspace.page = .settings }.keyboardShortcut("5")
       }
     }
     MenuBarExtra(isInserted: showsMenuBar) {

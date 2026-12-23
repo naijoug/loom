@@ -9,9 +9,15 @@ import SwiftUI
 struct AnswerText: View {
   let text: String
   var onSource: ((URL) -> Void)? = nil
+  /// Name of this document in the scroll view; its headings can then be scrolled to.
+  var anchor: String? = nil
+  /// Links that are neither web pages nor sources, such as `#section` or another note.
+  var onLink: ((URL) -> Void)? = nil
+
+  static func headingID(_ anchor: String, _ heading: Int) -> String { "\(anchor)#\(heading)" }
 
   var body: some View {
-    MarkdownBlocks(blocks: Markdown.parse(text))
+    MarkdownBlocks(blocks: Markdown.parse(text), anchor: anchor)
       .frame(maxWidth: .infinity, alignment: .leading)
       .environment(
         \.openURL,
@@ -20,8 +26,12 @@ struct AnswerText: View {
             onSource(url)
             return .handled
           }
-          return ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-            ? .systemAction : .discarded
+          if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { return .systemAction }
+          if url.scheme == nil, let onLink {
+            onLink(url)
+            return .handled
+          }
+          return .discarded
         })
   }
 }

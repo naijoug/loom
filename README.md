@@ -161,6 +161,7 @@ loom terminal stop TERMINAL_ID
 
 ```sh
 "$LOOM_BIN" research new --project "$project_id" --agent codex --question "配置的覆盖顺序是什么？给出源码行。"
+"$LOOM_BIN" research new --project "$project_id" --agent codex --plan --library --question "对比 Swift 网络库的重试与取消"
 "$LOOM_BIN" research list
 "$LOOM_BIN" research ask <研究ID> --question "哪个调用点使用了这个结果？"
 "$LOOM_BIN" research sources <研究ID>
@@ -168,6 +169,14 @@ loom terminal stop TERMINAL_ID
 ```
 
 无项目时运行于 Loom 管理的独立工作目录。Research 支持指定模型、读取历史和重试最近一次未完成的问题。项目引用显示为可点击的文件和行号；打开时重新校验路径、范围和内容指纹。文件行能定位只说明引用有效，结论是否得到支持仍可对照原文判断。聊天或报告在系统浏览器打开 HTTP(S) 链接。
+
+新研究可以先列计划、限定来源（全部、只看项目、只看网页或指定网站），结果可以是报告或产品对比。产品对比会在报告后附一份资料库：产品、标签、功能，以及每个产品怎样实现。侧栏「资料库」（⌘3）汇总所有项目的 `docs/`、`research/` 中的 `*.library.json` 和 Research 里的资料库，可按产品、功能或对照表浏览。
+
+```sh
+"$LOOM_BIN" library list
+"$LOOM_BIN" library show "ADE" --feature A01
+"$LOOM_BIN" library check docs/research/ade.library.json
+```
 
 ## 运行环境与验证
 

@@ -27,7 +27,7 @@ extension DaemonHost {
           result = [
             "major": "1", "profile": db.root.path, "frameLimit": String(socket.limit),
             "capabilities":
-              "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline,chatQueue,approveSession,checkpoint,restartWhenIdle,providers,agentResources,steer,bot,conversationManage,revert,projectChanges,projectChecks,worktrees",
+              "subscribe,approve,stop,terminal,acp,attention,chatRetry,chatModel,chatTimeline,chatQueue,approveSession,checkpoint,restartWhenIdle,providers,agentResources,steer,bot,conversationManage,revert,projectChanges,projectChecks,worktrees,library",
           ].merging(LoomVersion.current.fields) { a, _ in a }
         } else {
           let env = try msg["environment"].map { try wireDecode(LaunchEnvironment.self, $0) }

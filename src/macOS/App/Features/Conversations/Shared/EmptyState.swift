@@ -17,7 +17,7 @@ struct EmptyState: View {
     if bot != nil { return "它记得你交代过的事。要按时间执行，请在右上角添加定时任务。" }
     return kind == .chat
       ? "Agent 在所选项目里工作，改文件或运行命令前按你选的权限处理。"
-      : "Agent 只读取项目，写出一份每处引用都能对照源码的报告。"
+      : "选一种开始，或直接在下方写问题。研究只读取资料，不会修改项目。"
   }
 
   private var recent: [Conversation] {
@@ -39,17 +39,11 @@ struct EmptyState: View {
         ("安排今天", "checklist", "帮我安排今天的工作：先问我有哪些事，再排出先后顺序。"),
       ]
     }
-    return kind == .chat
-      ? [
-        ("了解项目", "map", "介绍一下这个项目：它做什么、代码怎么组织、从哪里开始读？"),
-        ("找出问题", "ladybug", "检查最近的改动，找出可能的 bug，先说明原因，不要直接修改。"),
-        ("补充测试", "checklist", "找出缺少测试的核心逻辑，先列出建议的测试，等我确认后再写。"),
-      ]
-      : [
-        ("梳理架构", "square.stack.3d.up", "这个项目的整体架构是什么？主要模块之间怎样协作？"),
-        ("追踪流程", "point.topleft.down.to.point.bottomright.curvepath", "一次用户请求从入口到返回结果，经过了哪些代码？"),
-        ("评估风险", "exclamationmark.shield", "这个项目在错误处理和数据安全上有哪些风险？"),
-      ]
+    return [
+      ("了解项目", "map", "介绍一下这个项目：它做什么、代码怎么组织、从哪里开始读？"),
+      ("找出问题", "ladybug", "检查最近的改动，找出可能的 bug，先说明原因，不要直接修改。"),
+      ("补充测试", "checklist", "找出缺少测试的核心逻辑，先列出建议的测试，等我确认后再写。"),
+    ]
   }
 
   var body: some View {
@@ -68,21 +62,25 @@ struct EmptyState: View {
             .multilineTextAlignment(.center)
         }
         if bot == nil { setup }
-        HStack(spacing: 8) {
-          ForEach(examples, id: \.title) { example in
-            Button {
-              workspace.draft = example.prompt
-              workspace.focusRequest += 1
-            } label: {
-              Label(example.title, systemImage: example.symbol)
+        if kind == .research {
+          ResearchStart(workspace: workspace)
+        } else {
+          HStack(spacing: 8) {
+            ForEach(examples, id: \.title) { example in
+              Button {
+                workspace.draft = example.prompt
+                workspace.focusRequest += 1
+              } label: {
+                Label(example.title, systemImage: example.symbol)
+              }
+              .buttonStyle(.loom(small: true))
+              .help(example.prompt)
             }
-            .buttonStyle(.loom(small: true))
-            .help(example.prompt)
           }
         }
         if bot == nil && !recent.isEmpty { history }
       }
-      .frame(maxWidth: 520)
+      .frame(maxWidth: kind == .research ? 600 : 520)
       .padding(24)
       .frame(maxWidth: .infinity)
       .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }

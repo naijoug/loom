@@ -10,6 +10,7 @@ extension DaemonHost {
   func dispatch(_ method: String, _ p: Fields, env: LaunchEnvironment?) throws -> Any {
     if let env, env.source != "fallback" { latestEnvironment = env }
     if let result = try dispatchBotRead(method, p) { return result }
+    if let result = try dispatchLibrary(method, p) { return result }
     if method.hasPrefix("terminal.") {
       if method == "terminal.new" && isClosing { throw Restarting() }
       return try terminals.dispatch(method, p, environment: env)
