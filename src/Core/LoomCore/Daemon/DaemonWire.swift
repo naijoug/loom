@@ -144,7 +144,8 @@ public final class DaemonClient: @unchecked Sendable {
   static func enableService(status: () -> SMAppService.Status, register: () throws -> Void) throws
     -> Bool
   {
-    if status() == .notRegistered { try? register() }
+    // An app macOS has never seen reports `.notFound` until its first registration.
+    if [.notRegistered, .notFound].contains(status()) { try? register() }
     switch status() {
     case .enabled: return true
     case .requiresApproval: throw LoomError("请在系统设置的登录项中允许 Loom 后重试。")

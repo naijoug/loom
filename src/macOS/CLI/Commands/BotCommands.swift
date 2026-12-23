@@ -22,10 +22,7 @@ extension CLI {
       let question = words.isEmpty ? try a.question() : words
       let bot = try db.openBot(id)
       guard let conversation = bot.conversation else { throw LoomError("Bot has no conversation") }
-      let raw = a.options["--timeout-seconds"] ?? "600"
-      guard let seconds = Int(raw), (1...1200).contains(seconds) else {
-        throw Usage("Timeout must be 1–1200 seconds")
-      }
+      let seconds = try a.timeLimit()
       return try streamTurn(
         db.conversation(conversation), question: question, request: mutationID, seconds: seconds,
         access: accessMode(a, default: bot.access), retryOf: nil)

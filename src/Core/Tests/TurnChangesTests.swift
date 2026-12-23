@@ -116,7 +116,7 @@ final class TurnChangesTests: XCTestCase {
     let patch = try XCTUnwrap(db.turnChanges("t", path: "a.txt").patch)
     XCTAssertTrue(patch.contains("+three"))
     let turn = try XCTUnwrap(db.history(chat.id).first)
-    XCTAssertEqual(turn.changes, ChangeSummary(files: 3, additions: 3, deletions: 2, overlap: false))
+    XCTAssertEqual(turn.changes, ChangeSummary(files: 3, additions: 3, deletions: 2, overlap: false, undone: 0))
     // The user's repository is only read.
     XCTAssertEqual(try Data(contentsOf: project.appendingPathComponent(".git/index")), userIndex)
     let refs = try git.run(["for-each-ref"], cwd: project)

@@ -7,6 +7,8 @@ final class RuntimeSession {
   var pipe: Transport?
   var nativeID: String?
   var lastRun: String?
+  /// Project instructions the live Claude process was started with.
+  var projectRules: String?
   /// Codex thread totals after the last usage update; nil when no baseline is known.
   var codexTotal: TurnUsage?
   /// Claude's running cost in this process after the last result; nil when unknown.

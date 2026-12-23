@@ -253,13 +253,8 @@ extension AgentCall {
       - Answer concisely in the user's language. Cite files as path:line when it helps.
       Today is \(ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])). OS: macOS.
       """
-    for name in ["AGENTS.md", "CLAUDE.md"] {
-      let url = directory.appendingPathComponent(name)
-      guard LoomResources.isContainedRegularFile(url, within: directory) else { continue }
-      if let data = try? Data(contentsOf: url), data.count <= 64_000 {
-        text += "\n\n# Project instructions (\(name))\n" + String(decoding: data.prefix(16_000), as: UTF8.self)
-        break
-      }
+    if let rules = ProjectRules.load(directory, preferring: ["AGENTS.md", "CLAUDE.md"]) {
+      text += "\n\n# Project instructions (\(rules.name))\n" + rules.text
     }
     return text
   }

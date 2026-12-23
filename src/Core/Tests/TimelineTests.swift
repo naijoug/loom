@@ -62,7 +62,7 @@ final class TimelineTests: XCTestCase {
     XCTAssertEqual(live.highSeq, 80)
     XCTAssertEqual(live.tools.map(\.state), [.succeeded, .failed, .running])
     XCTAssertEqual(live.tools.map(\.exitCode), [0, 1, nil])
-    XCTAssertEqual(live.markers.last?.notice, "允许 · 已送达")
+    XCTAssertEqual(live.markers.last?.notice, "已允许")
     XCTAssertEqual(live.blocks.prefix(4).map(\.id), [0, 2, -2, 4])
     XCTAssertTrue(try db.eventPage("r", after: 0).events.allSatisfy { $0.tool == nil })
     try db.rows("UPDATE turns SET status='interrupted' WHERE id='r'")
@@ -78,6 +78,31 @@ final class TimelineTests: XCTestCase {
     XCTAssertTrue(fallback.legacy)
     XCTAssertEqual(fallback.blocks.first?.text, saved.turn.answer)
     XCTAssertEqual(fallback.turn.tools, saved.turn.tools)
+  }
+
+  func testApprovalNotices() throws {
+    try seed("r")
+    func record(_ key: String, _ state: String) throws {
+      try db.rows("INSERT INTO events VALUES('r','approval',?)", ["\(key) · Edit · \(state)"])
+    }
+    try record("allowed", "requested")
+    try record("allowed", "delivered · allow")
+    try record("denied", "delivered · deny")
+    try record("unknownAllow", "deliveryUnknown · allow")
+    try record("unknownDeny", "deliveryUnknown · deny")
+    try record("unanswered", "requested")
+    try record("unanswered", "expired")
+    try record("answered", "decided · allow")
+    try record("answered", "expired")
+    try record("pending", "requested")
+
+    let results = ["已允许", "已拒绝", "允许 · 送达待确认", "拒绝 · 送达待确认",
+      "审批未处理，已失效", "审批已失效，决定未送达"]
+    let live = try db.snapshot("r")
+    XCTAssertEqual(live.markers.compactMap(\.notice), results + ["审批 · 等待审批"])
+    try db.rows("UPDATE turns SET status='interrupted' WHERE id='r'")
+    let saved = try db.snapshot("r")
+    XCTAssertEqual(saved.markers.compactMap(\.notice), results + ["审批未处理，已失效"])
   }
 
   func testStorageRollbackAndMigratedSnapshot() throws {

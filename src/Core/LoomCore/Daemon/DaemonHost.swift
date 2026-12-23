@@ -38,6 +38,10 @@ final class DaemonHost {
   var lastEnvironment = [String: LaunchEnvironment]()
   var lastInteractive = [String: Bool]()
   var restart = RestartState()
+  /// Project checks in progress by run ID, and commits whose git command has not returned.
+  var checks = [String: ActiveCheck]()
+  var commits = 0
+  let live = LiveChecks()
   /// The newest login-shell environment any client sent; scheduled bot turns use it.
   var latestEnvironment: LaunchEnvironment? {
     get { environmentLock.withLock { latest } }
@@ -55,6 +59,7 @@ final class DaemonHost {
     self.onCommit = onCommit
     self.socketPath = socketPath
     try db.reconcileQueueOnStartup()
+    try db.reconcileCheckRuns()
     startBotScheduler()
   }
   private func notify() {
@@ -102,6 +107,7 @@ final class DaemonHost {
     let approvals = writable && (interactive || !clients.isEmpty) ? broker : nil
     runs[run] = cancel
     conversationRuns[conversation] = run
+    cancelAutomaticChecks(conversation)
     if let env { lastEnvironment[conversation] = env }
     if interactive { lastInteractive[conversation] = true }
     DispatchQueue.global(qos: .userInitiated).async { [self] in
@@ -141,7 +147,9 @@ final class DaemonHost {
       if let c = try? db.conversation(conversation) { _ = try? db.recoverIfAbandoned(c) }
       if let status = finishedStatus {
         if status == "completed" {
-          scheduleNextQueuedTurn(conversation)
+          if !startAutomaticChecks(conversation: conversation, run: run, request: request, access: access) {
+            scheduleNextQueuedTurn(conversation)
+          }
         } else {
           let reason =
             status == "cancelled"
@@ -171,7 +179,7 @@ final class DaemonHost {
           question: item.question,
           request: item.request,
           access: item.access.persistedForQueue,
-          timeout: 300,
+          timeout: TurnLimit.standard,
           retryOf: nil,
           modelChange: item.modelChange,
           interactive: interactive,
@@ -190,7 +198,9 @@ final class DaemonHost {
     let question = try p.field("question")
     let request = try p.field("request")
     let access = AccessMode(access: p["access"], write: p["write"] == "1")
-    guard let timeout = Int(p["timeout"] ?? "300"), (1...1200).contains(timeout) else {
+    guard let timeout = Int(p["timeout"] ?? String(TurnLimit.standard)),
+      (1...TurnLimit.maximum).contains(timeout)
+    else {
       throw LoomError("Invalid timeout")
     }
     let started = launchTurn(

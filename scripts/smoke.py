@@ -147,6 +147,71 @@ with tempfile.TemporaryDirectory() as tmp:
         assert proc.returncode==130 and turn["status"]=="cancelled"
         assert turn["answer"]=="first tail" and len(turn["tools"])==1, turn
     restart_runtime()
+    # Review loop: project rules, undo and redo, commits, checks and automatic fixes.
+    work = root/"work"
+    work.mkdir()
+    git_env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null")
+    def git(*args):
+        return subprocess.run(["git","-C",str(work),*args],env=git_env,check=True,capture_output=True,text=True).stdout.strip()
+    git("init","-q","-b","main")
+    git("config","user.name","t"); git("config","user.email","t@example.invalid")
+    (work/"value.txt").write_text("good\n"); (work/"staged.txt").write_text("a\n")
+    git("add","."); git("commit","-qm","init")
+    wp = run("project","add",str(work))
+    wc = run("chat","new","--project",wp,"--agent","claude")
+    def turns(): return json.loads(run("chat","show",wc,"--json"))
+    assert run("chat","send",wc,"--question","PROJECT_RULES") == "none"
+    (work/"CLAUDE.md").write_text("Rule one\n")
+    assert "Rule one" in run("chat","send",wc,"--question","PROJECT_RULES")
+    (work/"CLAUDE.md").write_text("Rule two\n")
+    assert "Rule two" in run("chat","send",wc,"--question","PROJECT_RULES"), "edited rules must reach a live process"
+    (work/"CLAUDE.md").unlink()
+    run("chat","send",wc,"--access","auto","--question","WRITE value.txt changed")
+    assert "value.txt" in run("chat","revert",wc) and (work/"value.txt").read_text() == "changed\n"
+    run("chat","revert",wc,"--yes")
+    assert (work/"value.txt").read_text() == "good\n" and turns()[-1]["changes"]["undone"] == 1
+    run("chat","revert",wc,"--redo","--yes")
+    assert (work/"value.txt").read_text() == "changed\n" and turns()[-1]["changes"]["undone"] == 0
+    (work/"value.txt").write_text("mine\n")
+    run("chat","revert",wc,"--yes",status=1)
+    assert (work/"value.txt").read_text() == "mine\n", "later edits are kept"
+    (work/"new file.txt").write_text("n\n"); (work/"staged.txt").write_text("b\n"); git("add","staged.txt")
+    listed = json.loads(run("project","changes","--project",wp,"--json"))
+    assert [(f["path"],f["status"]) for f in listed["files"]] == [("new file.txt","untracked"),("staged.txt","modified"),("value.txt","modified")], listed
+    run("project","commit","--project",wp,"--message","two files","value.txt","new file.txt")
+    assert git("show","--name-only","--format=%s") == "two files\n\nnew file.txt\nvalue.txt"
+    assert git("diff","--cached","--name-only") == "staged.txt", "other staged work stays staged"
+    hook = work/".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\necho 'hook says no' >&2\nexit 1\n"); hook.chmod(0o755)
+    (work/"other.txt").write_text("o\n")
+    refused = subprocess.run([cli,"project","commit","--project",wp,"--message","x","other.txt"],env=env,capture_output=True,text=True,timeout=15)
+    assert refused.returncode == 1 and "hook says no" in refused.stderr, refused
+    assert "?? other.txt" in git("status","--porcelain")
+    hook.unlink()
+    run("project","checks","--project",wp,"add","grep good value.txt")
+    run("project","check","--project",wp,status=1)
+    run("project","checks","--project",wp,"--auto","on","--rounds","2")
+    def settled(count):
+        for _ in range(200):
+            t = turns()
+            if len(t) == count and t[-1]["status"] == "completed": return t
+            assert len(t) <= count, [x["question"][:40] for x in t]
+            time.sleep(.05)
+        raise AssertionError([x["question"][:40] for x in turns()])
+    before = len(turns())
+    run("chat","send",wc,"--access","auto","--question","WRITE value.txt bad")
+    fixed = settled(before + 2)[-1]
+    assert "grep good value.txt" in fixed["question"], fixed
+    time.sleep(.6)
+    assert len(turns()) == before + 2 and "good" in (work/"value.txt").read_text()
+    run("project","check","--project",wp)
+    (work/"hopeless").touch()
+    before = len(turns())
+    run("chat","send",wc,"--access","auto","--question","WRITE value.txt bad")
+    settled(before + 3)
+    time.sleep(.6)
+    assert len(turns()) == before + 3, "stops after two fixes"
+    restart_runtime()
     env["LOOM_OPENCODE_PATH"] = str(fixture.with_name("opencode"))
     run("agent","backend","opencode","run")
     assert json.loads(run("agent","doctor","opencode","--json"))["protocol"] == "ready"
@@ -158,4 +223,4 @@ with tempfile.TemporaryDirectory() as tmp:
     env["LOOM_TEST_UNSAFE_PROFILE"] = "1"
     run("chat","send",oc,"--question","blocked",status=1)
     assert "工具权限" in json.loads(run("chat","show",oc,"--json"))[-1]["detail"]
-    print("Passed: Chat, resume, idempotency, concurrency, stop, timeout, host death, Research and source navigation")
+    print("Passed: Chat, resume, idempotency, concurrency, stop, timeout, host death, Research and source navigation, undo, commits and checks")

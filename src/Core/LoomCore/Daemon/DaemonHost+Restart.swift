@@ -17,7 +17,7 @@ struct RestartState {
 }
 
 extension DaemonHost {
-  /// Work that keeps loomd running: turns, turns queued to run next, pending approvals and
+  /// Work that keeps loomd running: turns, queued turns, project checks, pending approvals and
   /// terminals whose process is still alive. Call with `commands` held.
   func busyCounts() throws -> [String: Int] {
     let queued = try db.rows(
@@ -25,7 +25,7 @@ extension DaemonHost {
     ).first?[0].flatMap(Int.init) ?? 0
     return [
       "turns": runs.count, "queued": queued, "approvals": broker.pending.count,
-      "terminals": terminals.liveCount(),
+      "terminals": terminals.liveCount(), "checks": checks.count + commits,
     ]
   }
 
@@ -46,7 +46,7 @@ extension DaemonHost {
         return restart.closing
       }
       let blocking = busy["turns", default: 0] + busy["queued", default: 0]
-        + busy["approvals", default: 0]
+        + busy["approvals", default: 0] + busy["checks", default: 0]
         + (restart.closeTerminals ? 0 : busy["terminals", default: 0])
       if blocking == 0 { restart.closing = true }
       return restart.closing

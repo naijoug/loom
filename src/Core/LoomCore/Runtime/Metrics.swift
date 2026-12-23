@@ -203,6 +203,7 @@ extension TurnUsage {
 extension TurnMetrics {
   public static func duration(_ seconds: Double) -> String {
     let s = Int(seconds.rounded())
+    if s < 1 { return "不到 1 秒" }
     return s < 60 ? "\(s) 秒" : String(format: "%d 分 %02d 秒", s / 60, s % 60)
   }
   /// One line for a finished turn: duration first, then usage.

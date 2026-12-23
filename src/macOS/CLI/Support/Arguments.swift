@@ -10,6 +10,12 @@ let help = """
     loom agent models AGENT
     loom agent backend opencode acp|run
     loom project add PATH | project list
+    loom project changes [--path FILE]          uncommitted changes against the last commit
+    loom project commit --message TEXT (FILE… | --all)   commit exactly these files
+    loom project checks [add COMMAND [--name N] | remove N] [--auto on|off] [--rounds N]
+    loom project check                          run the checks; --auto runs them after each turn that
+                   changes files and asks the agent to fix a failure, up to --rounds times
+    Project commands use the project containing the current directory, or --project ID.
     loom agent list | agent doctor [codex|claude|opencode] [--test-model]
     --terminal-env uses explicitly exported terminal provider settings for this command.
     In a Loom Agent chat, /compact [focus] summarizes older context now.
@@ -32,7 +38,10 @@ let help = """
     loom research new [--project ID] --question TEXT [--agent NAME] [--model NAME]
     loom research ask ID --question TEXT | research retry ID
     loom chat|research list | show ID | logs ID
+    loom chat|research rename ID TITLE… | pin|unpin|archive|unarchive ID | delete ID --yes
+    loom search TEXT…   conversations whose title, questions or answers contain TEXT
     loom chat changes ID [--turn TURN [--path FILE]]   files each writable turn changed
+    loom chat revert ID [--turn TURN] [--path FILE] [--redo] --yes   undo a turn's file changes
     loom status   conversations waiting for approval, failed, running or unread
     loom run watch ID [--after-seq N] | run stop ID | runtime info
     loom run steer RUN TEXT…   Loom Agent: add a message to the running turn (after its current tool step)
@@ -44,7 +53,7 @@ let help = """
     --for-chat also allows the same command, or every edit, for the rest of that chat.
     --wait-for-approval allows another client to answer a writable turn.
     loom research sources ID | source ID --turn TURN --index N
-    --timeout-seconds N sets the time limit (1–1200 seconds).
+    --timeout-seconds N sets the time limit of a turn (1–14400 seconds, default 3600).
     Add --json for structured output. Ctrl-C stops a foreground run.
   """
 struct Usage: Error {
@@ -61,6 +70,7 @@ struct Args {
       if [
         "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
         "--wait-for-approval", "--login", "--for-chat", "--close-terminals", "--key-stdin", "--clear-key", "--continue",
+        "--yes", "--redo", "--all",
       ].contains(key) {
         flags.insert(key)
       } else if [
@@ -68,7 +78,7 @@ struct Args {
         "--turn", "--index", "--access", "--path",
         "--timeout-seconds", "--after-seq", "--preset", "--name", "--api", "--base-url", "--key-env",
         "--models", "--description", "--context-window", "--bot", "--every", "--daily",
-        "--weekdays", "--title",
+        "--weekdays", "--title", "--message", "--auto", "--rounds",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]
@@ -79,6 +89,14 @@ struct Args {
         words.append(key)
       }
     }
+  }
+  /// `--timeout-seconds`; nil leaves loomd's default.
+  func timeLimit() throws -> Int? {
+    guard let raw = options["--timeout-seconds"] else { return nil }
+    guard let seconds = Int(raw), (1...TurnLimit.maximum).contains(seconds) else {
+      throw Usage("Timeout must be 1–\(TurnLimit.maximum) seconds")
+    }
+    return seconds
   }
   func question() throws -> String {
     if flags.contains("--stdin") {

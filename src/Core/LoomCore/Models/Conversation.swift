@@ -15,15 +15,20 @@ public struct Project: Codable, Identifiable {
   public var name: String { URL(fileURLWithPath: path).lastPathComponent }
 }
 
-public enum Kind: String, Codable, CaseIterable { case chat, research }
+public enum Kind: String, Codable, CaseIterable, Sendable { case chat, research }
 
-public struct Conversation: Codable, Identifiable {
+public struct Conversation: Codable, Equatable, Identifiable {
   public let id, title: String
   public let kind: Kind
   public let project: String?
   public let agent: Agent
   public internal(set) var model: String?
   let native: String?
+  /// Nil from a loomd without conversation management.
+  public var pinned: Bool? = nil
+  public var archived: Bool? = nil
+  /// When the last turn ended or started; nil without one, or for turns recorded without times.
+  public var updated: Double? = nil
 }
 
 public struct Turn: Codable, Identifiable {

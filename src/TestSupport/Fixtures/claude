@@ -78,7 +78,15 @@ for line in sys.stdin:
             marker.touch()
             out(type="result",subtype="error",is_error=True,result="fixture failure")
             continue
-    if prompt.endswith("CHECK_MODEL"):
+    if prompt.startswith("项目检查「"):
+        # A fix turn: succeeds unless the project is marked hopeless.
+        with open("value.txt", "a") as f: f.write("still bad\n" if Path("hopeless").exists() else "good\n")
+    if prompt.splitlines()[-1].startswith("WRITE "):
+        _, name, content = prompt.splitlines()[-1].split(" ", 2)
+        Path(name).write_text(content + "\n")
+    if prompt.endswith("PROJECT_RULES"):
+        text = sys.argv[sys.argv.index("--append-system-prompt") + 1] if "--append-system-prompt" in sys.argv else "none"
+    elif prompt.endswith("CHECK_MODEL"):
         mode = "resume" if turns > 1 or "--resume" in sys.argv else "fresh"
         context = "replay" if "Selected earlier turns" in prompt else "direct"
         text = f"{selected} {mode} {context}"

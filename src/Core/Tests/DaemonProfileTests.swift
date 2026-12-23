@@ -94,9 +94,10 @@ final class DaemonProfileTests: XCTestCase {
     XCTAssertThrowsError(
       try DaemonClient.enableService(status: { state }, register: { state = .requiresApproval }))
     // Without a registrable signature the app falls back to starting the bundled helper.
-    XCTAssertFalse(
-      try DaemonClient.enableService(
-        status: { .notFound }, register: { XCTFail("Unexpected registration") }))
+    XCTAssertFalse(try DaemonClient.enableService(status: { .notFound }, register: {}))
+    // A newly installed app is `.notFound` until it registers for the first time.
+    state = .notFound
+    XCTAssertTrue(try DaemonClient.enableService(status: { state }, register: { state = .enabled }))
     state = .notRegistered
     struct Refused: Error {}
     XCTAssertFalse(try DaemonClient.enableService(status: { state }, register: { throw Refused() }))

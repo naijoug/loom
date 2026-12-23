@@ -58,7 +58,8 @@ extension DaemonHost {
     guard !isClosing, let due = try? db.claimDueBotTasks(now: now), !due.isEmpty else { return }
     for task in due {
       commands.withLock {
-        guard !isClosing else {
+        // Not `isClosing`: it takes `commands` again and would hang loomd.
+        guard !restart.closing else {
           try? db.recordBotTask(task.id, run: nil, status: "skipped: daemon closing")
           return
         }
@@ -83,7 +84,7 @@ extension DaemonHost {
     }
     let started = launchTurn(
       conversation: conversation, question: task.message,
-      request: "bot-task:" + task.id + ":" + UUID().uuidString, access: bot.access, timeout: 1200,
+      request: "bot-task:" + task.id + ":" + UUID().uuidString, access: bot.access, timeout: TurnLimit.standard,
       retryOf: nil, modelChange: nil, interactive: false,
       env: lastEnvironment[conversation] ?? latestEnvironment, queuedID: nil, onAdmitted: nil)
     let run = try started.wait()

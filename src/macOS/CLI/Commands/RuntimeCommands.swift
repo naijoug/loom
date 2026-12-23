@@ -31,7 +31,7 @@ extension CLI {
       if machine {
         writeLine(try json(waiting))
       } else {
-        let counts = ["turns", "queued", "approvals", "terminals"].map { "\($0) \(waiting[$0] ?? 0)" }
+        let counts = ["turns", "queued", "approvals", "terminals", "checks"].map { "\($0) \(waiting[$0] ?? 0)" }
         writeLine("loomd will exit when idle (" + counts.joined(separator: ", ") + ")")
       }
       return 0

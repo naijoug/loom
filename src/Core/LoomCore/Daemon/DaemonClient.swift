@@ -130,8 +130,10 @@ extension DaemonClient {
     let _: Bool = try rpc(
       "run.steer", ["id": run, "text": text, "request": UUID().uuidString], requiring: ["steer"])
   }
-  public func changes(_ turn: String, path: String? = nil) throws -> TurnChanges {
+  /// With `states`, each file also says whether it still has the turn's version.
+  public func changes(_ turn: String, path: String? = nil, states: Bool = false) throws -> TurnChanges {
     var fields = ["id": turn]
+    if states { fields["states"] = "1" }
     if let path { fields["path"] = path }
     return try rpc("turn.changes", fields, requiring: ["checkpoint"])
   }
@@ -216,16 +218,17 @@ extension DaemonClient {
   public func start(
     _ conversation: String, question: String, request: String = UUID().uuidString,
     allowWrite: Bool = false, access: AccessMode? = nil, interactive: Bool = false,
-    timeout: Int = 300, retryOf: String? = nil, modelChange: ChatModelChange? = nil
+    timeout: Int? = nil, retryOf: String? = nil, modelChange: ChatModelChange? = nil
   ) throws -> String {
     let access = access ?? (allowWrite ? .ask : .read)
     var p = [
       "conversation": conversation, "question": question, "request": request,
-      "timeout": String(timeout),
       "write": access.writable ? "1" : "0", "access": access.rawValue,
       "interactive": interactive ? "1" : "0",
     ]
     p["retry"] = retryOf
+    // Left out, loomd applies its own default; an older one rejects limits above 20 minutes.
+    p["timeout"] = timeout.map(String.init)
     var required = Set<String>()
     if let change = modelChange {
       guard change.expected != "", change.target != "" else {
@@ -276,12 +279,12 @@ extension DaemonClient {
   public func send(
     _ id: String, question: String, request: String, allowWrite: Bool = false,
     access: AccessMode? = nil,
-    cancellation: Cancellation, timeout: TimeInterval, approvals: PermissionBroker?,
+    cancellation: Cancellation, timeout: Int?, approvals: PermissionBroker?,
     waitForApproval: Bool = false, retryOf: String?, emit: (RunEvent) -> Void
   ) throws -> Turn {
     let run = try start(
       id, question: question, request: request, allowWrite: allowWrite, access: access,
-      interactive: approvals != nil || waitForApproval, timeout: Int(timeout), retryOf: retryOf)
+      interactive: approvals != nil || waitForApproval, timeout: timeout, retryOf: retryOf)
     var visible = [UUID: PermissionRequest]()
     defer { for r in visible.values { approvals?.dismiss(r) } }
     var stopped = false

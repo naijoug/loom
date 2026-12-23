@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 /// The Loom Agent's tools, after pi's minimal set: Read, LS and Grep always; Edit, Write and
@@ -222,7 +221,7 @@ struct LoomTools {
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try content.write(to: url, atomically: true, encoding: .utf8)
-    let lines = content.isEmpty ? 0 : content.components(separatedBy: "\n").count
+    let lines = content.components(separatedBy: "\n").count - (content.isEmpty || content.hasSuffix("\n") ? 1 : 0)
     return Result(
       text: (existed ? "Overwrote " : "Created ") + display(url) + " (\(lines) lines)",
       changes: "1 个文件 · +\(lines) −0")
@@ -243,151 +242,16 @@ struct LoomTools {
       stdout: String(r.stdout.prefix(4096)))
   }
 
-  struct ProcessResult {
-    var stdout = "", stderr = ""
-    var status: Int32 = 0
-    var timedOut = false
-  }
-
-  /// Run a program without a shell of our own in its own process group; stops on cancellation,
-  /// the turn deadline or `timeout`, drains non-blockingly, and keeps head+tail of large outputs.
-  func execute(_ program: URL, _ arguments: [String], timeout: TimeInterval) throws -> ProcessResult
-  {
-    var outPipe: [Int32] = [-1, -1]
-    var errPipe: [Int32] = [-1, -1]
-    guard pipe(&outPipe) == 0 else { throw LoomError("Failed to create stdout pipe (errno \(errno))") }
-    guard pipe(&errPipe) == 0 else {
-      close(outPipe[0]); close(outPipe[1])
-      throw LoomError("Failed to create stderr pipe (errno \(errno))")
-    }
-    var outReadClosed = false, errReadClosed = false
-    defer {
-      if !outReadClosed, outPipe[0] >= 0 { close(outPipe[0]) }
-      if !errReadClosed, errPipe[0] >= 0 { close(errPipe[0]) }
-    }
-
-    var actions: posix_spawn_file_actions_t?
-    posix_spawn_file_actions_init(&actions)
-    defer { posix_spawn_file_actions_destroy(&actions) }
-    posix_spawn_file_actions_addchdir_np(&actions, root.path)
-    posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-    posix_spawn_file_actions_adddup2(&actions, outPipe[1], STDOUT_FILENO)
-    posix_spawn_file_actions_adddup2(&actions, errPipe[1], STDERR_FILENO)
-    posix_spawn_file_actions_addclose(&actions, outPipe[0])
-    posix_spawn_file_actions_addclose(&actions, outPipe[1])
-    posix_spawn_file_actions_addclose(&actions, errPipe[0])
-    posix_spawn_file_actions_addclose(&actions, errPipe[1])
-
-    var attr: posix_spawnattr_t?
-    posix_spawnattr_init(&attr)
-    defer { posix_spawnattr_destroy(&attr) }
-    posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETPGROUP))
-    posix_spawnattr_setpgroup(&attr, 0)
-
-    let argvStrings = [program.path] + arguments
-    let envStrings = environment.map { "\($0.key)=\($0.value)" }
-    var argv: [UnsafeMutablePointer<CChar>?] = argvStrings.map { strdup($0) } + [nil]
-    var envp: [UnsafeMutablePointer<CChar>?] = envStrings.map { strdup($0) } + [nil]
-    defer {
-      for ptr in argv { free(ptr) }
-      for ptr in envp { free(ptr) }
-    }
-
-    var pid: pid_t = 0
-    let spawnErr = posix_spawn(&pid, program.path, &actions, &attr, &argv, &envp)
-    close(outPipe[1]); outPipe[1] = -1
-    close(errPipe[1]); errPipe[1] = -1
-    guard spawnErr == 0 else {
-      throw LoomError("Failed to launch \(program.path): \(String(cString: strerror(spawnErr)))")
-    }
-
-    _ = fcntl(outPipe[0], F_SETFL, fcntl(outPipe[0], F_GETFL) | O_NONBLOCK)
-    _ = fcntl(errPipe[0], F_SETFL, fcntl(errPipe[0], F_GETFL) | O_NONBLOCK)
-
-    var stdout = Data(), stderr = Data()
-    var scratch = [UInt8](repeating: 0, count: 16_384)
-    func drain(_ fd: Int32, into data: inout Data, limit: Int, closed: inout Bool) {
-      guard !closed else { return }
-      for _ in 0..<64 {
-        let n = Darwin.read(fd, &scratch, scratch.count)
-        if n > 0 {
-          if data.count < limit {
-            data.append(contentsOf: scratch.prefix(min(n, limit - data.count)))
-          }
-        } else if n == 0 {
-          close(fd)
-          closed = true
-          return
-        } else {
-          if errno == EINTR { continue }
-          if errno == EAGAIN || errno == EWOULDBLOCK { return }
-          close(fd)
-          closed = true
-          return
-        }
-      }
-    }
-
-    func pollPipes(ms: Int32) {
-      var fds = [pollfd]()
-      if !outReadClosed { fds.append(pollfd(fd: outPipe[0], events: Int16(POLLIN), revents: 0)) }
-      if !errReadClosed { fds.append(pollfd(fd: errPipe[0], events: Int16(POLLIN), revents: 0)) }
-      if fds.isEmpty {
-        usleep(useconds_t(ms) * 1000)
-        return
-      }
-      _ = fds.withUnsafeMutableBufferPointer { buf in
-        Darwin.poll(buf.baseAddress, nfds_t(buf.count), ms)
-      }
-      drain(outPipe[0], into: &stdout, limit: 4_000_000, closed: &outReadClosed)
-      drain(errPipe[0], into: &stderr, limit: 1_000_000, closed: &errReadClosed)
-    }
-
-    let until = min(ProcessInfo.processInfo.systemUptime + timeout, deadline)
-    var timedOut = false
-    var status: Int32 = 0
-    var reaped = false
-    while !reaped {
-      let waited = waitpid(pid, &status, WNOHANG)
-      if waited == pid {
-        reaped = true
-        break
-      }
-      if waited < 0 && errno != EINTR {
-        reaped = true
-        break
-      }
-      if cancellation.isCancelled || ProcessInfo.processInfo.systemUptime >= until {
-        timedOut = !cancellation.isCancelled
-        _ = kill(-pid, SIGTERM)
-        let graceUntil = ProcessInfo.processInfo.systemUptime + 0.3
-        while ProcessInfo.processInfo.systemUptime < graceUntil {
-          if waitpid(pid, &status, WNOHANG) == pid {
-            reaped = true
-            break
-          }
-          pollPipes(ms: 20)
-        }
-        if !reaped {
-          _ = kill(-pid, SIGKILL)
-          while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
-          reaped = true
-        }
-        break
-      }
-      pollPipes(ms: 20)
-    }
-
-    // Drain any buffered bytes non-blockingly; never hang if an escaped grandchild kept a pipe open.
-    drain(outPipe[0], into: &stdout, limit: 4_000_000, closed: &outReadClosed)
-    drain(errPipe[0], into: &stderr, limit: 1_000_000, closed: &errReadClosed)
+  /// Run a program in the project; stops on cancellation, the turn deadline or `timeout`.
+  func execute(_ program: URL, _ arguments: [String], timeout: TimeInterval) throws -> Command.Result {
+    let left = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+    var r = try Command(
+      program: program, arguments: arguments, directory: root, environment: environment
+    ).run(timeout: min(timeout, left), cancellation: cancellation)
     if cancellation.isCancelled { throw Stop.cancelled }
-
-    let exitCode: Int32 = (status & 0x7f) == 0 ? ((status >> 8) & 0xff) : (128 + (status & 0x7f))
-    return ProcessResult(
-      stdout: Self.clip(String(decoding: stdout, as: UTF8.self)),
-      stderr: Self.clip(String(decoding: stderr, as: UTF8.self), limit: 8000),
-      status: exitCode, timedOut: timedOut)
+    r.stdout = Self.clip(r.stdout)
+    r.stderr = Self.clip(r.stderr, limit: 8000)
+    return r
   }
 
   /// Keep the head and the tail bounded by UTF-8 byte budget on codepoint boundaries.

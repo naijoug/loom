@@ -160,4 +160,13 @@ final class TranscriptAnchorTests: XCTestCase {
     _ = bounded.selectSession(from: "s2", to: "s3", loadedTurnIDs: ["c"])
     XCTAssertEqual(bounded.sessionCount, 2)
   }
+
+  func testRevealPointsAtLoadedTurnAndStopsFollowing() {
+    var store = TranscriptAnchorStore()
+    XCTAssertEqual(store.reveal(session: "a", turnID: "old", loadedTurnIDs: ["new"]), .none)
+    XCTAssertEqual(
+      store.reveal(session: "a", turnID: "old", loadedTurnIDs: ["old", "new"]),
+      .scrollToTurn("old", anchorTop: true))
+    XCTAssertFalse(store.isFollowing("a"))
+  }
 }

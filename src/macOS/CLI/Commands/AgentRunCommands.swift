@@ -18,10 +18,7 @@ extension CLI {
       }
       question = positional
     }
-    let rawTimeout = a.options["--timeout-seconds"] ?? "600"
-    guard let seconds = Int(rawTimeout), (1...1200).contains(seconds) else {
-      throw Usage("Timeout must be 1–1200 seconds")
-    }
+    let seconds = try a.timeLimit()
     // Check options before anything is created.
     let access = try accessMode(a, default: .ask)
     let project: String

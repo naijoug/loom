@@ -214,6 +214,20 @@ public struct TranscriptAnchorStore: Equatable, Sendable {
     return .scrollToBottom
   }
 
+  /// Points the session at one turn, e.g. a search result, instead of its saved position.
+  @discardableResult
+  public mutating func reveal(
+    session: String, turnID: String, loadedTurnIDs: [String]
+  ) -> TranscriptScrollDirective {
+    guard loadedTurnIDs.contains(turnID) else { return .none }
+    activeSession = session
+    touch(session)
+    pendingRestoreSession = nil
+    pendingPrependAnchor = nil
+    anchors[session] = TranscriptAnchor(following: false, anchorTurnID: turnID)
+    return .scrollToTurn(turnID, anchorTop: true)
+  }
+
   /// Picks the topmost visible turn ID from turn frames expressed in the scroll view's coordinate space.
   public static func topmostVisibleTurnID(
     frames: [String: (minY: Double, maxY: Double)], orderedTurnIDs: [String]

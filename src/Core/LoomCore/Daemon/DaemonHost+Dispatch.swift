@@ -90,6 +90,7 @@ extension DaemonHost {
       // Idempotent and forward-only by itself, so it needs no receipt.
       try db.markRead(p.field("id"), turn: p.field("turn"))
       return true
+    case "conversation.search": return try searchConversations(p)
     case "turn.recent":
       guard let limit = Int(p["limit"] ?? "8") else { throw LoomError("Invalid history limit") }
       return try wireValue(db.recent(p.field("id"), before: p["before"], limit: limit))
@@ -115,7 +116,7 @@ extension DaemonHost {
       }
       return try wireValue(page)
     case "turn.logs": return try wireValue(db.diagnostics(p.field("id")))
-    case "turn.changes": return try wireValue(db.turnChanges(p.field("id"), path: p["path"]))
+    case "turn.changes": return try wireValue(db.turnChanges(p.field("id"), path: p["path"], states: p["states"] == "1"))
     case "queue.list": return try wireValue(db.queuedTurns(p.field("conversation")))
     case "research.citations": return try wireValue(db.citations(p.field("id")))
     case "research.source":
@@ -142,9 +143,11 @@ extension DaemonHost {
       return ["pid": String(getpid()), "profile": db.root.path, "socket": socketPath]
         .merging(LoomVersion.current.fields) { a, _ in a }
     case "runtime.restartWhenIdle": return try requestRestart(p)
-    default: break
+    default:
+      if let result = try dispatchProject(method, p, env: env) { return result }
     }
     var dispatchConversation: String?
+    var cleanup: (() -> Void)?
     let output: Any = try commands.withLock {
       if restart.closing { throw Restarting() }
       if method == "run.start" { return try start(p, env: env) }
@@ -170,6 +173,11 @@ extension DaemonHost {
             db.researchForRequest(
               p.field("request"), question: p.field("question"), project: p["project"],
               agent: agent(), model: p["model"]))
+        case "conversation.rename", "conversation.mark", "conversation.delete":
+          guard let value = try dispatchConversationWrite(method, p, cleanup: &cleanup) else {
+            throw LoomError("Unknown runtime method")
+          }
+          result = value
         case _ where method.hasPrefix("bot."):
           guard let value = try dispatchBotWrite(method, p) else { throw LoomError("Unknown method") }
           result = value
@@ -313,6 +321,7 @@ extension DaemonHost {
     if let conversation = dispatchConversation {
       scheduleNextQueuedTurn(conversation)
     }
+    if let cleanup { DispatchQueue.global(qos: .utility).async(execute: cleanup) }
     return output
   }
 

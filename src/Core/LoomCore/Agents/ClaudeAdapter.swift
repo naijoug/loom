@@ -9,6 +9,21 @@ extension AgentCall {
     var args = Agent.claude.arguments(access: access)
     if let resume { args += ["--resume", resume] }
     if let model = c.model { args += ["--model", model] }
+    // --safe-mode turns CLAUDE.md off together with plugins and hooks, so pass the project's own
+    // rules explicitly. Without a snapshot, resuming uses the current text of the file.
+    let rules = ProjectRules.load(directory, preferring: ["CLAUDE.md", "AGENTS.md"])
+    if let rules {
+      args += [
+        "--append-system-prompt", "# Project instructions (\(rules.name))\n" + rules.text,
+        "--system-prompt-snapshot", "off",
+      ]
+    }
+    // The prompt is fixed when the process starts; edited rules need a new one.
+    if sessionState.pipe != nil, sessionState.projectRules != rules?.text {
+      sessionState.close()
+      sessionState.nativeID = nil
+    }
+    sessionState.projectRules = rules?.text
     // total_cost_usd runs over the process and includes spend restored by --resume.
     let costBaseline = sessionState.pipe == nil ? (resume == nil ? 0 : nil) : sessionState.claudeCost
     var context: Int?

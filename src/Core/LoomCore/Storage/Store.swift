@@ -119,6 +119,8 @@ public final class Store {
     try migrateTurnMetrics()
     try migrateTurnQueue()
     try migrateCheckpoints()
+    try migrateConversationMeta()
+    try migrateProjectChecks()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
@@ -278,24 +280,28 @@ public final class Store {
       return c
     }
   }
+  /// `updated` is when the last turn ended, or started while it is still running.
+  private static let conversationSelect = """
+    SELECT c.id,c.kind,c.title,c.project,c.agent,c.model,c.native,m.pinned,m.archived,
+      (SELECT COALESCE(x.finished,x.started) FROM turn_metrics x WHERE x.turn=
+        (SELECT id FROM turns WHERE rowid=(SELECT MAX(rowid) FROM turns WHERE conversation=c.id)))
+    FROM conversations c LEFT JOIN conversation_meta m ON m.conversation=c.id
+    """
   private func decode(_ r: [String?]) throws -> Conversation {
     guard let kind = Kind(rawValue: r[1]!), let agent = Agent(rawValue: r[4]!) else {
       throw LoomError("Unsupported stored conversation")
     }
     return Conversation(
-      id: r[0]!, title: r[2]!, kind: kind, project: r[3], agent: agent, model: r[5], native: r[6])
+      id: r[0]!, title: r[2]!, kind: kind, project: r[3], agent: agent, model: r[5], native: r[6],
+      pinned: r[7] == "1", archived: r[8] == "1", updated: r[9].flatMap(Double.init))
   }
   public func conversations(_ kind: Kind) throws -> [Conversation] {
-    try rows(
-      "SELECT id,kind,title,project,agent,model,native FROM conversations WHERE kind=? ORDER BY rowid DESC",
-      [kind.rawValue]
-    ).map(decode)
+    try rows(Self.conversationSelect + " WHERE c.kind=? ORDER BY c.rowid DESC", [kind.rawValue])
+      .map(decode)
   }
   public func conversation(_ id: String) throws -> Conversation {
     guard
-      let row = try rows(
-        "SELECT id,kind,title,project,agent,model,native FROM conversations WHERE id=?", [id]
-      ).first
+      let row = try rows(Self.conversationSelect + " WHERE c.id=?", [id]).first
     else { throw LoomError("Unknown conversation") }
     return try decode(row)
   }
@@ -356,7 +362,7 @@ public final class Store {
       """
       SELECT t.id,t.request,t.question,t.answer,t.status,t.detail,
              a.turn,a.retryOf,a.requestedModel,a.reportedModel,a.modelChanged,
-             k.files,k.additions,k.deletions,k.overlap
+             k.files,k.additions,k.deletions,k.overlap,k.undone
       FROM turns t LEFT JOIN turn_attempts a ON a.turn=t.id
       LEFT JOIN checkpoints k ON k.turn=t.id AND k.after IS NOT NULL
       WHERE \(filter) ORDER BY t.rowid \(newest ? "DESC" : "ASC") LIMIT ? OFFSET ?
@@ -375,7 +381,8 @@ public final class Store {
           retryOf: r[7], requestedModel: r[8], reportedModel: r[9], modelChanged: r[10] == "1"),
         changes: r[11].flatMap(Int.init).map {
           ChangeSummary(files: $0, additions: r[12].flatMap(Int.init) ?? 0,
-            deletions: r[13].flatMap(Int.init) ?? 0, overlap: r[14] == "1")
+            deletions: r[13].flatMap(Int.init) ?? 0, overlap: r[14] == "1",
+            undone: r[15].flatMap(Int.init))
         })
     }
   }

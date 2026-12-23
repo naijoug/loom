@@ -13,6 +13,9 @@ public struct TimelineMarker: Codable, Identifiable {
 }
 
 public struct TurnSnapshot: Codable {
+  private static let waitingApproval = "审批 · 等待审批"
+  private static let expiredApproval = "审批未处理，已失效"
+
   public private(set) var turn: Turn
   public private(set) var highSeq = 0
   public private(set) var markers: [TimelineMarker] = []
@@ -89,10 +92,21 @@ public struct TurnSnapshot: Codable {
         let decision = fields.last == "allow" || fields.last == "deny"
         let state = fields[fields.count - (decision ? 2 : 1)]
         let action = decision ? (fields.last == "allow" ? "允许" : "拒绝") : "审批"
-        let labels = ["requested":"等待审批", "decided":"已决定", "delivered":"已送达",
-          "deliveryUnknown":"送达待确认", "expired":"已过期"]
-        let text = action + " · " + (labels[state] ?? "状态未知")
-        if let i = markers.firstIndex(where: { $0.approval == key }) {
+        let index = markers.firstIndex(where: { $0.approval == key })
+        let text: String
+        switch state {
+        case "requested": text = Self.waitingApproval
+        case "decided": text = action + " · 已决定"
+        case "delivered" where decision: text = "已" + action
+        case "deliveryUnknown": text = action + " · 送达待确认"
+        case "expired":
+          // Recovery can expire a recorded decision before it reaches the agent.
+          let previous = index.flatMap { markers[$0].notice }
+          let answered = decision || previous?.hasSuffix(" · 已决定") == true
+          text = answered ? "审批已失效，决定未送达" : Self.expiredApproval
+        default: text = action + " · 状态未知"
+        }
+        if let i = index {
           markers[i].notice = text
         } else {
           markers.append(TimelineMarker(id: item.seq, offset: turn.answer.utf8.count,
@@ -122,8 +136,8 @@ public struct TurnSnapshot: Codable {
     if turn.status != "running" {
       for i in markers.indices {
         if markers[i].tool?.state == .running { markers[i].tool?.state = .missing }
-        if markers[i].approval != nil, markers[i].notice == "审批 · 等待审批" {
-          markers[i].notice = "审批 · 已过期"
+        if markers[i].approval != nil, markers[i].notice == Self.waitingApproval {
+          markers[i].notice = Self.expiredApproval
         }
       }
     }

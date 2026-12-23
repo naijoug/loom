@@ -3,13 +3,15 @@ import Foundation
 
 // Per-turn file snapshots for writable Chat turns in git projects. Each project gets a
 // private bare repository under the profile; the user's repository, index, refs, hooks
-// and configuration are only read. Snapshots are read-only history: nothing is restored.
+// and configuration are only read. Undoing a turn (TurnRevert) writes work-tree files only.
 
 /// Counts for the turn card; the files themselves come from `turn.changes`.
 public struct ChangeSummary: Codable, Equatable, Sendable {
   public let files, additions, deletions: Int
   /// Another turn ran in the same project meanwhile, so its edits may be mixed in.
   public let overlap: Bool
+  /// How many of the files are currently undone; nil from a loomd without undo.
+  public var undone: Int? = nil
 }
 
 public struct FileChange: Codable, Equatable, Sendable, Identifiable {
@@ -19,6 +21,8 @@ public struct FileChange: Codable, Equatable, Sendable, Identifiable {
   public let status: String
   /// Nil for binary files.
   public let additions, deletions: Int?
+  /// `applied`, `undone` or `edited` since the turn; nil unless the states were requested.
+  public var state: String? = nil
 }
 
 public struct TurnChanges: Codable, Sendable {
@@ -52,7 +56,8 @@ struct Git {
   @discardableResult
   func run(
     _ args: [String], cwd: URL?, env extra: [String: String] = [:], input: Data? = nil,
-    plain: Bool = false, timeout: TimeInterval = 15, limit: Int = 8 << 20
+    plain: Bool = false, timeout: TimeInterval = 15, limit: Int = 8 << 20,
+    accept: Set<Int32> = [0]
   ) throws -> Data {
     let p = Process()
     p.executableURL = executable
@@ -88,7 +93,7 @@ struct Git {
     }
     p.waitUntilExit()
     timer.cancel()
-    guard p.terminationReason == .exit, p.terminationStatus == 0 else {
+    guard p.terminationReason == .exit, accept.contains(p.terminationStatus) else {
       throw LoomError("git \(args.first ?? "") failed")
     }
     if overflow { throw OutputLimit() }
@@ -158,7 +163,7 @@ struct Checkpoints {
     return store
   }
 
-  private func env(_ store: URL, project: URL) -> [String: String] {
+  func env(_ store: URL, project: URL) -> [String: String] {
     ["GIT_DIR": store.path, "GIT_WORK_TREE": project.path,
       "GIT_INDEX_FILE": store.appendingPathComponent("index").path]
   }
@@ -240,9 +245,12 @@ extension Store {
         store TEXT NOT NULL, before TEXT NOT NULL, after TEXT, files INTEGER, additions INTEGER,
         deletions INTEGER, overlap INTEGER NOT NULL DEFAULT 0)
       """)
+    if !(try rows("PRAGMA table_info(checkpoints)").contains { $0[1] == "undone" }) {
+      try rows("ALTER TABLE checkpoints ADD COLUMN undone INTEGER NOT NULL DEFAULT 0")
+    }
   }
 
-  private func projectBusy(_ conversation: Conversation, except run: String) throws -> Bool {
+  func projectBusy(_ conversation: Conversation, except run: String = "") throws -> Bool {
     guard let project = conversation.project else { return false }
     return !(try rows(
       """
@@ -290,14 +298,17 @@ extension Store {
     }
   }
 
-  public func turnChanges(_ run: String, path: String? = nil) throws -> TurnChanges {
+  public func turnChanges(_ run: String, path: String? = nil, states: Bool = false) throws -> TurnChanges {
     guard let row = try rows(
       "SELECT store,before,after,overlap FROM checkpoints WHERE turn=?", [run]).first,
       let store = row[0], let before = row[1], let after = row[2]
     else { throw LoomError("这一回合没有改动记录。") }
     guard let checkpoints = Checkpoints(root: root) else { throw LoomError("未找到 git。") }
     let url = URL(fileURLWithPath: store)
-    let files = try checkpoints.changes(store: url, before: before, after: after)
+    var files = try checkpoints.changes(store: url, before: before, after: after)
+    if states, let current = try? turnFileStates(run) {
+      for i in files.indices { files[i].state = current[files[i].path] }
+    }
     var patch: String?
     var tooLarge = false
     if let path {

@@ -78,10 +78,7 @@ extension CLI {
     if kind == .research && (a.flags.contains("--allow-write") || a.options["--access"] != nil) {
       throw Usage("Research requires read-only access")
     }
-    let rawTimeout = a.options["--timeout-seconds"] ?? "300"
-    guard let seconds = Int(rawTimeout), (1...1200).contains(seconds) else {
-      throw Usage("Timeout must be 1–1200 seconds")
-    }
+    let seconds = try a.timeLimit()
     let c: Conversation
     let request = mutationID
     var retryOf: String?
@@ -133,6 +130,7 @@ extension CLI {
         }
         return 0
       }
+      if kind == .chat && w[1] == "revert" { return try revertTurn(c) }
       if kind == .chat && w[1] == "changes" {
         let turns = try db.history(c.id).filter {
           $0.changes != nil && (a.options["--turn"] == nil || a.options["--turn"] == $0.id)
@@ -146,8 +144,7 @@ extension CLI {
           }
           writeLine("\(t.id)\(changes.overlap ? "  (another turn ran in this project meanwhile)" : "")")
           for file in changes.files {
-            let counts = file.additions.map { "+\($0) −\(file.deletions ?? 0)" } ?? "binary"
-            writeLine("  \(file.status.prefix(1).uppercased())  \(file.path)  \(counts)")
+            writeLine("  " + describe(file))
           }
           if let patch = changes.patch { writeLine(patch) }
           if changes.tooLarge { writeLine("  diff too large to show") }
@@ -218,7 +215,7 @@ extension CLI {
   /// Run one turn in the foreground: Ctrl-C stops it, approvals are asked in the terminal, the
   /// answer streams to stdout and events go to stderr (or JSON lines with --json).
   func streamTurn(
-    _ c: Conversation, question: String, request: String, seconds: Int, access: AccessMode,
+    _ c: Conversation, question: String, request: String, seconds: Int?, access: AccessMode,
     retryOf: String?
   ) throws -> Int32 {
     let stop = Cancellation()
@@ -230,7 +227,7 @@ extension CLI {
     var reused = false
     let turn = try db.send(
       c.id, question: question, request: request,
-      access: access, cancellation: stop, timeout: Double(seconds),
+      access: access, cancellation: stop, timeout: seconds,
       approvals: terminalBroker(machine: machine, writable: access.writable),
       waitForApproval: a.flags.contains("--wait-for-approval"), retryOf: retryOf
     ) { event in
