@@ -5,13 +5,14 @@ import SwiftUI
 /// The title bar is hidden; the traffic lights sit over the sidebar header.
 struct WorkspaceView: View {
   @ObservedObject var workspace: Workspace
+  @AppStorage(WindowLayout.sidebarKey) private var sidebarWidth = Double(WindowLayout.defaultSidebar)
   var body: some View {
     HStack(spacing: 0) {
       if workspace.sidebarVisible {
         SidebarView(workspace: workspace)
-          .frame(width: 260)
+          .frame(width: sidebarWidth)
           .transition(.move(edge: .leading))
-        Rectangle().fill(Palette.line).frame(width: 1)
+        SidebarHandle(width: $sidebarWidth)
       }
       Group {
         switch workspace.page {
@@ -31,6 +32,7 @@ struct WorkspaceView: View {
     }
     .ignoresSafeArea(.container, edges: .top)
     .modifier(ConversationDialogs(workspace: workspace))
+    .background(WindowSizer())
     .tint(Palette.accent)
     .foregroundStyle(Palette.text)
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))

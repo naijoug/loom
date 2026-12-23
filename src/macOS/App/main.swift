@@ -30,13 +30,14 @@ struct LoomApp: App {
   var body: some Scene {
     Window("Loom", id: "main") {
       // Typo reads the font settings when views are built; rebuild them when one changes.
-      WorkspaceView(workspace: workspace).frame(minWidth: 900, minHeight: 560)
+      WorkspaceView(workspace: workspace)
+        .frame(minWidth: WindowLayout.minimum.width, minHeight: WindowLayout.minimum.height)
         .id(interfaceFont + "|" + codeFont + "|" + textSize)
         .onChange(of: appearance, initial: true) {
           (AppearanceMode(rawValue: appearance) ?? .system).apply()
         }
     }
-    .defaultSize(width: 1280, height: 820)
+    .defaultSize(WindowLayout.fallback)
     .windowStyle(.hiddenTitleBar)
     .commands {
       CommandGroup(after: .appInfo) {
@@ -59,6 +60,12 @@ struct LoomApp: App {
         Button(workspace.sidebarVisible ? "隐藏侧栏" : "显示侧栏") {
           withAnimation(.snappy(duration: 0.25)) { workspace.sidebarVisible.toggle() }
         }.keyboardShortcut("s", modifiers: [.control, .command])
+      }
+      CommandGroup(after: .windowSize) {
+        Button("恢复默认窗口大小") {
+          UserDefaults.standard.removeObject(forKey: WindowLayout.sidebarKey)
+          WindowLayout.restoreDefault(NSApp.mainWindow ?? NSApp.windows.first { $0.canBecomeMain })
+        }
       }
       CommandMenu("前往") {
         Button("Chat") { workspace.change(.chat) }.keyboardShortcut("1")

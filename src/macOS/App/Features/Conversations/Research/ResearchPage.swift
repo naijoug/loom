@@ -7,7 +7,7 @@ import SwiftUI
 struct ResearchPage: View {
   @ObservedObject var workspace: Workspace
   @State private var citations = [String: [Citation]]()
-  @State private var ratio: CGFloat = 0.56
+  @State private var ratio: CGFloat = 1 / WindowLayout.golden
   private var loadKey: String {
     (workspace.selected ?? "") + workspace.turns.map { $0.id + $0.status }.joined()
   }
