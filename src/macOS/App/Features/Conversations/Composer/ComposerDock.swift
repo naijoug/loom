@@ -25,6 +25,21 @@ struct ComposerDock: View {
           }.buttonStyle(.loom(small: true))
         }
       }
+      if let tree = workspace.project(workspace.currentProject), tree.worktree?.removed == true {
+        NoticeBanner(
+          text: tree.worktree?.gone == true
+            ? "Worktree「\(tree.name)」和它的分支都已删除，这个对话只能查看。"
+            : "Worktree「\(tree.name)」已移除，恢复后可以继续这个对话。",
+          symbol: "arrow.triangle.branch",
+          tint: Palette.accent
+        ) {
+          if tree.worktree?.gone != true {
+            Button("恢复") { workspace.restoreWorktree(tree.id) }
+              .buttonStyle(.loom(.primary, small: true))
+              .accessibilityIdentifier("worktree-restore")
+          }
+        }
+      }
       if let request = workspace.currentApprovals.first {
         ApprovalCard(workspace: workspace, request: request).id(request.id)
       } else if let other = workspace.pending.first {

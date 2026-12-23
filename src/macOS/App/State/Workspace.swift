@@ -15,6 +15,7 @@ import SwiftUI
 //   Workspace+Projects   projects, research sources and the @-reference file index
 //   Workspace+Runtime    loomd version, switching to the bundled loomd after an update
 //   Workspace+Conversations  rename, pin, archive, delete and search conversations
+//   Workspace+Worktrees  worktrees and the branch each folder is on
 //   Workspace+Bot        the resident Loom Bot: open, quick ask, save
 //
 // Swift has no "type-private across files", so state the extensions touch is internal.
@@ -242,6 +243,12 @@ struct SourcePreview {
   @Published private(set) var revertSupported = false
   @Published private(set) var projectChangesSupported = false
   @Published private(set) var checksSupported = false
+  @Published private(set) var worktreesSupported = false
+  /// The branch each project folder is on, by path (see Workspace+Worktrees).
+  @Published var heads = [String: GitHead]()
+  @Published var worktreeDialog: WorktreeDialog?
+  var readingHeads = false
+  private var polls = 0
   /// Newest check run of each turn in the open conversation, and its project's settings.
   @Published var checkRuns = [CheckRun]()
   @Published var checkSettings: ProjectCheckSettings?
@@ -274,6 +281,9 @@ struct SourcePreview {
   func refreshIfChanged() {
     guard !polling, let db else { return }
     polling = true
+    // Branches change outside Loom too; every 3 seconds is soon enough.
+    if polls % 6 == 1 { refreshHeads() }
+    polls += 1
     let client = clientID
     let approvalsAtStart = approvalRevision
     Task {
@@ -305,6 +315,8 @@ struct SourcePreview {
           checksSupported = checks
           refreshChecks()
         }
+        let worktrees = server.capabilities.contains("worktrees")
+        if worktrees != worktreesSupported { worktreesSupported = worktrees }
         let bot = server.capabilities.contains("bot")
         if bot != botSupported {
           botSupported = bot

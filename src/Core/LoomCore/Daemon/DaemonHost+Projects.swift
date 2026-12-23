@@ -57,22 +57,14 @@ extension DaemonHost {
         return try wireValue(db.revertTurn(id, paths: paths, redo: p["redo"] == "1"))
       }
     case "project.commit":
-      let done: Any? = try commands.withLock {
-        if restart.closing { throw Restarting() }
-        let done = try receipt(method, p)
-        if done == nil { commits += 1 }
-        return done
-      }
-      if let done { return done }
-      defer { commands.withLock { commits -= 1 } }
       let directory = try db.projectDirectory(p.field("project"))
       let paths = try JSONDecoder().decode([String].self, from: Data(p.field("paths").utf8))
-      let result = try wireValue(
-        ProjectGit(directory).commit(
-          message: p.field("message"), paths: paths,
-          environment: (env ?? latestEnvironment ?? db.environment).forCommands(in: directory)))
-      try commands.withLock { try remember(method, p, result) }
-      return result
+      return try unlockedMutation(method, p) {
+        try wireValue(
+          ProjectGit(directory).commit(
+            message: p.field("message"), paths: paths,
+            environment: (env ?? latestEnvironment ?? db.environment).forCommands(in: directory)))
+      }
     default: return nil
     }
   }

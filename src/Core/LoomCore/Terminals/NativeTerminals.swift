@@ -28,6 +28,15 @@ final class NativeTerminals {
     lock.withLock { sessions.values.filter { $0.describe().exitCode == nil }.count }
   }
 
+  /// A terminal is still running in this folder or below it.
+  func isLive(in path: String) -> Bool {
+    lock.withLock {
+      sessions.values.map { $0.describe() }.contains {
+        $0.exitCode == nil && ($0.directory == path || $0.directory.hasPrefix(path + "/"))
+      }
+    }
+  }
+
   private func session(_ id: String) throws -> TerminalSession {
     try lock.withLock {
       guard let s = sessions[id] else { throw LoomError("此终端已结束，后台服务没有可接续的输出。") }

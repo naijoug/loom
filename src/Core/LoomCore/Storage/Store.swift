@@ -121,6 +121,7 @@ public final class Store {
     try migrateCheckpoints()
     try migrateConversationMeta()
     try migrateProjectChecks()
+    try migrateWorktrees()
     try rows(
       """
       CREATE TABLE IF NOT EXISTS citations(turn TEXT NOT NULL REFERENCES turns(id), path TEXT NOT NULL,
@@ -234,7 +235,18 @@ public final class Store {
     return p
   }
   public func projects() throws -> [Project] {
-    try rows("SELECT id,path FROM projects ORDER BY path").map { Project(id: $0[0]!, path: $0[1]!) }
+    try rows(
+      """
+      SELECT p.id,p.path,w.parent,w.name,w.base,w.removed,w.branch FROM projects p
+      LEFT JOIN worktrees w ON w.project=p.id ORDER BY p.path
+      """).map { r in
+        Project(
+          id: r[0]!, path: r[1]!,
+          worktree: r[2].map {
+            WorktreeLink(parent: $0, name: r[3] ?? "", base: r[4], removed: r[5] == "1",
+              gone: r[5] == "1" && r[6] == nil)
+          })
+      }
   }
   public func create(
     _ kind: Kind, project: String?, agent: Agent, model: String? = nil, title: String? = nil
@@ -388,8 +400,12 @@ public final class Store {
   }
   public func directory(_ c: Conversation) throws -> URL {
     if let id = c.project {
-      guard let path = try projects().first(where: { $0.id == id })?.path else {
+      guard let project = try projects().first(where: { $0.id == id }) else {
         throw LoomError("Project unavailable")
+      }
+      let path = project.path
+      if let worktree = project.worktree, !FileManager.default.fileExists(atPath: path) {
+        throw LoomError("Worktree「\(worktree.name)」已移除，恢复它之后才能继续这个对话。")
       }
       let url = URL(fileURLWithPath: path)
       var isDirectory: ObjCBool = false

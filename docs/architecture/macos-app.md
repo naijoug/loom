@@ -17,6 +17,8 @@
 - 回合正文中连续的工具合并为一组（`ToolGroup`），标题按类型汇总（读取 N 个文件 · 运行 N 条命令 · 编辑 N 个文件），组内每行显示动词与真实命令或路径，有运行中的工具时自动展开。审批提示并入它所答复的工具行；被拒绝的工具显示「已拒绝」而非失败。旧回合仍用工具次数开关。
 - 有检查点的 Chat 回合在正文后显示「改动 N 个文件 +x −y」，点开改动面板（`Review/ChangesPanel.swift`）。「本回合」可按文件或整体撤销与恢复；「未提交」列出项目相对上次提交的全部改动，可勾选文件填写说明后提交。点行号写评论，所有评论汇成一条消息放进输入框，由用户检查后发送。页头的「未提交的改动」可随时打开同一面板。
 - 回合下方显示项目检查的状态：运行检查、查看输出、把失败交给 Agent。检查命令、自动运行与修复轮数在 `CheckSettingsSheet` 设置。Loom 自动发出的修复消息标为「Loom 自动发送 · 第 N 次修复」，默认折叠。以上入口按后台能力 `revert`、`projectChanges`、`projectChecks` 显示。
+- 所在目录与分支的标记（`Worktrees/CheckoutChip.swift`）：会话页头显示「⑂ 名称 │ 分支」，在项目目录时只显示分支，点开可看改动、领先与落后的提交、目录。侧栏把 Worktree 列在来源项目下面，名称和分支各占一行。输入框的目录选择（`Pickers/CheckoutChoice.swift`）在新对话前切换或新建 Worktree，已输入的草稿保留。管理窗口负责合并、移除、恢复和打开外部 Worktree；合并冲突可交给 Agent，提示会填入该 Worktree 的新对话，由用户发送。
+- 默认窗口按黄金比例取屏幕大小，侧栏可拖动调整宽度，双击复位，「窗口」菜单可恢复默认大小（[WindowLayout.swift](../../src/macOS/App/Window/WindowLayout.swift)）。
 - 发送后到历史加载前，页面显示刚发送的问题和思考中，不回到空白页。切换 Chat / Research 或从终端、设置返回时恢复该标签上次打开的会话；在当前标签上再点一次才新建对话。
 - 主按钮、运行中的点和状态标签统一用 Loom 的强调色。loomd 记录的英文结束说明在页脚显示为中文。
 - 版本号变化或审批列表变化时读取 `conversation.status`，结果存在 `statuses`。侧栏按关注状态排序并显示状态点；窗口在前台时，正在看的会话的已结束回合自动记为已读。旧版 `loomd` 没有 `attention` 能力时，App 不显示状态，其余功能照旧。
@@ -47,6 +49,7 @@ src/macOS/App/
 │   │   ├── Review/          改动面板、diff 行评论、提交、项目检查
 │   │   ├── Composer/        输入框、下一轮队列、@ 文件引用；Pickers/ 为项目/Agent/模型/权限
 │   │   └── Shared/          Chat 与 Research 共用：会话头、空白页、思考中、工具分组、diff 视图、回合页脚、审批卡、滚动跟随、用量
+│   ├── Worktrees/           分支标记、新建与管理 Worktree
 │   ├── Terminals/           终端页；Components/ 为标签、启动器、SwiftTerm 视图与配色
 │   ├── Settings/            Agent 设置页；Components/ 为 Agent 行、模型编辑、ACP 登记、模型服务商、外观（字体）、通知分区、版本与命令行
 │   ├── Bot/                 Loom Bot 的记忆、定时任务与设置面板

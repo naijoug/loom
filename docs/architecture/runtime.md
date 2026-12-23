@@ -3,7 +3,7 @@
 ## 本机协议
 
 - **传输**：`/tmp/loom-<uid>/<sha256(资料目录)前 16 字节>.sock`，目录权限 0700。帧为 JSON-RPC 2.0，单帧上限 16 MiB。实现见 [DaemonWire.swift](../../src/Core/LoomCore/Daemon/DaemonWire.swift)（客户端 `LocalSocket`、`DaemonClient`）与 [DaemonHost.swift](../../src/Core/LoomCore/Daemon/DaemonHost.swift)（服务端）。
-- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`、`steer`、`bot`、`conversationManage`、`revert`、`projectChanges`、`projectChecks`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`，对话管理与搜索需要 `conversationManage`，`turn.revert` 需要 `revert`，`project.changes`、`project.commit` 需要 `projectChanges`，`project.checks*`、`check.*` 需要 `projectChecks`）时客户端报错，并提示重启旧版 `loomd`。
+- **握手**：每个连接先发 `hello {major:"1", frameLimit, version, build}`；服务端返回主版本、资料目录、协商后的帧上限、自身的 `version`、`build` 和能力列表（`subscribe`、`approve`、`stop`、`terminal`、`acp`、`attention`、`chatRetry`、`chatModel`、`chatTimeline`、`chatQueue`、`approveSession`、`checkpoint`、`restartWhenIdle`、`providers`、`agentResources`、`steer`、`bot`、`conversationManage`、`revert`、`projectChanges`、`projectChecks`、`worktrees`）。只有 `major` 不同才拒绝连接；`version`、`build` 用于显示和升级后切换，旧版 `loomd` 不返回这两个字段。资料目录不一致或缺少所需能力（`terminal.*` 需要 `terminal`，`acp.*` 需要 `acp`，`conversation.status` 和 `conversation.read` 需要 `attention`，Chat 重试需要 `chatRetry`，Chat 换模需要 `chatModel`，分页快照与详情订阅需要 `chatTimeline`，`queue.*` 需要 `chatQueue`，`permit.answer` 带 `remember=1` 需要 `approveSession`，`turn.changes` 需要 `checkpoint`，`provider.*` 与 Loom Agent 的模型列表需要 `providers`，对话管理与搜索需要 `conversationManage`，`turn.revert` 需要 `revert`，`project.changes`、`project.commit` 需要 `projectChanges`，`project.checks*`、`check.*` 需要 `projectChecks`，`worktree.*` 需要 `worktrees`）时客户端报错，并提示重启旧版 `loomd`。
 - **一连接一请求**：握手后只处理一个请求，慢读者只占用自己的 socket 线程。订阅使用持久游标加有界长轮询（`run.subscribe {id, afterSeq}` 返回一页事件）。
 - **幂等**：写操作带 `request` 编号。`loomd` 在 `receipts` 表中按方法与编号记录参数签名（SHA-256）和结果；同编号同参数的重试取回原结果，参数不同则拒绝。`run.start` 的回执在回合被受理时写入，客户端断线重试不会重复启动 Agent。
 - **关注状态**：`conversation.status {kind?}` 为每个会话给出一个关注状态，优先级为 `approval`（有待答审批）> `failed`（最近回合失败、超时或中断且未读）> `running` > `unread`（最近回合完成且未读）> `idle`，见 [Attention.swift](../../src/Core/LoomCore/Conversations/Attention.swift)。查询时顺带回收无人持有的运行中回合。`conversation.read {id, turn}` 记录已读位置：运行中的回合不记录，位置只前进不后退。它天然幂等，因此不带 `request`、不写 `receipts`。
@@ -17,6 +17,7 @@
 | 对话管理 | `conversation.rename` `conversation.mark`（置顶、归档） `conversation.delete` `conversation.search`（能力 `conversationManage`） |
 | 审阅 | `turn.revert`（能力 `revert`） `project.changes` `project.commit`（能力 `projectChanges`） |
 | 项目检查 | `project.checks` `project.checks.save` `check.start` `check.stop` `check.get` `check.list` `check.latest`（能力 `projectChecks`） |
+| Worktree | `worktree.list` `worktree.branches` `worktree.create` `worktree.open` `worktree.remove` `worktree.restore` `worktree.merge`（能力 `worktrees`） |
 | 运行 | `run.start` `run.subscribe` `run.stop` `run.steer`（能力 `steer`，仅 Loom Agent） |
 | 排队 | `queue.list` `queue.enqueue` `queue.update` `queue.cancel` `queue.resume` |
 | 审批 | `permit.list` `permit.answer` |
@@ -27,6 +28,17 @@
 | Loom Bot | `bot.list` `bot.open` `bot.save` `bot.file.get` `bot.file.set` `bot.task.list` `bot.task.save` `bot.task.delete` `bot.task.run`（能力 `bot`） |
 | 终端 | `terminal.new` `terminal.list` `terminal.attach` `terminal.detach` `terminal.read` `terminal.input` `terminal.resize` `terminal.stop` `terminal.hook.get` `terminal.hook.set` `terminal.hook.report` |
 | 诊断与升级 | `runtime.info`（含 `version`、`build`）`runtime.restartWhenIdle` |
+
+### Worktree
+
+实现见 [Worktrees.swift](../../src/Core/LoomCore/Projects/Worktrees.swift) 与 [DaemonHost+Worktrees.swift](../../src/Core/LoomCore/Daemon/DaemonHost+Worktrees.swift)。
+
+- **一个 Worktree 就是一个项目**：它有自己的 `projects` 行，`worktrees` 表记录它来自哪个项目。回合、检查点、撤销、未提交改动和提交因此不需要区分。检查命令的设置跟随来源项目。
+- **位置与分支**：新建在 `~/.loom/worktrees/<项目>/<名称>`；资料目录被 `LOOM_DATA_DIR` 覆盖时改放资料目录内。新分支默认叫 `loom/<名称>`，起点默认为当前分支。`.worktreeinclude` 列出的忽略文件会复制过去。
+- **合并**：把 Worktree 的提交合并到起点分支所在的目录。Worktree 里有未提交改动时拒绝。有冲突时中止合并、返回冲突文件，两边保持原样。
+- **移除**：默认保留分支和对话，之后可恢复。未提交的文件或未合并的提交需要 `force`。连分支一起删除后标为 `gone`，对话只能查看。
+- **占用**：有回合、检查或终端在里面运行时，拒绝移除与合并。
+- 当前分支由 `GitHead` 直接读取 `.git`，不启动 git 进程，App 每约 3 秒刷新一次。
 
 ## 一次回合
 

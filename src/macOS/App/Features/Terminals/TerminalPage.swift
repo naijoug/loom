@@ -70,7 +70,7 @@ struct TerminalPage: View {
       {
         agent = first.agent
       }
-      project = workspace.userProjects.first { $0.id == (workspace.item?.project ?? workspace.project) }?.id
+      project = workspace.projectTree.first { $0.id == (workspace.item?.project ?? workspace.project) }?.id
         ?? workspace.defaultProject
       if let login = workspace.loginAgent {
         // Sent here by a failure card: run that agent's login command at once.
@@ -262,9 +262,10 @@ struct TerminalPage: View {
 
   private var filteredProjects: [Project] {
     let q = directoryQuery.trimmingCharacters(in: .whitespaces).lowercased()
-    guard !q.isEmpty else { return workspace.userProjects }
-    return workspace.userProjects.filter {
+    guard !q.isEmpty else { return workspace.projectTree }
+    return workspace.projectTree.filter {
       $0.name.lowercased().contains(q) || $0.path.lowercased().contains(q)
+        || workspace.heads[$0.path]?.branch?.lowercased().contains(q) == true
     }
   }
 
@@ -273,7 +274,7 @@ struct TerminalPage: View {
       HStack {
         SectionLabel(text: "工作目录")
         Spacer(minLength: 8)
-        if workspace.userProjects.count > 5 {
+        if workspace.projectTree.count > 5 {
           SearchField(text: $directoryQuery, prompt: "搜索项目").frame(width: 200)
         }
       }
@@ -287,9 +288,13 @@ struct TerminalPage: View {
           }
           ForEach(filteredProjects) { p in
             DirectoryRow(
-              name: p.name, detail: abbreviate(p.path), symbol: "folder",
+              name: p.name,
+              detail: [workspace.heads[p.path]?.label, abbreviate(p.path)].compactMap { $0 }
+                .joined(separator: " · "),
+              symbol: p.worktree == nil ? "folder" : "arrow.triangle.branch",
               selected: project == p.id, tint: agent.tint
             ) { project = p.id }
+            .padding(.leading, p.worktree == nil ? 0 : 22)
           }
           if filteredProjects.isEmpty && !directoryQuery.isEmpty {
             Text("没有匹配的项目")

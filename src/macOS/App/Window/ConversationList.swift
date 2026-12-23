@@ -82,9 +82,12 @@ struct ConversationList: View {
         symbol: query.isEmpty ? "tray" : "magnifyingglass")
     }
     if !pinned.isEmpty { group("pinned", "置顶", pinned, now: now) }
-    ForEach(workspace.projects) { p in
+    ForEach(workspace.projects.filter { $0.worktree == nil }) { p in
       let items = rest.filter { $0.project == p.id }
-      if !items.isEmpty { group(p.id, p.name, items, now: now) }
+      let trees = shownWorktrees(p.id, rest)
+      if !items.isEmpty || !trees.isEmpty {
+        group(p.id, p.name, items, now: now, project: p, trees: trees, rest: rest)
+      }
     }
     let loose = rest.filter { $0.project == nil }
     if !loose.isEmpty { group("-", "无项目", loose, now: now) }
@@ -115,40 +118,83 @@ struct ConversationList: View {
     .map(\.element)
   }
 
+  /// A project's worktrees: in Chat all of them, so an empty one can be started in; elsewhere,
+  /// and once removed, only those with conversations.
+  private func shownWorktrees(_ parent: String, _ rest: [Conversation]) -> [Project] {
+    workspace.projects.filter { tree in
+      guard let link = tree.worktree, link.parent == parent else { return false }
+      if rest.contains(where: { $0.project == tree.id }) { return true }
+      return !link.removed && workspace.kind == .chat && query.isEmpty
+    }
+  }
+
   @ViewBuilder private func group(
-    _ key: String, _ name: String, _ items: [Conversation], now: Date
+    _ key: String, _ name: String, _ items: [Conversation], now: Date, project: Project? = nil,
+    trees: [Project] = [], rest: [Conversation] = []
   ) -> some View {
     let open = !collapsed.contains(key) || !query.isEmpty
-    heading(name, count: items.count, open: open) {
-      if collapsed.contains(key) { collapsed.remove(key) } else { collapsed.insert(key) }
+    let inside = items.count + rest.filter { c in trees.contains { $0.id == c.project } }.count
+    ListHeading(
+      name: name, count: inside, open: open,
+      // With worktrees below, the project's own branch tells its rows apart from theirs.
+      branch: trees.isEmpty ? nil : workspace.head(project?.id)?.label,
+      add: project.map { p in { workspace.start(in: p.id) } }
+    ) { toggle(key) }
+    .contextMenu {
+      if let project, workspace.worktreesSupported, workspace.head(project.id) != nil {
+        Button("新建 Worktree…", systemImage: "arrow.triangle.branch") {
+          workspace.worktreeDialog = .create(project: project.id, starts: true)
+        }
+        Button("管理 Worktree…", systemImage: "slider.horizontal.3") {
+          workspace.worktreeDialog = .manage(project: project.id)
+        }
+      }
     }
-    if open { rows(items, now: now) }
+    if open {
+      rows(items, now: now)
+      ForEach(trees) { tree in
+        let own = rest.filter { $0.project == tree.id }
+        let shown = !collapsed.contains(tree.id) || !query.isEmpty
+        let removed = tree.worktree?.removed == true
+        ListHeading(
+          name: tree.name, count: own.count, open: shown,
+          branch: removed ? "已移除" : workspace.head(tree.id)?.label ?? "目录不在", worktree: true,
+          add: removed ? nil : { workspace.start(in: tree.id) }
+        ) { toggle(tree.id) }
+        .contextMenu {
+          if !removed {
+            Button("在 Finder 中显示", systemImage: "folder") { workspace.reveal(tree.path) }
+          }
+          Button("合并、移除或管理…", systemImage: "slider.horizontal.3") {
+            workspace.worktreeDialog = .manage(project: key)
+          }
+        }
+        .accessibilityIdentifier("sidebar-worktree-" + tree.name)
+        if shown {
+          Group {
+            if own.isEmpty {
+              Button { workspace.start(in: tree.id) } label: {
+                Text("开始第一个对话").foregroundStyle(Palette.text3)
+              }
+              .buttonStyle(RowButtonStyle())
+            } else {
+              rows(own, now: now)
+            }
+          }
+          .padding(.leading, 12)
+        }
+      }
+    }
+  }
+
+  private func toggle(_ key: String) {
+    if collapsed.contains(key) { collapsed.remove(key) } else { collapsed.insert(key) }
   }
 
   private func heading(
     _ name: String, count: Int, open: Bool, toggle: @escaping () -> Void
   ) -> some View {
-    Button {
-      withAnimation(.snappy(duration: 0.2)) { toggle() }
-    } label: {
-      HStack(spacing: 6) {
-        Text(name).lineLimit(1).truncationMode(.middle)
-        Image(systemName: "chevron.right")
-          .font(.system(size: 8, weight: .bold))
-          .rotationEffect(.degrees(open ? 90 : 0))
-        Spacer(minLength: 4)
-        if !open { Text("\(count)").monospacedDigit() }
-      }
-      .font(Typo.section)
-      .foregroundStyle(Palette.text3)
-      .padding(.horizontal, 10)
-      .frame(height: 26)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .padding(.top, 6)
-    .help(name)
-    .accessibilityValue(open ? "已展开" : "已收起")
+    ListHeading(name: name, count: count, open: open, toggle: toggle)
   }
 
   private func rows(_ items: [Conversation], now: Date) -> some View {
@@ -169,6 +215,75 @@ struct ConversationList: View {
     .foregroundStyle(Palette.text3)
     .frame(maxWidth: .infinity)
     .padding(.top, 36)
+  }
+}
+
+/// Heading of a group: a project, or a worktree with its mark and branch. Pointing at it offers
+/// a new conversation there.
+private struct ListHeading: View {
+  let name: String
+  let count: Int
+  let open: Bool
+  var branch: String? = nil
+  var worktree = false
+  var add: (() -> Void)? = nil
+  let toggle: () -> Void
+  @State private var hovering = false
+
+  var body: some View {
+    Button {
+      withAnimation(.snappy(duration: 0.2)) { toggle() }
+    } label: {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        if worktree {
+          Image(systemName: "arrow.triangle.branch").font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(Palette.accent)
+        }
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 6) {
+            Text(name).lineLimit(1).truncationMode(.middle)
+              .foregroundStyle(worktree ? Palette.accent : Palette.text3)
+            Image(systemName: "chevron.right")
+              .font(.system(size: 8, weight: .bold))
+              .rotationEffect(.degrees(open ? 90 : 0))
+          }
+          // A worktree's branch gets its own line: beside the name both would be cut short.
+          if worktree, let branch {
+            Text(branch).font(Typo.caption).lineLimit(1).truncationMode(.middle)
+          }
+        }
+        .layoutPriority(1)
+        Spacer(minLength: 4)
+        Group {
+          if !open {
+            Text("\(count)").monospacedDigit()
+          } else if !worktree, let branch {
+            Text(branch).font(Typo.caption).lineLimit(1).truncationMode(.middle)
+          }
+        }
+        .opacity(hovering && add != nil ? 0 : 1)
+      }
+      .font(Typo.section)
+      .foregroundStyle(Palette.text3)
+      .padding(.horizontal, 10)
+      .frame(height: worktree ? 38 : 26)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .overlay(alignment: .trailing) {
+      if hovering, let add {
+        Button(action: add) { Image(systemName: "plus").font(.system(size: 11, weight: .semibold)) }
+          .buttonStyle(IconButtonStyle(size: 22))
+          .padding(.trailing, 4)
+          .help("在这里新建对话")
+          .accessibilityLabel("在 \(name) 新建对话")
+      }
+    }
+    .onHover { hovering = $0 }
+    .padding(.leading, worktree ? 2 : 0)
+    .padding(.top, worktree ? 2 : 6)
+    .help(branch.map { "\(name) · \($0)" } ?? name)
+    .accessibilityValue(open ? "已展开" : "已收起")
   }
 }
 

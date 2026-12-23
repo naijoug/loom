@@ -12,7 +12,9 @@ public struct LoomError: LocalizedError {
 
 public struct Project: Codable, Identifiable {
   public let id, path: String
-  public var name: String { URL(fileURLWithPath: path).lastPathComponent }
+  /// Set when the folder is a git worktree of another project.
+  public var worktree: WorktreeLink? = nil
+  public var name: String { worktree?.name ?? URL(fileURLWithPath: path).lastPathComponent }
 }
 
 public enum Kind: String, Codable, CaseIterable, Sendable { case chat, research }

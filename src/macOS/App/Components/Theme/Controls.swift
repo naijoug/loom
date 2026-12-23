@@ -34,7 +34,8 @@ struct NoticeBanner<Actions: View>: View {
       Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint)
       Text(text).font(Typo.ui).foregroundStyle(Palette.text).layoutPriority(1).textSelection(.enabled)
       Spacer(minLength: 8)
-      actions()
+      // The text wraps; the actions keep their labels.
+      HStack(spacing: 10) { actions() }.fixedSize()
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)

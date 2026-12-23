@@ -73,7 +73,7 @@ struct DirectoryRow: View {
   var body: some View {
     Button(action: action) {
       HStack(spacing: 11) {
-        Image(systemName: selected ? symbol + ".fill" : symbol)
+        Image(systemName: symbol).symbolVariant(selected ? .fill : .none)
           .font(.system(size: 12, weight: .medium))
           .foregroundStyle(selected ? tint : Palette.text2)
           .frame(width: 28, height: 28)

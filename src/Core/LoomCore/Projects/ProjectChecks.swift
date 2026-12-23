@@ -157,7 +157,9 @@ extension Store {
     try rows("CREATE INDEX IF NOT EXISTS check_runs_by_conversation ON check_runs(conversation)")
   }
 
+  /// A worktree uses the checks of the project it came from.
   func checkSettings(_ project: String) throws -> ProjectCheckSettings {
+    let project = try repositoryProject(project)
     guard let r = try rows("SELECT checks,auto,rounds FROM project_checks WHERE project=?", [project]).first
     else { return ProjectCheckSettings() }
     return ProjectCheckSettings(
@@ -166,6 +168,7 @@ extension Store {
   }
 
   func saveCheckSettings(_ project: String, _ settings: ProjectCheckSettings) throws -> ProjectCheckSettings {
+    let project = try repositoryProject(project)
     _ = try projectDirectory(project)
     let clean = try ProjectCheckRules.validate(settings)
     try rows(

@@ -29,6 +29,7 @@ struct Composer: View {
   private var canSend: Bool {
     !( !hasDraft
       || (workspace.selected == nil && workspace.kind == .chat && workspace.project == nil)
+      || workspace.project(workspace.currentProject)?.worktree?.removed == true
       || workspace.selectedAgent?.available != true
       || workspace.selected.map(workspace.active.contains) == true)
   }
@@ -331,6 +332,7 @@ struct Composer: View {
   /// Project, agent and model for a conversation that has not started yet.
   @ViewBuilder private var options: some View {
     ProjectChoice(workspace: workspace)
+    CheckoutChoice(workspace: workspace)
     if !workspace.composers.isEmpty {
       AgentChoice(workspace: workspace)
       ModelChoice(workspace: workspace)

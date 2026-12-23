@@ -16,6 +16,11 @@ let help = """
     loom project check                          run the checks; --auto runs them after each turn that
                    changes files and asks the agent to fix a failure, up to --rounds times
     Project commands use the project containing the current directory, or --project ID.
+    loom worktree list | new NAME [--new-branch B] [--base REF] | new NAME --branch EXISTING
+                   a separate checkout on its own branch, so agents can work side by side
+    loom worktree merge [NAME]                  merge its branch into the branch it came from
+    loom worktree remove NAME [--delete-branch] [--yes] | restore NAME | open PATH
+                   --yes also drops uncommitted files and unmerged commits
     loom agent list | agent doctor [codex|claude|opencode] [--test-model]
     --terminal-env uses explicitly exported terminal provider settings for this command.
     In a Loom Agent chat, /compact [focus] summarizes older context now.
@@ -70,7 +75,7 @@ struct Args {
       if [
         "--json", "--stdin", "--allow-write", "--terminal-env", "--test-model",
         "--wait-for-approval", "--login", "--for-chat", "--close-terminals", "--key-stdin", "--clear-key", "--continue",
-        "--yes", "--redo", "--all",
+        "--yes", "--redo", "--all", "--delete-branch",
       ].contains(key) {
         flags.insert(key)
       } else if [
@@ -79,6 +84,7 @@ struct Args {
         "--timeout-seconds", "--after-seq", "--preset", "--name", "--api", "--base-url", "--key-env",
         "--models", "--description", "--context-window", "--bot", "--every", "--daily",
         "--weekdays", "--title", "--message", "--auto", "--rounds",
+        "--branch", "--new-branch", "--base",
       ].contains(key) {
         guard i < input.count else { throw Usage("Missing value for " + key) }
         options[key] = input[i]

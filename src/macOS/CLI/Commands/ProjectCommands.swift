@@ -28,7 +28,7 @@ extension CLI {
   }
 
   /// `--project ID`, or the registered project that contains the current directory.
-  private func currentProject() throws -> String {
+  func currentProject() throws -> String {
     if let id = a.options["--project"] { return id }
     let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .standardizedFileURL.resolvingSymlinksInPath().path

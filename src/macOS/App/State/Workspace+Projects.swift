@@ -6,10 +6,9 @@ import SwiftUI
 /// citation sources, and the @-reference file index.
 
 extension Workspace {
-  var projectName: String? {
-    let id = item.map(\.project) ?? project
-    return projects.first { $0.id == id }?.name
-  }
+  /// The project of the open or new conversation; a worktree goes by its parent's name here.
+  var projectName: String? { parentProject(currentProject)?.name }
+  var currentProject: String? { item.map(\.project) ?? project }
 
   func openSource(_ turn: Turn, _ ref: Citation) {
     do {
@@ -36,7 +35,7 @@ extension Workspace {
 
   /// The project of the latest chat, else the first one.
   var defaultProject: String? {
-    let known = userProjects
+    let known = userProjects.filter { $0.worktree?.removed != true }
     let latest = items.filter { c in known.contains { $0.id == c.project } }
       .max { ($0.updated ?? 0) < ($1.updated ?? 0) }
     return latest?.project ?? known.first?.id
@@ -49,8 +48,10 @@ extension Workspace {
     panel.prompt = "打开项目"
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
-      project = try db?.register(url.path).id
+      let added = try db?.register(url.path).id
       reload()
+      chooseProject(added)
+      refreshHeads()
     } catch { self.error = error.localizedDescription }
   }
 

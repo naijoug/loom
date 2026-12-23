@@ -19,20 +19,21 @@ struct ProjectChoice: View {
             title: "无项目", detail: "只回答问题，不读取任何文件夹。",
             selected: workspace.project == nil, id: "project-option-none"
           ) {
-            workspace.project = nil
+            workspace.chooseProject(nil)
             close()
           } icon: {
             PickerSymbol(name: "circle.dashed")
           }
         }
-        PickerList(count: workspace.userProjects.count, visible: 6) {
-            ForEach(workspace.userProjects) { project in
+        PickerList(count: workspace.parentProjects.count, visible: 6) {
+            ForEach(workspace.parentProjects) { project in
               PickerRow(
                 title: project.name,
                 detail: (project.path as NSString).abbreviatingWithTildeInPath,
-                selected: workspace.project == project.id, id: "project-option-\(project.name)"
+                selected: workspace.parentProject(workspace.project)?.id == project.id,
+                id: "project-option-\(project.name)"
               ) {
-                workspace.project = project.id
+                workspace.chooseProject(project.id)
                 close()
               } icon: {
                 PickerSymbol(name: "folder")

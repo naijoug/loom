@@ -139,7 +139,7 @@ struct EmptyState: View {
             Spacer(minLength: 12)
             Text(
               [
-                workspace.projects.first { $0.id == item.project }?.name,
+                workspace.projectLabel(item.project),
                 item.updated.map { RelativeTime.short($0) },
               ].compactMap { $0 }.joined(separator: " · ")
             )

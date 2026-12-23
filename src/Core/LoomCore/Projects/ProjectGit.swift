@@ -164,8 +164,12 @@ struct ProjectGit {
 
 extension Store {
   func projectDirectory(_ id: String) throws -> URL {
-    guard let path = try projects().first(where: { $0.id == id })?.path else {
+    guard let project = try projects().first(where: { $0.id == id }) else {
       throw LoomError("Unknown project")
+    }
+    let path = project.path
+    if let worktree = project.worktree, !FileManager.default.fileExists(atPath: path) {
+      throw LoomError("Worktree「\(worktree.name)」已移除。")
     }
     var isDirectory: ObjCBool = false
     guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue

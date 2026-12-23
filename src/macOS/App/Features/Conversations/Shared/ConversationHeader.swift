@@ -1,21 +1,24 @@
 import LoomCore
 import SwiftUI
 
-/// Title bar of an open conversation, shared by Chat and Research: name, one quiet line with the
-/// project, agent and model, then usage and the conversation's menu.
+/// Title bar of an open conversation, shared by Chat and Research: name, one line with the agent,
+/// model, project and the worktree or branch it works on, then usage and the conversation's menu.
 struct ConversationHeader: View {
   @ObservedObject var workspace: Workspace
   var body: some View {
     PageHeader(workspace: workspace, title: workspace.item?.title.nilIfEmpty ?? workspace.kind.newTitle) {
       if let item = workspace.item {
-        HStack(spacing: 5) {
-          AgentBadge(agent: item.agent, size: 13)
-          Text(details(item)).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: 6) {
+          HStack(spacing: 5) {
+            AgentBadge(agent: item.agent, size: 13)
+            Text(details(item)).lineLimit(1).truncationMode(.middle)
+          }
+          .help(workspace.projectPath ?? "")
+          .accessibilityElement(children: .combine)
+          if workspace.bot(for: item.id) == nil { CheckoutChip(workspace: workspace, project: item.project) }
         }
         .font(Typo.caption)
         .foregroundStyle(Palette.text2)
-        .help(workspace.projectPath ?? "")
-        .accessibilityElement(children: .combine)
       } else {
         Text(workspace.kind == .chat ? "和 Agent 一起改代码、查问题" : "只读研究，每处引用都能对照源码")
           .font(Typo.caption)
@@ -45,8 +48,8 @@ struct ConversationHeader: View {
 
   private func details(_ item: Conversation) -> String {
     [
-      item.agent.name, workspace.bot(for: item.id) == nil ? workspace.projectName ?? "无项目" : nil,
-      item.model.map { workspace.displayModel($0, agent: item.agent) },
+      item.agent.name, item.model.map { workspace.displayModel($0, agent: item.agent) },
+      workspace.bot(for: item.id) == nil ? workspace.projectName ?? "无项目" : nil,
       item.archived == true ? "已归档" : nil,
     ].compactMap { $0 }.joined(separator: " · ")
   }

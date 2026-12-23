@@ -32,6 +32,13 @@ struct WorkspaceView: View {
     }
     .ignoresSafeArea(.container, edges: .top)
     .modifier(ConversationDialogs(workspace: workspace))
+    .sheet(item: $workspace.worktreeDialog) { dialog in
+      switch dialog {
+      case .create(let project, let starts):
+        NewWorktreeSheet(workspace: workspace, project: project, starts: starts)
+      case .manage(let project): WorktreeManager(workspace: workspace, project: project)
+      }
+    }
     .background(WindowSizer())
     .tint(Palette.accent)
     .foregroundStyle(Palette.text)

@@ -80,7 +80,7 @@ struct ChangesPanel: View {
       } else {
         Text(turn == nil ? "未提交的改动" : "本回合改动").font(Typo.heading)
       }
-      Text(scope == .turn ? turn?.question ?? "" : branch.map { "分支 \($0)" } ?? "")
+      Text(scope == .turn ? turn?.question ?? "" : place)
         .font(Typo.caption).foregroundStyle(Palette.text2).lineLimit(1)
       Spacer()
       Group {
@@ -95,6 +95,13 @@ struct ChangesPanel: View {
       Button("完成") { dismiss() }.buttonStyle(.loom()).keyboardShortcut(.cancelAction)
     }
     .padding(14)
+  }
+
+  /// Where the uncommitted files are: the worktree, if it is one, and the branch.
+  private var place: String {
+    let tree = workspace.project(workspace.reviewProject).flatMap { $0.worktree == nil ? nil : $0.name }
+    return [tree.map { "Worktree \($0)" }, branch.map { "分支 \($0)" }].compactMap { $0 }
+      .joined(separator: " · ")
   }
 
   @ViewBuilder private var undoButtons: some View {

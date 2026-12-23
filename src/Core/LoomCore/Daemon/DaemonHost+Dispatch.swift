@@ -145,6 +145,7 @@ extension DaemonHost {
     case "runtime.restartWhenIdle": return try requestRestart(p)
     default:
       if let result = try dispatchProject(method, p, env: env) { return result }
+      if let result = try dispatchWorktree(method, p, env: env) { return result }
     }
     var dispatchConversation: String?
     var cleanup: (() -> Void)?
