@@ -245,13 +245,18 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 
 未验证：安装版自带的 `loomd` 在真实资料上接管；批准登录项之后的 launchd 启动；有回合或终端在运行时的 `loomd` 切换。`e321282` 的两次 CI（`main` 与标签）都没有分配到 macOS runner，测试未在 CI 上运行。
 
-## 12. 实施记录（2026-12-23，准备 v0.1.3）
+## 12. 实施记录（2026-12-23，发布 v0.1.3）
 
-修复第 11 节实测发现的后台服务启动问题，版本改为 `0.1.3 (4)`，发布说明在 [docs/releases/0.1.3.md](../../releases/0.1.3.md)。尚未公证、推送或发布。
+`0.1.3 (4)` 已公证并发布为 [v0.1.3](https://github.com/naijoug/loom/releases/tag/v0.1.3)，修复第 11 节实测发现的后台服务启动问题。发布说明在 [docs/releases/0.1.3.md](../../releases/0.1.3.md)。
 
 - `BackgroundService.enable()` 只在状态为 `.enabled` 时交给 launchd；`.requiresApproval` 与注册失败一样，由客户端直接启动包内 `loomd`。
 - launchd 启动的 `loomd` 遇到已有实例时等待并接管，不再反复退出重启。
 - 设置页在未获允许时显示「开机后自动运行」一行，可打开系统的登录项设置。
 - 测试：`swift test` 154 项、0 失败；新增用例用真实 `loomd` 覆盖「登录项被阻止 → 直接启动 → 获允许后接管」，登录项状态为模拟。`scripts/smoke.py` 与 P1–P4 离线验收通过。
+- 升级演练（临时资料目录）：官方 `0.1.2` 建立任务，`loom runtime restart` 后由公证后的 `0.1.3` 接管，任务仍在，数据库完整。
+- 公证：从干净的提交 `8a379a1` 运行 `scripts/release.sh --notarize`，App（提交 `d240b0a3-c1fe-4641-939e-cdf8720efe32`）与 DMG（`a22b7b2d-edff-4c42-93cf-49929adfc055`）均通过。
+- 发布：账号 `naijoug`，推送 `main` 与附注标签 `v0.1.3`（均为 `8a379a1`），手动 `gh release create --latest`。
+- 经公开地址下载核对：appcast 与本地一致，`SHA256SUMS`、appcast 与 zip 的 EdDSA 签名、加了隔离属性的 DMG 和解压后的 App（`Notarized Developer ID`）均通过。
+- `0.1.2` 问题的实际影响：18:26 Debug 版退出，它启动的 `loomd` 也同时停止，安装版 `0.1.2` 此后一直显示「正在重新连接…」和登录项提示，无法启动自己的后台服务；当时有一个 Codex 回合正在运行。资料库完整性正常。
 
 未验证：在 /Applications 中的签名版上，真实 macOS 阻止登录项时的启动，以及用户允许后由 launchd 接管。需在 `0.1.2` 升级到 `0.1.3` 时实测。
