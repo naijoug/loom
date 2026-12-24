@@ -224,3 +224,15 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 实测发现的问题：`SMAppService` 的状态为 `.notFound` 时没有注册 LaunchAgent，安装版因此一直走 App 直接启动 `loomd` 的回退路径。`DaemonWire.swift` 已改为在 `.notRegistered` 与 `.notFound` 时都注册，随下一版发布。
 
 未验证：修复后的 launchd/SMAppService 路径（需要签名安装版）；有回合或终端在运行时的 `loomd` 切换；第 9 节其余未验证项不变。
+
+## 11. 实施记录（2026-12-23，发布 v0.1.2）
+
+`0.1.2 (3)` 已公证并发布为 [v0.1.2](https://github.com/naijoug/loom/releases/tag/v0.1.2)，修复后台服务卡死，并加入计划、worktree、资料库与改动审阅。发布说明在 [docs/releases/0.1.2.md](../../releases/0.1.2.md)。
+
+- 发布前：`swift test` 153 项、0 失败；`scripts/smoke.py` 与 P1–P4 离线验收通过。
+- 升级演练（临时资料目录）：用官方 `0.1.1` 建立对话、研究和 Bot 任务，`loom runtime restart` 后由 `0.1.2` 接管；数据完整，任务与 worktree 可用。旧 `loomd` 仍在运行时，新命令会提示重启后台服务。Release 版 App 能打开这份数据。
+- 公证：从干净的提交 `e321282` 运行 `scripts/release.sh --notarize`，App（提交 `2c20c274-7531-43c4-b0d6-c8ed4177ed2b`）与 DMG（`58b262ae-ed69-4c6a-a5ba-cb4958c2abc3`）均通过。
+- 发布：账号 `naijoug`，推送 `main` 与附注标签 `v0.1.2`（均为 `e321282`），手动 `gh release create --latest`。
+- 经公开地址下载核对：appcast 与本地一致，`SHA256SUMS`、appcast 与 zip 的 EdDSA 签名、加了隔离属性的 DMG 和解压后的 App（`Notarized Developer ID`）均通过。
+
+未验证：/Applications 中的 `0.1.1` 经「检查更新…」升级到 `0.1.2`；安装版的 launchd/SMAppService 注册；有回合或终端在运行时的 `loomd` 切换。
