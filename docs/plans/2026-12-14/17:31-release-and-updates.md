@@ -45,7 +45,7 @@
 
 1. ~~Apple Developer Program 会员，以及 Team ID。~~ 已具备：本机钥匙串已配置对应 Developer ID Team（`<TEAM_ID>`）。
 2. ~~在本机钥匙串创建「Developer ID Application」证书~~ 本机已有；CI 用时另导出 .p12。
-3. 公证凭据：App Store Connect API key（推荐），或 Apple ID + App 专用密码，用 `xcrun notarytool store-credentials` 存进钥匙串。先确认 DiskHog 配置里的 `<NOTARY_PROFILE>` 是否可用（见下）。
+3. 公证凭据：App Store Connect API key（推荐），或 Apple ID + App 专用密码，用 `xcrun notarytool store-credentials` 存进钥匙串，并在 `~/.config/naijoug/apple-release.env`（或 `$APPLE_RELEASE_CONFIG`）中配置 `NOTARY_PROFILE`。
 4. 确认 `naijoug/loom` 是否公开。若不公开，appcast 和下载包需放到一个公开的发布仓库或 GitHub Pages，`SUFeedURL` 随之改变。
 
 **参考实现（2026-12-16 核实）**：同一作者的 DiskHog（`~/Workspace/naijoug/diskhog`）已按同一方案发布到 1.3.0。
@@ -54,7 +54,7 @@
 - 本机钥匙串已有这张 Developer ID 证书。Loom 已决定使用同一身份，上面第 1、2 项已经具备。
 - 更新用 Sparkle：`SUFeedURL` 指向 `https://github.com/naijoug/diskhog/releases/latest/download/appcast.xml`，`SURequireSignedFeed`、`SUVerifyUpdateBeforeExtraction` 开启，每 6 小时检查一次，不自动安装（`SUAllowsAutomaticUpdates` 为 false）。EdDSA 私钥在钥匙串里，账户名 `com.diskhog.DiskHog`；Loom 需要另生成一把（建议账户 `com.naijoug.loom.native`），不与 DiskHog 共用。
 - 脚本可直接借用：`release-config.sh`（只放公开配置，凭据都在钥匙串）、`build-release.sh`（构建时关闭 Xcode 签名，之后由脚本统一签名）、`sign-sparkle.sh`（按由内到外的顺序签 Sparkle 的 XPC、Autoupdate、Updater.app，不用 `--deep`）、`notarize-and-staple.sh`（先提交再等待，保存提交 ID 以便中断后查询）、`prepare-updates.sh`（核对公钥与 feed、要求 arm64 + x86_64 通用二进制、`generate_appcast` 并校验签名）、`release-assets.py`（上传为 GitHub 草稿）。Loom 还要对内嵌的 `loomd`、`loom` 按同样方式签名。
-- DiskHog 的 `release-config.sh` 默认公证配置名为 `<NOTARY_PROFILE>`，说明这个钥匙串配置可能本来就是为 Loom 建的。是否仍然有效，要运行 `xcrun notarytool history --keychain-profile <NOTARY_PROFILE>` 才能确认；该命令会连接 Apple，由你执行。
+- 公证 Profile 名（`<NOTARY_PROFILE>`）统一由仓库外共享文件 `~/.config/naijoug/apple-release.env`（或 `$APPLE_RELEASE_CONFIG` / 进程环境变量）提供；是否仍然有效，要运行 `xcrun notarytool history --keychain-profile "$NOTARY_PROFILE"` 才能确认；该命令会连接 Apple，由你执行。
 
 不依赖账号、可以先做的：T1、T3、T5 全部；T2 的脚本和 `project.yml` Release 配置（先用临时签名跑通，拿到证书后切换）；T4 的 Sparkle 集成与本机 appcast 测试（EdDSA 密钥本机生成即可）。T6 和真实公证放在账号就绪之后。
 
@@ -199,7 +199,7 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 - 真实更新：解压 `0.1.0` 运行，菜单「检查更新…」弹出「Loom 0.1.1 is now available」，安装后下载 zip、校验通过、重启。磁盘上的包为 `0.1.1 (2)`，团队 ID 与签发身份一致（`<TEAM_ID>`）；设置页显示 `0.1.1 (2)`、上次检查时间。截图在 `.designs/release-2026-12-17/`。
 - 篡改：给 zip 追加一个字节后 `sign_update --verify` 失败。
 - 未公证的测试包被 Gatekeeper 拒绝（`Unnotarized Developer ID`），符合预期。
-- 公证（2026-12-17）：`<NOTARY_PROFILE>` 可用（`notarytool history` 成功）。`scripts/release.sh --notarize` 退出 0，App（提交 `8337cb80-6eac-4ac4-b3a2-3d6fc9fcb4d1`）与 DMG（`7143270c-9bf8-4b79-ae09-539ac1a660aa`）均为 Accepted，回执在输出目录 `notary/`。另行核对：DMG 内与 zip 内的 `Loom.app`、DMG 本身，`spctl` 都是 `accepted`、`source=Notarized Developer ID`，`stapler validate` 通过；appcast 为 `0.1.0`/`1`，下载地址 `https://github.com/naijoug/loom/releases/download/v0.1.0/Loom-0.1.0.zip`，带 EdDSA 签名；`SHA256SUMS` 校验通过。构建开始于 `b546178` 提交前，那时这些改动还未提交，所以 `release-metadata.txt` 记的是 `commit=ff0a003`、`dirty=yes`；构建所用源码与 `b546178` 一致（之后才出现的 LoomCore 改动不在包内）。
+- 公证（2026-12-17）：共享公证配置 `<NOTARY_PROFILE>` 可用（`notarytool history` 成功）。`scripts/release.sh --notarize` 退出 0，App（提交 `8337cb80-6eac-4ac4-b3a2-3d6fc9fcb4d1`）与 DMG（`7143270c-9bf8-4b79-ae09-539ac1a660aa`）均为 Accepted，回执在输出目录 `notary/`。另行核对：DMG 内与 zip 内的 `Loom.app`、DMG 本身，`spctl` 都是 `accepted`、`source=Notarized Developer ID`，`stapler validate` 通过；appcast 为 `0.1.0`/`1`，下载地址 `https://github.com/naijoug/loom/releases/download/v0.1.0/Loom-0.1.0.zip`，带 EdDSA 签名；`SHA256SUMS` 校验通过。构建开始于 `b546178` 提交前，那时这些改动还未提交，所以 `release-metadata.txt` 记的是 `commit=ff0a003`、`dirty=yes`；构建所用源码与 `b546178` 一致（之后才出现的 LoomCore 改动不在包内）。
 - 发布 v0.1.0（2026-12-17，账号 `naijoug`，仓库 `naijoug/loom`，公开）：推送 `main` 到 `6c4ce68`，附注标签 `v0.1.0` 指向 `b546178`（公证包的源码），`gh release create --latest` 上传 DMG、zip、`appcast.xml`、`SHA256SUMS`，非草稿、非预发布。经公开地址下载核对：`releases/latest/download/appcast.xml` 与本地一致，`SHA256SUMS` 全部通过，zip 的 EdDSA 签名有效，加了隔离属性的 DMG 被 Gatekeeper 接受（`Notarized Developer ID`）。按你的选择删除了旧草稿 `Loom v0.1.2`（2026-10-17，Swift 重写前的 Tauri 包，未发布、无标签）。Release 说明只在 GitHub 页面上：没有 `docs/releases/0.1.0.md`，appcast 里不带说明。以后的版本把说明写进 `docs/releases/<版本>.md`，Sparkle 窗口才会显示。
 
 未验证：

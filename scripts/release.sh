@@ -45,9 +45,13 @@ DERIVED="$ROOT/.build/release"
 APP="$DERIVED/Build/Products/Release/Loom.app"
 OUT="${OUT:-$DERIVED/dist/Loom-$VERSION-$BUILD}"
 IDENTITY="$DEVELOPER_ID_APPLICATION"
+[ -n "$IDENTITY" ] && [ -n "$DEVELOPMENT_TEAM" ] \
+  || { echo "signing identity/team not configured; set APPLE_RELEASE_CONFIG or ~/.config/naijoug/apple-release.env" >&2; exit 1; }
 security find-identity -v -p codesigning | grep -qF "\"$IDENTITY\"" \
   || { echo "signing identity not in the keychain: $IDENTITY" >&2; exit 1; }
 if [ "$NOTARIZE" = 1 ]; then
+  [ -n "$NOTARY_PROFILE" ] \
+    || { echo "NOTARY_PROFILE is not set; set APPLE_RELEASE_CONFIG or ~/.config/naijoug/apple-release.env" >&2; exit 1; }
   xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" > /dev/null \
     || { echo "notary profile $NOTARY_PROFILE does not work; see the release plan" >&2; exit 1; }
 fi
