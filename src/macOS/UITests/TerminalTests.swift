@@ -99,7 +99,9 @@ final class TerminalTests: XCTestCase {
     XCTAssertTrue(awaitFile("terminal-input.txt", "reconnected"))
     XCTAssertEqual(contents("terminal.pid"), pid)
     window.buttons["结束进程"].click()
-    let confirm = app.buttons["结束"].firstMatch
+    // In the dialog itself: `app.buttons` can also match its copy on the Touch Bar, which cannot
+    // be clicked.
+    let confirm = window.sheets.buttons["结束"].firstMatch
     XCTAssertTrue(confirm.waitForExistence(timeout: 5))
     confirm.click()
     let ended = NSPredicate { _, _ in kill(pid_t(pid ?? "") ?? 0, 0) != 0 }

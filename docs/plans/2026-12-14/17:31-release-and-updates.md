@@ -272,4 +272,5 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 CI 发现的问题（2026-12-24，已在源码修复，尚未发布）：`v0.1.3` 与 `main` 的 macOS 15 CI 都在 `testHeadWithoutRunningGit` 卡住约 11 分钟后崩溃。[Worktrees.swift](../../../src/Core/LoomCore/Projects/Worktrees.swift) 的 `GitHead.read` 从非 Git 文件夹逐级向上查找，旧版 Foundation 中 `/` 的上一级是 `/..`，循环无法结束。`0.1.2`、`0.1.3` 都包含这段代码，在 macOS 15 上添加非 Git 项目可能触发。现改为上一级路径没有变短就停止。
 
 - 本机以旧 SDK 标记的程序复现了「`/` 的上一级是 `/..`」，但路径没有继续变长，未能复现无限循环；修复在新旧两种行为下均正确返回。
-- 未验证：macOS 15 实机或 CI。崩溃使 CI 后面的验收脚本与 Xcode 测试一直没有运行，需推送后查看。
+- 推送 `c3410a9` 后 macOS 15 CI（运行 `51583417025`）确认：154 项单元测试与五个验收脚本通过，原先卡死的用例 0.8 秒通过。
+- 首次跑到的 Xcode UI 测试有一项失败：`testTerminalWindowReattachesToSameProcess` 用 `app.buttons["结束"]` 选中了触控栏上的同名按钮，无法点击。改为只在对话框（窗口的 sheet）内查找；已在后台测试窗口中确认按钮位于该 sheet，点击后进程结束。完整 UI 测试待 CI 确认。
