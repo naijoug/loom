@@ -26,6 +26,10 @@ final class RuntimeRestartTests: XCTestCase {
       contentsOf: repo.appendingPathComponent("src/macOS/project.yml"), encoding: .utf8)
     XCTAssertTrue(project.contains("MARKETING_VERSION: \"\(LoomVersion.current.marketing)\""))
     XCTAssertTrue(project.contains("CURRENT_PROJECT_VERSION: \"\(LoomVersion.current.build)\""))
+    XCTAssertNotNil(
+      String(LoomVersion.current.build).range(
+        of: #"^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])([01]\d|2[0-3])[0-5]\d$"#,
+        options: .regularExpression), "build is YYMMDDHHmm")
   }
 
   func testVersionOrderingAndParsing() {
@@ -34,6 +38,7 @@ final class RuntimeRestartTests: XCTestCase {
     XCTAssertLessThan(v("0.9.0", 1), v("0.10.0", 1))
     XCTAssertLessThan(v("1.0", 1), v("1.0.1", 1))
     XCTAssertLessThan(v("1.0.0", 1), v("1.0.0", 2))
+    XCTAssertLessThan(v("0.1.3", 4), v("0.1.3", 2_612_232_040))
     XCTAssertEqual(v("1.0", 3), v("1.0.0", 3))
     XCTAssertEqual(v("1.0.0-rc1", 3), v("1.0.0", 3))
     XCTAssertEqual(LoomVersion(fields: ["version": "0.3.0", "build": "7"]), v("0.3.0", 7))

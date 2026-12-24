@@ -24,7 +24,7 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     # Set with scripts/set-version.sh; must match VERSION and LoomVersion.current.
     MARKETING_VERSION: "0.1.3"
-    CURRENT_PROJECT_VERSION: "4"
+    CURRENT_PROJECT_VERSION: "2612232042"
 targets:
   LoomDesktop:
     productName: Loom

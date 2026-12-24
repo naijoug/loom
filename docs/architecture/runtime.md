@@ -178,7 +178,7 @@ sequenceDiagram
 
 ## 版本与升级后切换
 
-- 版本只有一处：[LoomVersion.swift](../../src/Core/LoomCore/Release/LoomVersion.swift)（`LoomVersion.current`），App、`loomd`、`loom` 共用。仓库根目录的 `VERSION` 与 `src/macOS/project.yml` 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` 由 `scripts/set-version.sh` 一并改写，单测核对三者一致。`loom --version`、`loomd --version` 输出同一值，`loom runtime info` 同时显示两端版本。
+- 版本只有一处：[LoomVersion.swift](../../src/Core/LoomCore/Release/LoomVersion.swift)（`LoomVersion.current`），App、`loomd`、`loom` 共用。仓库根目录的 `VERSION` 与 `src/macOS/project.yml` 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` 由 `scripts/set-version.sh` 一并改写，单测核对三者一致。构建号是设定版本时的本地时间，格式 `YYMMDDHHmm`（如 `2612232040`），脚本拒绝不大于当前值的构建号；`0.1.3` 及更早的发布版为 1 到 4。`loom --version`、`loomd --version` 输出同一值，`loom runtime info` 同时显示两端版本。
 - App 每次连上新的 `loomd` 实例（`revision` 前 36 位是实例 ID）都读一次 `runtime.info`。若 `loomd` 比 App 旧且支持 `restartWhenIdle`，就调用 `runtime.restartWhenIdle`。
 - `loomd` 收到后照常工作，不拒绝任何请求；接受循环约每秒检查一次，没有运行中的回合、检查或提交、排队待发的回合、待答审批，也没有存活终端（或请求带 `terminals=close`）时，标记关闭、停止监听并以 0 退出。标记之后到达的写请求和 `terminal.new` 直接断开连接而不回复，客户端按断线重试（写请求有回执），连上的是 launchd 或客户端重新拉起的包内新版 `loomd`。实现见 [DaemonHost+Restart.swift](../../src/Core/LoomCore/Daemon/DaemonHost+Restart.swift)。
 - 不报告版本的旧 `loomd` 无法自行退出：设置页提供「重启后台服务」，仅在没有运行中回合、审批和存活终端时向其发送 SIGTERM。
