@@ -220,6 +220,10 @@ final class WorktreeTests: XCTestCase {
 
   func testHeadWithoutRunningGit() throws {
     XCTAssertNil(GitHead.read(base.path))
+    // Each of these must stop at the root folder.
+    for path in ["/", "/..", "/usr/..", "/no such folder/at all"] {
+      XCTAssertNil(GitHead.read(path), path)
+    }
     XCTAssertEqual(GitHead.read(project.path)?.label, "main")
     try write("one\n", "sub/a.txt")
     try commit("init")

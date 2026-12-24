@@ -77,8 +77,10 @@ public struct GitHead: Equatable, Sendable {
         return text.hasPrefix("ref: refs/heads/")
           ? GitHead(branch: String(text.dropFirst(16)), commit: nil) : GitHead(branch: nil, commit: text)
       }
+      // Older Foundation gives "/.." as the parent of "/" and can keep adding "..", so the path
+      // must get shorter each time; comparing for equality looped forever on macOS 15.
       let up = folder.deletingLastPathComponent()
-      if up.path == folder.path { return nil }
+      if up.path.utf8.count >= folder.path.utf8.count { return nil }
       folder = up
     }
   }
