@@ -235,4 +235,12 @@ T1 小、T2 中（签名与公证首次配置最耗时）、T3 小、T4 中、T5
 - 发布：账号 `naijoug`，推送 `main` 与附注标签 `v0.1.2`（均为 `e321282`），手动 `gh release create --latest`。
 - 经公开地址下载核对：appcast 与本地一致，`SHA256SUMS`、appcast 与 zip 的 EdDSA 签名、加了隔离属性的 DMG 和解压后的 App（`Notarized Developer ID`）均通过。
 
-未验证：/Applications 中的 `0.1.1` 经「检查更新…」升级到 `0.1.2`；安装版的 launchd/SMAppService 注册；有回合或终端在运行时的 `loomd` 切换。
+升级实测（2026-12-23，发布之后）：/Applications 中的 `0.1.1 (2)` 经「检查更新…」下载、安装并重启为 `0.1.2 (3)`，签名与公证检查通过。真实资料的完整性正常，2 个项目、2 个对话、2 个回合、1 个 Bot 都在，对话和「计划」页能打开。
+
+实测发现的问题（未修复）：
+
+- 重启后 App 显示「请在系统设置的登录项中允许 Loom 后重试。」。系统日志显示 LaunchAgent 登记成功，但 Loom 的后台项处于 `disallowed`，因此 `loomd` 没有由 launchd 启动。为何处于 `disallowed` 未查明（可能是曾在系统设置中关闭，也可能是系统默认）。
+- `0.1.1` 在状态为 `.notFound` 时不登记，直接启动包内 `loomd`。`0.1.2` 会登记，遇到 `.requiresApproval` 就在 `DaemonClient.enableService` 抛错，不再退回直接启动。按代码，未获批准且没有其他 `loomd` 在运行时，安装版连不上后台服务。
+- 这次 App 仍可用，是因为同时打开的 Debug 版先启动了它自带的 `0.1.2 (3)` `loomd`，安装版连到了它。
+
+未验证：安装版自带的 `loomd` 在真实资料上接管；批准登录项之后的 launchd 启动；有回合或终端在运行时的 `loomd` 切换。`e321282` 的两次 CI（`main` 与标签）都没有分配到 macOS runner，测试未在 CI 上运行。
