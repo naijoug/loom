@@ -6,7 +6,7 @@ public struct LoomVersion: Comparable, Sendable, CustomStringConvertible {
   public let marketing: String
   public let build: Int
 
-  public static let current = LoomVersion(marketing: "0.1.2", build: 3)
+  public static let current = LoomVersion(marketing: "0.1.3", build: 4)
 
   public init(marketing: String, build: Int) {
     self.marketing = marketing

@@ -7,10 +7,15 @@ import LoomSystem
 
 final class Lease {
   let descriptor: Int32
-  init(_ url: URL, busy: String = "This conversation already has an active run") throws {
+  /// Throws `busy` when another process holds the lock, or blocks until it is free.
+  init(
+    _ url: URL, busy: String = "This conversation already has an active run", wait: Bool = false
+  ) throws {
     descriptor = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
     guard descriptor >= 0 else { throw LoomError("Cannot open run lock") }
-    guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+    var locked = flock(descriptor, LOCK_EX | (wait ? 0 : LOCK_NB))
+    while locked != 0, errno == EINTR { locked = flock(descriptor, LOCK_EX | (wait ? 0 : LOCK_NB)) }
+    guard locked == 0 else {
       close(descriptor)
       throw LoomError(busy)
     }

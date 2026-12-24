@@ -1,5 +1,6 @@
 import AppKit
 import LoomCore
+import ServiceManagement
 import SwiftUI
 
 /// Settings section for versions (App and loomd), updates and the bundled `loom` command-line tool.
@@ -9,6 +10,7 @@ struct RuntimeSettings: View {
   @State private var installer = CommandLineInstaller.bundled(in: Bundle.main.bundleURL)
   @State private var state = CommandLineInstaller.State.unavailable
   @State private var failure: String?
+  @State private var needsLoginItemApproval = false
   @AppStorage(SendKey.defaultsKey) private var sendKey = SendKey.enter.rawValue
 
   var body: some View {
@@ -36,6 +38,15 @@ struct RuntimeSettings: View {
         row("后台服务 loomd", detail: runtimeDetail) { runtimeAction }
           .accessibilityIdentifier("runtime-version")
         divider
+        if needsLoginItemApproval {
+          row("开机后自动运行", detail: "macOS 未允许。Loom 仍可正常使用，但重启电脑后要先打开 Loom，Bot 定时任务才会运行") {
+            Button("打开登录项设置") { SMAppService.openSystemSettingsLoginItems() }
+              .buttonStyle(.loom(small: true))
+              .help("在「允许在后台」中打开 Loom")
+          }
+          .accessibilityIdentifier("login-item")
+          divider
+        }
         row("命令行工具 loom", detail: toolDetail) { toolAction }
           .accessibilityIdentifier("cli-install")
       }
@@ -52,7 +63,12 @@ struct RuntimeSettings: View {
         .textSelection(.enabled)
       }
     }
-    .onAppear { state = installer.state }
+    .onAppear {
+      state = installer.state
+      refreshLoginItem()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in refreshLoginItem() }
   }
 
   // MARK: Updates
@@ -82,6 +98,12 @@ struct RuntimeSettings: View {
   }
 
   // MARK: loomd
+
+  private func refreshLoginItem() {
+    Task {
+      needsLoginItemApproval = await Task.detached { DaemonClient.needsLoginItemApproval }.value
+    }
+  }
 
   private var runtimeDetail: String {
     if let waiting = workspace.runtimeUpgrade {

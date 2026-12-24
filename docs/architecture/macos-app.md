@@ -102,5 +102,6 @@ src/macOS/App/
 
 `DaemonClient` 首次连接失败时：
 
-1. 安装在 Applications 且签名有效的 App：通过 `SMAppService.agent` 注册 [com.naijoug.loom.loomd.plist](../../src/macOS/Packaging/com.naijoug.loom.loomd.plist)，需要用户在「登录项与扩展」批准。
-2. 注册失败（例如临时签名）、开发构建或独立 CLI：直接启动 `Contents/Library/LaunchServices/loomd` 或同目录的 `loomd`。这种方式下重启电脑后需打开 Loom 才会恢复后台服务。
+1. 安装在 Applications 且签名有效的 App：通过 `SMAppService.agent` 注册 [com.naijoug.loom.loomd.plist](../../src/macOS/Packaging/com.naijoug.loom.loomd.plist)。状态为已启用时由 launchd 启动 `loomd`。
+2. 未在「登录项与扩展」获得允许、注册失败（例如临时签名）、开发构建或独立 CLI：直接启动 `Contents/Library/LaunchServices/loomd` 或同目录的 `loomd`。这种方式下重启电脑后需打开 Loom 才会恢复后台服务；未获允许时，设置页「版本与命令行」显示「开机后自动运行」一行，可打开系统的登录项设置。
+3. 之后获得允许时，launchd 启动的 `loomd`（以 `XPC_SERVICE_NAME` 识别）会等待直接启动的那个退出，再接管资料目录，不会反复退出重启。手动启动的第二个 `loomd` 仍立即报错退出。

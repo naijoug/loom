@@ -81,14 +81,54 @@ final class LocalSocket {
     return result
   }
 }
+/// The LaunchAgent bundled with an installed Loom.app, as macOS reports it.
+struct BackgroundService {
+  static let label = "com.naijoug.loom.loomd"
+  let status: () -> SMAppService.Status
+  let register: () throws -> Void
+
+  /// Nil outside an app in an Applications folder, and for a custom data directory.
+  static let installed: BackgroundService? = {
+    let bundle = Bundle.main
+    let installDirs = FileManager.default.urls(
+      for: .applicationDirectory, in: [.userDomainMask, .localDomainMask])
+    guard bundle.bundleURL.pathExtension == "app",
+      installDirs.contains(where: { bundle.bundleURL.path.hasPrefix($0.path + "/") }),
+      ProcessInfo.processInfo.environment["LOOM_DATA_DIR"] == nil
+    else { return nil }
+    let service = SMAppService.agent(plistName: "\(label).plist")
+    return BackgroundService(status: { service.status }, register: { try service.register() })
+  }()
+
+  /// Returns false when launchd will not start loomd: macOS cannot register the agent (for
+  /// example an ad-hoc signed local build) or the user has not allowed it in Login Items.
+  /// The caller then starts the bundled helper directly.
+  func enable() -> Bool {
+    // An app macOS has never seen reports `.notFound` until its first registration.
+    if [.notRegistered, .notFound].contains(status()) { try? register() }
+    return status() == .enabled
+  }
+}
 public final class DaemonClient: @unchecked Sendable {
   let profile: DaemonProfile
   private let explicitBase: Bool
+  private let service: BackgroundService?
+  private let helper: URL?
   private let lock = NSLock()
   private var snapshot = LaunchEnvironment.fast
-  public init(base: URL? = nil) throws {
+  public convenience init(base: URL? = nil) throws {
+    try self.init(base: base, service: .installed, helper: Self.bundledHelper)
+  }
+  init(base: URL?, service: BackgroundService?, helper: URL?) throws {
     explicitBase = base != nil
+    self.service = service
+    self.helper = helper
     profile = try DaemonProfile(base: base)
+  }
+  /// True when loomd works but macOS will not start it at login until the user allows Loom
+  /// in Login Items.
+  public static var needsLoginItemApproval: Bool {
+    BackgroundService.installed?.status() == .requiresApproval
   }
   public func useEnvironment(_ env: LaunchEnvironment) { lock.withLock { snapshot = env } }
   var environment: LaunchEnvironment { lock.withLock { snapshot } }
@@ -110,7 +150,7 @@ public final class DaemonClient: @unchecked Sendable {
           let data = pipe.fileHandleForReading.readDataToEndOfFile()
           startupError = String(decoding: data.prefix(2048), as: UTF8.self).trimmingCharacters(
             in: .whitespacesAndNewlines)
-          if let message = startupError, message != "Profile already has an owner" {
+          if let message = startupError, message != profileBusyMessage {
             throw LoomError(message.isEmpty ? "loomd exited during startup" : message)
           }
         }
@@ -139,43 +179,18 @@ public final class DaemonClient: @unchecked Sendable {
   public func revisionWithCapabilities() throws -> (revision: String, capabilities: Set<String>) {
     try rpcWithCapabilities("revision", [:], env: nil, requiring: [])
   }
-  /// Returns false when macOS cannot register the bundled LaunchAgent (for example an
-  /// ad-hoc signed local build); the caller then starts the bundled helper directly.
-  static func enableService(status: () -> SMAppService.Status, register: () throws -> Void) throws
-    -> Bool
-  {
-    // An app macOS has never seen reports `.notFound` until its first registration.
-    if [.notRegistered, .notFound].contains(status()) { try? register() }
-    switch status() {
-    case .enabled: return true
-    case .requiresApproval: throw LoomError("请在系统设置的登录项中允许 Loom 后重试。")
-    default: return false
-    }
-  }
-  private func startHelper() throws -> Process? {
-    let bundle = Bundle.main
-    let installDirs = FileManager.default.urls(
-      for: .applicationDirectory, in: [.userDomainMask, .localDomainMask])
-    if bundle.bundleURL.pathExtension == "app",
-      installDirs.contains(where: { bundle.bundleURL.path.hasPrefix($0.path + "/") }),
-      ProcessInfo.processInfo.environment["LOOM_DATA_DIR"] == nil
-    {
-      let service = SMAppService.agent(plistName: "com.naijoug.loom.loomd.plist")
-      if try Self.enableService(status: { service.status }, register: { try service.register() }) {
-        return nil
-      }
-    }
+  private static var bundledHelper: URL? {
     // Resolve symlinks: `loom` is usually run through a link into Loom.app/Contents/Helpers.
-    let dir = (bundle.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
+    let dir = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
       .resolvingSymlinksInPath().deletingLastPathComponent()
-    let candidates = [
+    return [
       dir.appendingPathComponent("loomd"),
       dir.appendingPathComponent("../Library/LaunchServices/loomd"),
-    ]
-    guard
-      let helper = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }
-      )
-    else {
+    ].first { FileManager.default.isExecutableFile(atPath: $0.path) }
+  }
+  private func startHelper() throws -> Process? {
+    if let service, service.enable() { return nil }
+    guard let helper else {
       throw LoomError("Start loomd for this profile, or install loomd alongside loom.")
     }
     let p = Process()

@@ -86,20 +86,67 @@ final class DaemonProfileTests: XCTestCase {
 
   func testInstalledServiceApprovalAndRegistration() throws {
     var state = SMAppService.Status.notRegistered
-    XCTAssertTrue(try DaemonClient.enableService(status: { state }, register: { state = .enabled }))
-    XCTAssertThrowsError(
-      try DaemonClient.enableService(
-        status: { .requiresApproval }, register: { XCTFail("Unexpected registration") }))
+    func enable(_ register: @escaping () throws -> Void) -> Bool {
+      BackgroundService(status: { state }, register: register).enable()
+    }
+    XCTAssertTrue(enable { state = .enabled })
+    // Not allowed in Login Items: the client starts the bundled helper instead of failing.
+    state = .requiresApproval
+    XCTAssertFalse(enable { XCTFail("Unexpected registration") })
     state = .notRegistered
-    XCTAssertThrowsError(
-      try DaemonClient.enableService(status: { state }, register: { state = .requiresApproval }))
-    // Without a registrable signature the app falls back to starting the bundled helper.
-    XCTAssertFalse(try DaemonClient.enableService(status: { .notFound }, register: {}))
-    // A newly installed app is `.notFound` until it registers for the first time.
+    XCTAssertFalse(enable { state = .requiresApproval })
+    // Without a registrable signature too.
     state = .notFound
-    XCTAssertTrue(try DaemonClient.enableService(status: { state }, register: { state = .enabled }))
+    XCTAssertFalse(enable {})
+    // A newly installed app is `.notFound` until it registers for the first time.
+    XCTAssertTrue(enable { state = .enabled })
     state = .notRegistered
     struct Refused: Error {}
-    XCTAssertFalse(try DaemonClient.enableService(status: { state }, register: { throw Refused() }))
+    XCTAssertFalse(enable { throw Refused() })
+  }
+
+  /// macOS blocks the login item: the client starts loomd itself. After the user allows it,
+  /// launchd's loomd waits for that one and then takes over.
+  func testBlockedLoginItemStartsHelperAndLaunchdTakesOverLater() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let loomd = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
+      .appendingPathComponent("loomd")
+    var state = SMAppService.Status.notFound
+    let client = try DaemonClient(
+      base: base,
+      service: BackgroundService(status: { state }, register: { state = .requiresApproval }),
+      helper: loomd)
+    let first = try XCTUnwrap(client.info()["pid"].flatMap(Int32.init))
+    defer { kill(first, SIGTERM) }
+
+    func launch(_ environment: [String: String]) throws -> Process {
+      let p = Process()
+      p.executableURL = loomd
+      p.arguments = ["--profile", base.path]
+      p.environment = ["PATH": "/usr/bin:/bin", "HOME": base.path, "LOOM_DATA_DIR": base.path]
+        .merging(environment) { $1 }
+      p.standardError = FileHandle.nullDevice
+      try p.run()
+      return p
+    }
+    let other = try launch([:])
+    let launchd = try launch(["XPC_SERVICE_NAME": BackgroundService.label])
+    defer { if launchd.isRunning { launchd.terminate() } }
+    let deadline = Date(timeIntervalSinceNow: 5)
+    while other.isRunning, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+    XCTAssertFalse(other.isRunning, "a second loomd started by hand still exits")
+    XCTAssertTrue(launchd.isRunning, "launchd's loomd waits instead of being restarted repeatedly")
+    XCTAssertEqual(try client.info()["pid"], String(first))
+
+    state = .enabled
+    _ = try client.restartWhenIdle()
+    var pid = String(first)
+    let handover = Date(timeIntervalSinceNow: 8)
+    while pid == String(first), Date() < handover {
+      Thread.sleep(forTimeInterval: 0.1)
+      pid = (try? client.info()["pid"]) ?? pid
+    }
+    XCTAssertEqual(pid, String(launchd.processIdentifier))
   }
 }

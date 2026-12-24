@@ -151,7 +151,7 @@ loom run stop RUN_ID
 
 默认资料根目录是 `~/Library/Application Support/Loom Native/`。首次使用 P2 前，请退出旧版 App 和 CLI。后台服务从旧 `loom.sqlite` 在线备份已提交的数据，核对完整性与记录数后启用 `runtime-v2/runtime.sqlite`。显式设置 `LOOM_DATA_DIR` 时同样在该根目录下隔离两版资料。旧版仍可打开原库；切换后两边的新增记录分别保留。需要导出新记录时，使用新 CLI 的 `chat show`、`research show`、`research sources` 加 `--json`。
 
-安装在 Applications 的 App 优先使用随包 LaunchAgent；系统提示需要批准时，在「系统设置 → 通用 → 登录项与扩展」允许 Loom，再打开窗口。临时签名（`CODE_SIGN_IDENTITY: "-"`）的本机构建无法注册该服务，App 会直接启动包内的 `loomd`；这种方式下重启电脑后需打开 Loom 才会恢复后台服务。开发构建和独立 CLI 可启动同目录的 `loomd`，也可先在终端执行 `loomd --profile DIRECTORY`，再用相同的 `LOOM_DATA_DIR` 连接。`loom runtime info` 显示已连接的进程、资料目录及 socket。
+安装在 Applications 的 App 优先使用随包 LaunchAgent；未获系统允许时，App 会直接启动包内的 `loomd`，功能不受影响；要在重启电脑后自动恢复后台服务，在「系统设置 → 通用 → 登录项与扩展」允许 Loom。临时签名（`CODE_SIGN_IDENTITY: "-"`）的本机构建无法注册该服务，App 会直接启动包内的 `loomd`；这种方式下重启电脑后需打开 Loom 才会恢复后台服务。开发构建和独立 CLI 可启动同目录的 `loomd`，也可先在终端执行 `loomd --profile DIRECTORY`，再用相同的 `LOOM_DATA_DIR` 连接。`loom runtime info` 显示已连接的进程、资料目录及 socket。
 
 ## 原生终端
 

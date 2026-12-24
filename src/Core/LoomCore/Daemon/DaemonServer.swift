@@ -46,13 +46,20 @@ extension DaemonHost {
   }
 }
 
+let profileBusyMessage = "Profile already has an owner"
+
 public func runDaemon(base: URL? = nil, onCommittedEvent: @escaping (RunEvent) -> Void = { _ in })
   throws
 {
   let profile = try DaemonProfile(base: base)
   try DaemonProfile.privateDirectory(profile.root)
+  // launchd restarts a loomd that exits, so the one it started waits for a loomd that a client
+  // started directly (before the user allowed the login item) and takes over when that exits.
+  let startedByLaunchd =
+    ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == BackgroundService.label
   let lease = try Lease(
-    profile.root.appendingPathComponent("instance.lock"), busy: "Profile already has an owner")
+    profile.root.appendingPathComponent("instance.lock"), busy: profileBusyMessage,
+    wait: startedByLaunchd)
   try withExtendedLifetime(lease) {
     var stale = stat()
     if lstat(profile.socket, &stale) == 0 {

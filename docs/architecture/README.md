@@ -48,7 +48,7 @@ App 和 CLI 不直接读写数据库，所有状态都经 `loomd` 读取；这�
 
 ## 进程模型
 
-1. 客户端创建 `DaemonClient`，按资料目录算出 socket 路径并连接。连不上时，安装版先通过 `SMAppService` 注册随包的 LaunchAgent；临时签名构建、开发构建和独立 CLI 直接启动同目录或包内的 `loomd`。CLI 先解析自身路径的符号链接，因此经 `~/.local/bin/loom` 链接运行包内 CLI 时找到的是同一个包里的 `loomd`。
+1. 客户端创建 `DaemonClient`，按资料目录算出 socket 路径并连接。连不上时，安装版先通过 `SMAppService` 注册随包的 LaunchAgent；未获允许的安装版、临时签名构建、开发构建和独立 CLI 直接启动同目录或包内的 `loomd`。CLI 先解析自身路径的符号链接，因此经 `~/.local/bin/loom` 链接运行包内 CLI 时找到的是同一个包里的 `loomd`。
 2. 每个连接先 `hello` 握手（主版本 `1`、帧上限、资料目录一致性、能力列表，见 [runtime.md](runtime.md#本机协议)），然后只发一个请求。
 3. `loomd` 为每个运行中的回合启动 Agent 子进程，事件提交到 SQLite 后才对订阅者可见。客户端用 `run.subscribe` 加游标长轮询拉取事件。
 4. 交互终端是 `loomd` 持有的 PTY；窗口断开后进程继续运行，再次 attach 时恢复屏幕快照。
